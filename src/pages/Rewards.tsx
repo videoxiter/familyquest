@@ -34,8 +34,7 @@ export default function Rewards() {
   async function onRedeem(reward: Reward) {
     try {
       const result = await redeem.mutateAsync(reward.id)
-      // у обмена приза своя короткая музыкальная отбивка, без голосов
-      playSound('award')
+      void playSound('prize')
       setSelected(null)
       setFlash(`«${reward.title}» — ожидает выдачи. Списано ${result.coins_spent} 🪙.`)
       window.setTimeout(() => setFlash(null), 4000)

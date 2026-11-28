@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { playSound } from '../lib/audio'
 import { prettyError, saveEconomyRule } from '../lib/api'
 import { dayLabel } from '../lib/format'
 import { useAction, useEconomySchedule } from '../lib/queries'
@@ -23,6 +24,8 @@ export default function AdminDailySchedule({ members }: { members: AdminMember[]
     setNotice('')
     try {
       await save.mutateAsync(draft)
+      const previous = rules.find((rule) => rule.id === draft.id)
+      void playSound(previous?.active !== draft.active ? (draft.active ? 'plan' : 'release') : 'save')
       setDraft(null)
       setNotice('Расписание сохранено. Изменение применится к ещё не созданным делам.')
     } catch (failure) {

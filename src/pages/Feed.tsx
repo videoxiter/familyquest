@@ -1,5 +1,6 @@
 import { useOutletContext } from 'react-router-dom'
 import { addReaction, prettyError, removeReaction } from '../lib/api'
+import { playSound } from '../lib/audio'
 import { feedText, relative } from '../lib/format'
 import { useAction, useFeed } from '../lib/queries'
 import type { FeedItem, Profile } from '../lib/types'
@@ -23,7 +24,10 @@ export default function Feed() {
     const mine = item.reactions.some((r) => r.emoji === emoji && r.member === me.id)
     try {
       if (mine) await remove.mutateAsync({ feedId: item.id, emoji })
-      else await add.mutateAsync({ feedId: item.id, emoji })
+      else {
+        await add.mutateAsync({ feedId: item.id, emoji })
+        void playSound('save')
+      }
       setError(null)
     } catch (e) {
       setError(prettyError(e))

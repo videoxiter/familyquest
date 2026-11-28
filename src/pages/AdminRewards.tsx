@@ -4,6 +4,7 @@ import PeriodPrizeProposals from '../components/PeriodPrizeProposals'
 import { RewardArtwork, RewardArtworkPicker } from '../components/RewardArtwork'
 import { Badge, Button, Card, Empty, SectionTitle, Spinner } from '../components/ui'
 import { deliverRedemption, prettyError, saveReward } from '../lib/api'
+import { playSound } from '../lib/audio'
 import { useAction, useAdminRewards } from '../lib/queries'
 import { REWARD_PERIODS } from '../lib/rewardPeriods'
 import type { AdminMember, Profile, RewardEditor, RewardPeriod, RewardSpecial } from '../lib/types'
@@ -25,6 +26,7 @@ export default function AdminRewards({ profile, members }: { profile: Profile; m
     setNotice('')
     try {
       await deliver.mutateAsync(id)
+      void playSound('deliver')
       setNotice('Приз отмечен как выданный.')
     } catch (reason) {
       setError(prettyError(reason))
@@ -39,6 +41,7 @@ export default function AdminRewards({ profile, members }: { profile: Profile; m
         {catalog.isError && <Empty>Не удалось загрузить каталог призов.</Empty>}
         {catalog.data && !draft && <Button variant="soft" onClick={() => setDraft(emptyReward)}>Добавить приз</Button>}
         {draft && <RewardForm key={draft.id || 'new'} source={draft} members={members} onClose={() => setDraft(null)} onSaved={() => {
+          void playSound('save')
           setDraft(null)
           setNotice('Приз сохранён.')
         }} />}

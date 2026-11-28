@@ -2,7 +2,7 @@
  * Звук в приложении: фоновая музыка, эффекты событий и голосовые реплики членов семьи.
  *
  * Правила:
- *  - музыка и звуки включаются независимо, выбор запоминается в localStorage;
+ *  - музыка, эффекты и голоса включаются независимо;
  *  - браузеры не дают играть звук до первого касания, поэтому unlockAudio()
  *    вызывается на первый клик/клавишу;
  *  - голос звучит только от другого члена семьи (свой голос человек не слышит);
@@ -11,6 +11,8 @@
 
 const MUSIC_KEY = 'fq:music'
 const SOUND_KEY = 'fq:sound'
+const VOICE_KEY = 'fq:voice'
+const AUDIO_VERSION = 'expedition-1'
 
 function readFlag(key: string, fallback: boolean): boolean {
   try {
@@ -23,6 +25,7 @@ function readFlag(key: string, fallback: boolean): boolean {
 
 let musicEnabled = readFlag(MUSIC_KEY, false)
 let soundEnabled = readFlag(SOUND_KEY, true)
+let voiceEnabled = readFlag(VOICE_KEY, soundEnabled)
 
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((fn) => fn())
@@ -36,25 +39,45 @@ export function subscribeAudio(fn: () => void): () => void {
 
 export const getMusicEnabled = () => musicEnabled
 export const getSoundEnabled = () => soundEnabled
+export const getVoiceEnabled = () => voiceEnabled
 
 let music: HTMLAudioElement | null = null
+let musicFade = 0
+let musicPreview = 0
+let voice: HTMLAudioElement | null = null
+let voiceRun = 0
+let effect: HTMLAudioElement | null = null
+let finishEffect: (() => void) | null = null
 
 function musicElement(): HTMLAudioElement {
   if (!music) {
-    music = new Audio('./audio/music-loop.wav')
+    music = new Audio(`./audio/music-loop.wav?v=${AUDIO_VERSION}`)
     music.loop = true
-    music.volume = 0.18
+    music.volume = 0
     music.preload = 'none'
   }
   return music
 }
 
-function startMusic() {
-  void musicElement().play().catch(() => undefined)
+function fadeMusic() {
+  if (!music) return
+  const element = music
+  const from = element.volume
+  const to = musicEnabled || musicPreview ? (voice ? 0.05 : 0.18) : 0
+  const started = performance.now()
+  cancelAnimationFrame(musicFade)
+  const frame = (time: number) => {
+    const progress = Math.max(0, Math.min(1, (time - started) / 220))
+    element.volume = from + (to - from) * progress
+    if (progress < 1) musicFade = requestAnimationFrame(frame)
+    else if (to === 0) element.pause()
+  }
+  musicFade = requestAnimationFrame(frame)
 }
 
-function stopMusic() {
-  music?.pause()
+function startMusic() {
+  void musicElement().play().catch(() => undefined)
+  fadeMusic()
 }
 
 export function setMusicEnabled(on: boolean): void {
@@ -65,8 +88,10 @@ export function setMusicEnabled(on: boolean): void {
     /* приватный режим — просто не запоминаем */
   }
   emit()
+  window.clearTimeout(musicPreview)
+  musicPreview = 0
   if (on) startMusic()
-  else stopMusic()
+  else fadeMusic()
 }
 
 export function setSoundEnabled(on: boolean): void {
@@ -76,8 +101,19 @@ export function setSoundEnabled(on: boolean): void {
   } catch {
     /* приватный режим */
   }
+  if (!on) finishEffect?.()
   emit()
-  if (on) playSound('award')
+}
+
+export function setVoiceEnabled(on: boolean): void {
+  voiceEnabled = on
+  try {
+    localStorage.setItem(VOICE_KEY, on ? '1' : '0')
+  } catch {
+    /* приватный режим */
+  }
+  if (!on) stopVoice()
+  emit()
 }
 
 // ───────────────────────────── эффекты ─────────────────────────────────────
@@ -91,26 +127,36 @@ export type SoundName =
   | 'reject'
   | 'remind'
   | 'badge'
+  | 'add'
+  | 'plan'
+  | 'save'
+  | 'submit'
+  | 'help'
+  | 'help-confirm'
+  | 'prize'
+  | 'deliver'
 
-const sfxCache = new Map<SoundName, HTMLAudioElement>()
+export function playSound(name: SoundName, preview = false): Promise<void> {
+  if (!soundEnabled && !preview) return Promise.resolve()
+  finishEffect?.()
 
-export function playSound(name: SoundName): void {
-  if (!soundEnabled) return
-
-  let element = sfxCache.get(name)
-  if (!element) {
-    element = new Audio(`./audio/sfx/${name}.wav`)
-    element.volume = 0.55
-    element.preload = 'auto'
-    sfxCache.set(name, element)
-  }
-
-  try {
-    element.currentTime = 0
-  } catch {
-    /* ещё не загрузился — не страшно */
-  }
-  void element.play().catch(() => undefined)
+  const element = new Audio(`./audio/sfx/${name}.wav?v=${AUDIO_VERSION}`)
+  element.volume = 0.55
+  effect = element
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (effect === element) {
+        element.pause()
+        effect = null
+        finishEffect = null
+      }
+      resolve()
+    }
+    finishEffect = finish
+    element.addEventListener('ended', finish, { once: true })
+    element.addEventListener('error', finish, { once: true })
+    void element.play().catch(finish)
+  })
 }
 
 // ───────────────────────────── голоса ──────────────────────────────────────
@@ -151,18 +197,24 @@ export const VOICE_EVENTS = [
   'daily_reminder',
 ] as const
 
-/**
- * На каждое событие человек слышит ДВУХ других членов семьи:
- * первый говорит реплику «1», второй — реплику «2».
- * Файлы называются <событие>-<1|2>-<говорящий>.wav, поэтому свой голос не звучит.
- */
-export function playVoice(
+function stopVoice() {
+  voiceRun++
+  voice?.pause()
+  voice = null
+  fadeMusic()
+}
+
+/** Реплики «1» и «2» берутся из записей других членов семьи. */
+export async function playVoice(
   event: string,
   listenerLogin: string | null,
-  _actorLogin: string | null = null,
-): void {
-  if (!soundEnabled) return
-  if (Object.keys(voiceMap).length === 0) return
+  preview = false,
+): Promise<void> {
+  if (!voiceEnabled && !preview) return
+  stopVoice()
+  const run = voiceRun
+  await loadVoices()
+  if (run !== voiceRun) return
 
   const others = SPEAKERS.filter((speaker) => speaker !== listenerLogin)
   const first = others[0]
@@ -176,30 +228,54 @@ export function playVoice(
   const sequence = [line1, line2].filter((url): url is string => Boolean(url))
   if (sequence.length === 0) return
 
-  // Приглушаем музыку, пока говорят, и возвращаем громкость в конце.
-  const ducked = music
-  const previousVolume = ducked?.volume ?? 0
-  if (ducked) ducked.volume = 0.05
-
-  const restore = () => {
-    if (ducked) ducked.volume = previousVolume
-  }
-
   const playAt = (index: number) => {
+    if (run !== voiceRun) return
     if (index >= sequence.length) {
-      restore()
+      stopVoice()
       return
     }
-
-    const voice = new Audio(sequence[index])
-    voice.addEventListener('ended', () => window.setTimeout(() => playAt(index + 1), 200), {
-      once: true,
-    })
-    voice.addEventListener('error', () => playAt(index + 1), { once: true })
-    void voice.play().catch(() => playAt(index + 1))
+    const element = new Audio(sequence[index])
+    voice = element
+    fadeMusic()
+    let finished = false
+    const next = () => {
+      if (finished) return
+      finished = true
+      window.setTimeout(() => playAt(index + 1), 200)
+    }
+    element.addEventListener('ended', next, { once: true })
+    element.addEventListener('error', next, { once: true })
+    void element.play().catch(next)
   }
 
   playAt(0)
+}
+
+let feedback = 0
+
+export async function playFeedback(name: SoundName, event: string, login: string | null) {
+  const run = ++feedback
+  const canSpeak = voiceEnabled
+  stopVoice()
+  await playSound(name)
+  if (run === feedback && canSpeak) await playVoice(event, login)
+}
+
+export function stopAudioPreview() {
+  feedback++
+  window.clearTimeout(musicPreview)
+  musicPreview = 0
+  finishEffect?.()
+  stopVoice()
+}
+
+export function previewMusic() {
+  stopAudioPreview()
+  musicPreview = window.setTimeout(() => {
+    musicPreview = 0
+    fadeMusic()
+  }, 6000)
+  startMusic()
 }
 
 // ───────────────────────────── разблокировка ───────────────────────────────

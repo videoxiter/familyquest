@@ -9,7 +9,7 @@ import {
 } from '../lib/api'
 import { categoryEmoji } from '../lib/categories'
 import { deadlineHint, timeOf } from '../lib/format'
-import { playSound, playVoice } from '../lib/audio'
+import { playFeedback, playSound } from '../lib/audio'
 import { useAction, useHelpBoard, useToday } from '../lib/queries'
 import type { Profile, Task } from '../lib/types'
 import { Art } from '../components/Art'
@@ -52,8 +52,8 @@ export default function Today() {
   function showAward(task: Task, result: CompleteResult) {
     setAward({ title: task.title, coins: result.coins, xp: result.xp, key: Date.now() })
     window.setTimeout(() => setAward(null), 2300)
-    playSound('award')
-    if (result.coins > 0) playVoice('task_done', me.login, me.login)
+    if (result.coins > 0) void playFeedback('award', 'task_done', me.login)
+    else void playSound('save')
   }
 
   async function run(action: () => Promise<unknown>, ok?: string) {
@@ -71,6 +71,7 @@ export default function Today() {
       if (result.status === 'approved') {
         showAward(task, result)
       } else {
+        void playSound('submit')
         say(`«${task.title}» отправлено на проверку`)
       }
     })
@@ -151,9 +152,10 @@ export default function Today() {
               <TaskCard
                 task={task}
                 onComplete={() => submit(task)}
-                onRelease={() =>
-                  void run(() => release.mutateAsync(task.id), `«${task.title}» вернулась в общую очередь`)
-                }
+                onRelease={() => void run(async () => {
+                  await release.mutateAsync(task.id)
+                  void playSound('release')
+                }, `«${task.title}» вернулась в общую очередь`)}
                 busy={complete.isPending || release.isPending}
               />
               {help.data?.enabled && task.mine && task.status === 'pending' && !requested.has(task.id) && (
@@ -199,8 +201,7 @@ export default function Today() {
                 onClaim={() =>
                   void run(async () => {
                     await claim.mutateAsync(task.id)
-                    playSound('claim')
-                    playVoice('task_claimed', me.login, me.login)
+                    void playFeedback('claim', 'task_claimed', me.login)
                     say(`Взял «${task.title}»`)
                   })
                 }

@@ -15,7 +15,7 @@ import {
   type CompleteResult,
 } from '../lib/api'
 import { CATEGORIES, categoryEmoji } from '../lib/categories'
-import { playSound, playVoice } from '../lib/audio'
+import { playFeedback, playSound } from '../lib/audio'
 import { dayLabel, timeOf } from '../lib/format'
 import { useAction, useAdminQueue, useAdminTasksOn, useCancellationHistory, useCancelPermission } from '../lib/queries'
 import type { AdminMember, AdminTaskRow, NewTemplate, Profile, TaskCancellation } from '../lib/types'
@@ -143,8 +143,7 @@ export default function Admin() {
                   onClick={() =>
                     void run(async () => {
                       await approve.mutateAsync(task.id)
-                      playSound('approve')
-                      playVoice('task_approved', me.login, task.assignee_name ?? null)
+                      void playFeedback('approve', 'task_approved', me.login)
                       say('Задача закрыта')
                     })
                   }
@@ -167,6 +166,7 @@ export default function Admin() {
                   if (!reason || reject.isPending) return
                   void run(async () => {
                     await reject.mutateAsync({ id: task.id, reason })
+                    void playSound('save')
                     setReturning(null)
                     say('Возвращено исполнителю')
                   })
@@ -211,6 +211,7 @@ export default function Admin() {
                 onClick={() =>
                   void run(async () => {
                     const created = await materialize.mutateAsync()
+                    if (created > 0) void playSound('add')
                     say(
                       created > 0
                         ? `Создано задач: ${created}`
@@ -237,7 +238,10 @@ export default function Admin() {
                     ? () => void run(() => waive.mutateAsync(task.id), 'Месячное освобождение применено без списания монет.')
                     : undefined}
                   waiving={waive.isPending}
-                  onApprove={() => void run(() => approve.mutateAsync(task.id), 'Задача закрыта')}
+                  onApprove={() => void run(async () => {
+                    await approve.mutateAsync(task.id)
+                    void playFeedback('approve', 'task_approved', me.login)
+                  }, 'Задача закрыта')}
                 />
               ))}
             </div>
@@ -246,6 +250,7 @@ export default function Admin() {
           <NewTaskForm
             members={data.members}
             today={data.date}
+            timezone={me.family.timezone}
             familyId={me.family.id}
             onDone={say}
             onMaterialize={() => materialize.mutateAsync()}
@@ -385,12 +390,14 @@ function TaskRow({
 function NewTaskForm({
   members,
   today,
+  timezone,
   familyId,
   onDone,
   onMaterialize,
 }: {
   members: AdminMember[]
   today: string
+  timezone: string
   familyId: string
   onDone: (text: string) => void
   onMaterialize: () => Promise<number>
@@ -407,17 +414,20 @@ function NewTaskForm({
   const [weight, setWeight] = useState('10')
   const [category, setCategory] = useState<string>(CATEGORIES[0])
   const [time, setTime] = useState('20:00')
+  const [dueDate, setDueDate] = useState('')
   const [approval, setApproval] = useState<'auto' | 'review'>('auto')
   const [repeat, setRepeat] = useState<'oneoff' | 'daily' | 'weekly'>('oneoff')
   const [busy, setBusy] = useState(false)
+  const scheduledDate = dueDate || today
+  const planned = repeat === 'oneoff' && scheduledDate > today
 
   async function submit() {
-    if (!title.trim() || !assignee) return
+    if (!title.trim() || !assignee || busy || (repeat === 'oneoff' && scheduledDate < today)) return
     setBusy(true)
     try {
-      const dueAt = time ? new Date(`${today}T${time}:00`).toISOString() : null
-
       if (repeat === 'oneoff') {
+        const wallTime = time || (planned ? '23:59' : '')
+        const dueAt = wallTime ? familyDeadline(scheduledDate, wallTime, timezone) : null
         await oneoff.mutateAsync({
           title: title.trim(),
           assigneeId: assignee,
@@ -426,7 +436,8 @@ function NewTaskForm({
           dueAt,
           approval,
         })
-        onDone('Разовая задача создана')
+        void playSound(planned ? 'plan' : 'add')
+        onDone(planned ? `Задача запланирована на ${dayLabel(scheduledDate)}` : 'Разовая задача создана')
       } else {
         await add.mutateAsync({
           title: title.trim(),
@@ -440,10 +451,12 @@ function NewTaskForm({
           assignee_id: assignee,
         })
         const created = await onMaterialize()
+        void playSound('plan')
         onDone(created > 0 ? `Шаблон создан, задач на сегодня: ${created}` : 'Шаблон создан')
       }
 
       setTitle('')
+      setDueDate('')
       setOpen(false)
     } catch (e) {
       onDone(prettyError(e))
@@ -530,21 +543,37 @@ function NewTaskForm({
           value={repeat}
           onChange={(e) => setRepeat(e.target.value as 'oneoff' | 'daily' | 'weekly')}
         >
-          <option value="oneoff">разово (сегодня)</option>
+          <option value="oneoff">разово</option>
           <option value="daily">каждый день</option>
           <option value="weekly">раз в неделю</option>
         </select>
       </label>
 
+      {repeat === 'oneoff' && (
+        <label className="block">
+          <span className="mb-1 block text-xs text-mist-500">Дата дела</span>
+          <input className={inputCls} type="date" min={today} value={scheduledDate} onChange={(e) => setDueDate(e.target.value)} />
+        </label>
+      )}
+
       <p className="text-xs text-mist-500">
         0 монет = «долг»: задача без награды, но нужная.
       </p>
 
-      <Button className="w-full" onClick={() => void submit()} disabled={busy || !title.trim()}>
-        {busy ? 'Создаю…' : 'Создать'}
+      <Button className="w-full" onClick={() => void submit()} disabled={busy || !title.trim() || (repeat === 'oneoff' && scheduledDate < today)}>
+        {busy ? 'Сохраняю…' : planned ? 'Запланировать' : 'Создать'}
       </Button>
     </Card>
   )
+}
+
+function familyDeadline(date: string, time: string, timezone: string): string {
+  const wallTime = `${date}T${time}:00`
+  const format = new Intl.DateTimeFormat('en', { timeZone: timezone, timeZoneName: 'longOffset' })
+  const offsetAt = (instant: Date) =>
+    format.formatToParts(instant).find((part) => part.type === 'timeZoneName')?.value.slice(3) || 'Z'
+  const estimate = new Date(wallTime + offsetAt(new Date(wallTime + 'Z')))
+  return new Date(wallTime + offsetAt(estimate)).toISOString()
 }
 
 function FamilyTab({ members, onDone }: { members: AdminMember[]; onDone: (text: string) => void }) {

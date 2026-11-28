@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { acceptHelp, closeHelp, prettyError, requestHelp } from '../lib/api'
+import { playSound } from '../lib/audio'
 import { useAction, useHelpBoard } from '../lib/queries'
 import type { HelpRequest, Profile } from '../lib/types'
 import { Badge, Button, Card, Empty, SectionTitle } from './ui'
@@ -17,6 +18,7 @@ export function RedHelpButton({ id, coins, vouchers }: { id: string; coins: numb
     setError('')
     try {
       await send.mutateAsync({ id, reason: reason.trim(), voucher })
+      void playSound('help')
       setOpen(false)
     } catch (failure) {
       setError(prettyError(failure))
@@ -103,7 +105,10 @@ export function HelpRequests({ profile, requests, manage = false }: {
             </p>
           )}
           {item.status === 'open' && openTask(item) && item.requester_id !== profile.id && !manage && (
-            <Button disabled={accept.isPending} onClick={() => void run(() => accept.mutateAsync(item.assignment_id), 'Помощь подтверждена.')}>Я помогу</Button>
+            <Button disabled={accept.isPending} onClick={() => void run(async () => {
+              await accept.mutateAsync(item.assignment_id)
+              void playSound('help-confirm')
+            }, 'Помощь подтверждена.')}>Я помогу</Button>
           )}
           {item.status === 'open' && (manage || item.requester_id === profile.id) && (
             <Button variant="ghost" disabled={close.isPending} onClick={() => void run(

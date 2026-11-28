@@ -44,7 +44,7 @@ export default function AchievementGifts({ profile, manage = false }: { profile:
     try {
       await act.mutateAsync({ id, action })
       if (action === 'claim') {
-        playSound('award')
+        void playSound('prize')
         setNotice('Подарок получен. Он появится у Папы в списке на выдачу.')
       }
     } catch (reason) {

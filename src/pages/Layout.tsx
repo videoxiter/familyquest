@@ -3,7 +3,7 @@ import { NavLink, Outlet, useMatch } from 'react-router-dom'
 import clsx from 'clsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { settleDailyBonus, signOut } from '../lib/api'
-import { playSound, playVoice } from '../lib/audio'
+import { playFeedback } from '../lib/audio'
 import { useProfile } from '../lib/queries'
 import { Avatar, Button, Spinner } from '../components/ui'
 import { LevelUp } from '../components/LevelUp'
@@ -32,8 +32,7 @@ export default function Layout() {
     if (!level) return
     if (previousLevel.current !== null && level.idx > previousLevel.current) {
       setCelebrate({ idx: level.idx, name: level.name })
-      playSound('levelup')
-      playVoice('level_up', profile.data?.login ?? null, profile.data?.login ?? null)
+      void playFeedback('levelup', 'level_up', profile.data?.login ?? null)
     }
     previousLevel.current = level.idx
   }, [profile.data])
