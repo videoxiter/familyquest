@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useMatch } from 'react-router-dom'
 import clsx from 'clsx'
-import { signOut } from '../lib/api'
+import { useQueryClient } from '@tanstack/react-query'
+import { settleDailyBonus, signOut } from '../lib/api'
 import { playSound, playVoice } from '../lib/audio'
 import { useProfile } from '../lib/queries'
 import { Avatar, Button, Spinner } from '../components/ui'
@@ -9,8 +10,21 @@ import { LevelUp } from '../components/LevelUp'
 
 export default function Layout() {
   const profile = useProfile()
+  const guide = useMatch('/how-to-play')
+  const queryClient = useQueryClient()
+  const member = profile.data?.id
+  const date = profile.data?.today
   const [celebrate, setCelebrate] = useState<{ idx: number; name: string } | null>(null)
   const previousLevel = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!member || !date) return
+    let active = true
+    void settleDailyBonus().then((coins) => {
+      if (active && coins > 0) void queryClient.invalidateQueries({ queryKey: ['profile'] })
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [member, date, queryClient])
 
   // Ловим повышение уровня между обновлениями профиля.
   useEffect(() => {
@@ -73,6 +87,12 @@ export default function Layout() {
               ) : null}
             </div>
           </div>
+          <NavLink
+            to="/how-to-play"
+            className="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft"
+          >
+            Как играть
+          </NavLink>
           <div className="text-right">
             <div className="text-sm font-semibold text-accent">{me.coins} 🪙</div>
             <div className="text-xs text-mist-500">{me.xp_total} опыта</div>
@@ -80,7 +100,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-md px-4 pt-4 pb-28">
+      <main className={clsx('mx-auto w-full px-4 pt-4 pb-28', guide ? 'max-w-5xl' : 'max-w-md')}>
         <Outlet context={me} />
       </main>
 

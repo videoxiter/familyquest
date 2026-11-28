@@ -210,3 +210,15 @@ textarea {
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .reward-art-mark {
+    animation: reward-art-arrive 380ms ease-out both;
+    transform-origin: center;
+  }
+}
+
+@keyframes reward-art-arrive {
+  0% { transform: translateY(2px) rotate(-5deg); }
+  65% { transform: translateY(-1px) rotate(2deg); }
+  100% { transform: none; }
+}

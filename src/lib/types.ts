@@ -1,6 +1,6 @@
 export type Role = 'admin' | 'child'
 
-export type TaskStatus = 'pending' | 'submitted' | 'approved' | 'rejected' | 'missed' | 'skipped'
+export type TaskStatus = 'pending' | 'submitted' | 'approved' | 'rejected' | 'missed' | 'skipped' | 'cancelled'
 
 export type Profile = {
   id: string
@@ -40,6 +40,8 @@ export type Task = {
   source: string
   submitted_at: string | null
   decided_at: string | null
+  cancellation_reason?: string | null
+  review_reason?: string | null
   overdue: boolean
   /** Задача лежит в общей очереди: исполнителя ещё нет. */
   in_pool: boolean
@@ -76,6 +78,70 @@ export type Reward = {
   tier: 'micro' | 'medium' | 'global'
   price_coins: number
   stock: number | null
+  illustration?: RewardIllustration
+  period_type?: RewardPeriod | null
+}
+
+export type RewardIllustration = 'chest' | 'film' | 'gamepad' | 'plate' | 'book' | 'ticket' | 'board'
+  | 'day_off' | 'pc_evening' | 'task_waiver' | 'helping' | 'meal' | 'treat' | 'school_day'
+  | 'barbecue' | 'restaurant' | 'toy' | 'spa' | 'adult_drink' | 'kazan' | 'water_park'
+export type RewardPeriod = 'week' | 'month' | 'quarter' | 'year'
+export type RewardSpecial = 'waiver' | 'help' | 'adult' | 'school'
+export type RewardEditor = Reward & { active: boolean; special?: RewardSpecial | null; audience_member?: string | null }
+export type RewardPeriodProgress = {
+  period: RewardPeriod
+  start: string
+  end: string
+  planned: number
+  done: number
+  ratio: number
+  personal_days: number
+  required_days: number
+  half_days: number
+  waiting: number
+  previous_period: boolean
+  used: boolean
+  eligible: boolean
+}
+export type PeriodPrizeProposal = {
+  title: string
+  description: string | null
+  period_type: RewardPeriod
+  illustration: RewardIllustration
+}
+export type PeriodPrizeProposalRow = PeriodPrizeProposal & {
+  id: string
+  author: string
+  status: 'pending' | 'approved' | 'rejected'
+}
+export type AdminRewardsBundle = {
+  catalog: RewardEditor[]
+  pending: { id: string; title: string; display_name: string; coins_spent: number; reward_special?: RewardSpecial | null }[]
+}
+
+export type GiftGoal = 'level' | 'perfect_month' | 'perfect_year'
+export type GiftAction = 'approved' | 'rejected' | 'claim' | 'deliver'
+export type GiftProposal = {
+  recipient_id: string
+  title: string
+  description: string
+  illustration: RewardIllustration
+  goal: GiftGoal
+  level_idx: number | null
+  period_start: string | null
+}
+export type AchievementGift = Omit<GiftProposal, 'description'> & {
+  id: string
+  description: string | null
+  proposer_id: string
+  proposer_name: string
+  recipient_name: string
+  status: 'pending' | 'approved' | 'rejected' | 'claimed' | 'delivered'
+  ready: boolean
+}
+export type GiftBoard = {
+  members: { id: string; display_name: string }[]
+  gifts: AchievementGift[]
 }
 
 export type Redemption = {
@@ -84,9 +150,53 @@ export type Redemption = {
   coins_spent: number
   created_at: string
   title: string
+  illustration?: RewardIllustration
+  period_type?: RewardPeriod | null
+  period_start?: string | null
+  reward_special?: RewardSpecial | null
+  used_at?: string | null
 }
 
-export type RewardsBundle = { rewards: Reward[]; redemptions: Redemption[] }
+export type RewardsBundle = {
+  rewards: Reward[]
+  redemptions: Redemption[]
+  periods?: RewardPeriodProgress[]
+  starts_on?: string | null
+}
+
+export type HelpRequest = {
+  assignment_id: string
+  requester_id: string
+  helper_id: string | null
+  title: string
+  reason: string
+  status: 'open' | 'accepted' | 'closed' | 'refunded'
+  task_status: TaskStatus
+  requester_name: string
+  helper_name: string | null
+  charged: number
+  balance_before: number | null
+  balance_after: number | null
+  uses_voucher: boolean
+}
+export type HelpBoard = {
+  enabled: boolean
+  vouchers: number
+  waivers: number
+  requests: HelpRequest[]
+  day?: { planned: number; done: number; waiting: number }
+}
+
+export type EconomyDailyRule = {
+  id: string
+  title: string
+  due_time: string
+  base_weight: number
+  approval: 'auto' | 'review'
+  assignee_id: string | null
+  active: boolean
+}
+export type EconomySchedule = { starts_on: string | null; rules: EconomyDailyRule[] }
 
 export type LevelRow = { idx: number; name: string; xp_threshold: number }
 
@@ -140,6 +250,8 @@ export type AdminTaskRow = {
   assignee_name: string | null
   assignee_emoji: string
   in_pool: boolean
+  coins_awarded?: number
+  has_waiver?: boolean
 }
 
 export type AdminQueue = {
@@ -147,6 +259,17 @@ export type AdminQueue = {
   submitted: AdminTaskRow[]
   today: AdminTaskRow[]
   members: AdminMember[]
+}
+
+export type TaskCancellation = {
+  assignment_id: string
+  member_id: string | null
+  title: string
+  reason: string
+  coins_awarded: number
+  coins_reversed: number
+  balance_after: number | null
+  created_at: string
 }
 
 export type NewTemplate = {

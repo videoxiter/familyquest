@@ -293,6 +293,7 @@ export function StatusBadge({ status }: { status: string }) {
     rejected: { tone: 'muted', text: 'возвращено' },
     missed: { tone: 'muted', text: 'срок истёк' },
     skipped: { tone: 'muted', text: 'пропущено' },
+    cancelled: { tone: 'muted', text: 'отменено' },
   }
   const item = map[status] ?? { tone: 'default' as const, text: status }
   return <Badge tone={item.tone}>{item.text}</Badge>

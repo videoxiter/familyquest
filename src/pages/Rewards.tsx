@@ -2,9 +2,14 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { prettyError, redeemReward } from '../lib/api'
 import { playSound } from '../lib/audio'
+import { dayLabel } from '../lib/format'
 import { useAction, useRewards } from '../lib/queries'
-import type { Profile } from '../lib/types'
+import { REWARD_PERIODS } from '../lib/rewardPeriods'
+import type { Profile, Reward, RewardPeriodProgress } from '../lib/types'
 import { Art } from '../components/Art'
+import AchievementGifts from '../components/AchievementGifts'
+import PeriodPrizeProposals from '../components/PeriodPrizeProposals'
+import { RewardArtwork } from '../components/RewardArtwork'
 import { Badge, Button, Card, Empty, SectionTitle, Spinner } from '../components/ui'
 
 const TIER_LABEL: Record<string, string> = {
@@ -12,19 +17,27 @@ const TIER_LABEL: Record<string, string> = {
   medium: 'средний',
   global: 'большой',
 }
+const REDEMPTION_STATUS = {
+  pending: 'Ожидает выдачи',
+  approved: 'Ожидает выдачи',
+  rejected: 'Отклонён',
+  delivered: 'Выдан',
+}
 
 export default function Rewards() {
   const me = useOutletContext<Profile>()
   const bundle = useRewards()
   const redeem = useAction<string, { redemption_id: string; coins_spent: number }>(redeemReward)
   const [flash, setFlash] = useState<string | null>(null)
+  const [selected, setSelected] = useState<Reward | null>(null)
 
-  async function onRedeem(id: string, title: string, price: number) {
+  async function onRedeem(reward: Reward) {
     try {
-      await redeem.mutateAsync(id)
+      const result = await redeem.mutateAsync(reward.id)
       // у обмена приза своя короткая музыкальная отбивка, без голосов
       playSound('award')
-      setFlash(`«${title}» — твой. Списано ${price} 🪙. Скажи родителям, они подтвердят.`)
+      setSelected(null)
+      setFlash(`«${reward.title}» — ожидает выдачи. Списано ${result.coins_spent} 🪙.`)
       window.setTimeout(() => setFlash(null), 4000)
     } catch (e) {
       setFlash(prettyError(e))
@@ -34,6 +47,9 @@ export default function Rewards() {
 
   const items = bundle.data?.rewards ?? []
   const redemptions = bundle.data?.redemptions ?? []
+  const periodProgress = bundle.data?.periods ?? []
+  const newEconomy = Boolean(bundle.data?.starts_on && me.today >= bundle.data.starts_on)
+  const groups = newEconomy ? REWARD_PERIODS : [{ key: null, label: 'Что можно обменять' }]
 
   return (
     <div className="space-y-5">
@@ -55,25 +71,33 @@ export default function Rewards() {
         </div>
       )}
 
-      <section>
-        <SectionTitle>Что можно обменять</SectionTitle>
+      <section className="space-y-4">
+        {newEconomy && <p className="text-sm text-mist-300">Один выбор за каждый закрытый период. Все призы оплачиваются из одного кошелька.</p>}
         {bundle.isLoading && (
           <div className="flex justify-center py-8">
             <Spinner />
           </div>
         )}
-        {items.length === 0 && !bundle.isLoading && <Empty>Родители ещё не добавили призы.</Empty>}
-
-        <div className="space-y-2">
-          {items.map((reward) => {
+        {bundle.isError && <Empty>Не удалось загрузить призы.</Empty>}
+        {groups.map((group) => {
+          const progress = periodProgress.find((period) => period.period === group.key)
+          const rewards = items.filter((reward) => (reward.period_type ?? null) === group.key)
+          return (
+            <section key={group.key ?? 'legacy'} className="space-y-2">
+              <SectionTitle>{group.label}</SectionTitle>
+              {progress && <PeriodProgress item={progress} />}
+              {rewards.length === 0 && bundle.isSuccess && <Empty>В этой категории пока нет доступных призов.</Empty>}
+              {rewards.map((reward) => {
             const affordable = me.coins >= reward.price_coins
+            const allowed = (!reward.period_type || progress?.eligible === true) && affordable
             return (
               <Card key={reward.id}>
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <RewardArtwork illustration={reward.illustration} />
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{reward.title}</h3>
-                      <Badge tone="muted">{TIER_LABEL[reward.tier] ?? reward.tier}</Badge>
+                      {!reward.period_type && <Badge tone="muted">{TIER_LABEL[reward.tier] ?? reward.tier}</Badge>}
                     </div>
                     {reward.description && (
                       <p className="mt-1 text-sm text-mist-500">{reward.description}</p>
@@ -85,18 +109,30 @@ export default function Rewards() {
                 </div>
                 <Button
                   className="mt-3 w-full"
-                  variant={affordable ? 'primary' : 'soft'}
-                  disabled={!affordable || redeem.isPending}
-                  onClick={() => void onRedeem(reward.id, reward.title, reward.price_coins)}
+                  variant={allowed ? 'primary' : 'soft'}
+                  disabled={!allowed || redeem.isPending}
+                  onClick={() => setSelected(reward)}
                 >
-                  {affordable
-                    ? 'Обменять'
-                    : `Не хватает ${reward.price_coins - me.coins} 🪙`}
+                  {progress?.used ? 'Выбор уже сделан' : reward.period_type && !progress?.eligible
+                    ? 'Период ещё закрыт' : affordable ? (reward.period_type ? 'Выбрать приз' : 'Обменять') : `Не хватает ${reward.price_coins - me.coins} 🪙`}
                 </Button>
+                {selected?.id === reward.id && (
+                  <div className="mt-3 space-y-2">
+                    <p className="text-sm text-mist-300">
+                      Списать {reward.price_coins} монет? После выбора останется {Math.max(0, me.coins - reward.price_coins)}.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button disabled={redeem.isPending || !allowed} onClick={() => void onRedeem(reward)}>Подтвердить выбор</Button>
+                      <Button variant="ghost" disabled={redeem.isPending} onClick={() => setSelected(null)}>Закрыть</Button>
+                    </div>
+                  </div>
+                )}
               </Card>
             )
-          })}
-        </div>
+              })}
+            </section>
+          )
+        })}
       </section>
 
       {redemptions.length > 0 && (
@@ -108,13 +144,40 @@ export default function Rewards() {
                 key={item.id}
                 className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2 text-sm"
               >
-                <span className="min-w-0 truncate">{item.title}</span>
+                <RewardArtwork illustration={item.illustration} />
+                <div className="min-w-0 flex-1">
+                  <div className="break-words">{item.title}</div>
+                  <div className="text-xs text-mist-500">{REDEMPTION_STATUS[item.status]}</div>
+                  {item.reward_special && ['waiver', 'help'].includes(item.reward_special) && (
+                    <div className="text-xs text-accent">{item.used_at ? 'Право использовано' : 'Право в запасе'}</div>
+                  )}
+                </div>
                 <span className="shrink-0 text-xs text-mist-500">{item.coins_spent} 🪙</span>
               </div>
             ))}
           </div>
         </section>
       )}
+      <PeriodPrizeProposals />
+      <AchievementGifts profile={me} />
     </div>
+  )
+}
+
+function PeriodProgress({ item }: { item: RewardPeriodProgress }) {
+  return (
+    <Card className="space-y-1">
+      <p className="text-sm font-medium">{dayLabel(item.start)} — {dayLabel(item.end)}</p>
+      {item.previous_period ? (
+        <>
+          <p className="text-sm text-mist-300">
+            Семья: {item.done} из {item.planned} дел · Нужно {item.ratio}%
+          </p>
+          <p className="text-sm text-mist-300">Твой вклад: {item.personal_days} из {item.required_days} дней</p>
+          {item.period === 'week' && <p className="text-sm text-mist-300">Дней с половиной плана: {item.half_days} из 5</p>}
+          {item.waiting > 0 && <p className="text-sm text-amber-200">Ждём проверки: {item.waiting}</p>}
+        </>
+      ) : <p className="text-sm text-mist-300">Первый полный период ещё не закончился.</p>}
+    </Card>
   )
 }

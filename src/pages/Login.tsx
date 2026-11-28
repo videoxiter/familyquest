@@ -61,6 +61,9 @@ export default function Login() {
         <Art src="./art/hero.webp" alt="" className="mb-5 w-full rounded-3xl object-contain" />
         <h1 className="text-3xl font-bold tracking-tight">FamilyQuest</h1>
         <p className="mt-1 text-mist-500">Семейные дела, уровни и призы</p>
+        <a href="#/how-to-play" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-accent underline underline-offset-4">
+          Как играть
+        </a>
       </div>
 
       {mode === 'pick' && (

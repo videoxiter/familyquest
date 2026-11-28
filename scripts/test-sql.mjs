@@ -51,6 +51,12 @@ async function applyAll() {
     await apply('0003_engine.sql')
     await apply('0005_seed.sql')
     await apply('0006_push.sql')
+    await apply('0007_expedition_cancellations.sql')
+    await apply('0008_expedition_review.sql')
+    await apply('0009_expedition_rewards.sql')
+    await apply('0010_period_economy.sql')
+    await apply('0011_period_prizes.sql')
+    await apply('0012_economy_help.sql')
     return
   }
 
@@ -87,6 +93,12 @@ try {
 
   console.log('Применяем миграции…')
   await applyAll()
+  // Старые сценарии проверяем до переключения, новые — ниже с отдельной датой.
+  await db.query('update public.family_economy set starts_on = current_date + 14')
+  await db.query("delete from public.assignments where economy_daily")
+  await db.query(`update public.assignments set status = 'pending', decided_at = null
+    where status = 'skipped' and assignee_id is null
+      and template_id between '33333333-3333-3333-3333-333333333301'::uuid and '33333333-3333-3333-3333-333333333320'::uuid`)
 
   // ── схема и сид ──────────────────────────────────────────────────────────
   const tables = await one(
@@ -103,7 +115,7 @@ try {
   `)
   check(
     'стартовые данные на месте',
-    seed.members === 3 && seed.templates >= 10 && seed.levels === 12 && seed.rewards === 6 && seed.achievements === 7,
+    seed.members === 3 && seed.templates >= 20 && seed.levels === 12 && seed.rewards === 22 && seed.achievements === 7,
     `участников ${seed.members}, шаблонов ${seed.templates}, уровней ${seed.levels}, призов ${seed.rewards}`,
   )
 
@@ -183,6 +195,16 @@ try {
   check('задача на проверке не начисляет', submitted.r.status === 'submitted' && submitted.r.coins === 0)
 
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [PAPA_USER])
+  await db.query('select public.reject_assignment($1, $2)', [review.id, 'Убери молоко в холодильник'])
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [ALYOSHA_USER])
+  const returnedTasks = await one('select public.my_today() as tasks')
+  check('участник видит комментарий к возвращённому делу', returnedTasks.tasks.some(
+    (t) => t.id === review.id && t.status === 'rejected' && t.review_reason === 'Убери молоко в холодильник',
+  ))
+  const resubmitted = await one('select public.complete_assignment($1) as r', [review.id])
+  check('после доработки дело снова на проверке без начисления',
+    resubmitted.r.status === 'submitted' && resubmitted.r.coins === 0)
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [PAPA_USER])
   const approved = await one(`select public.approve_assignment($1) as r`, [review.id])
   check('одобрение начисляет баллы', approved.r.status === 'approved' && approved.r.coins === 30)
 
@@ -247,7 +269,7 @@ try {
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [PAPA_USER])
 
   // ── призы ───────────────────────────────────────────────────────────────
-  const reward = await one(`select id, price_coins from public.rewards order by price_coins limit 1`)
+  const reward = await one(`select id, price_coins from public.rewards where period_type is null order by price_coins limit 1`)
   let notEnough = false
   try {
     const balance = await one(`select coins from public.members where id = $1`, [PAPA])
@@ -265,6 +287,59 @@ try {
   const redeemed = await one(`select public.redeem_reward($1) as r`, [reward.id])
   const balanceAfter = await one(`select coins from public.members where id = $1`, [PAPA])
   check('обмен списывает монеты', redeemed.r.coins_spent === reward.price_coins && balanceAfter.coins === 500 - reward.price_coins)
+
+  // ── право владельца и обратная операция ─────────────────────────────────
+  const fullCancel = await one('select public.cancel_assignment($1, $2) as r', [quest.id, 'Дело больше не нужно'])
+  check('Папа отменяет выполненную задачу с полным списанием',
+    fullCancel.r.coins_awarded === 25 && fullCancel.r.coins_reversed === 25
+      && fullCancel.r.balance_after === balanceAfter.coins - 25)
+
+  const reviewXp = (await one('select xp_total from public.members where id = $1', [ALYOSHA])).xp_total
+  await db.query('update public.members set coins = 5 where id = $1', [ALYOSHA])
+  const partialCancel = await one('select public.cancel_assignment($1, $2) as r', [review.id, 'Частичная компенсация'])
+  const repeatCancel = await one('select public.cancel_assignment($1, $2) as r', [review.id, 'Повтор'])
+  const adjustment = await one(
+    "select count(*)::int as n, sum(coins)::int as coins from public.ledger where ref_id = $1 and kind = 'adjust'",
+    [review.id],
+  )
+  check('частичное списание доводит баланс до нуля и сохраняет опыт',
+    partialCancel.r.coins_awarded === 30 && partialCancel.r.coins_reversed === 5
+      && partialCancel.r.balance_after === 0 && partialCancel.r.award_entry_id !== null
+      && (await one('select xp_total from public.members where id = $1', [ALYOSHA])).xp_total === reviewXp)
+  check('повтор отмены сохраняет причину и единственную проводку',
+    repeatCancel.r.reason === 'Частичная компенсация' && adjustment.n === 1 && adjustment.coins === -5)
+  const zeroCancel = await one('select public.cancel_assignment($1, $2) as r', [autoTask.id, 'Баланс ноль'])
+  check('отмена при нулевом балансе остаётся в истории',
+    zeroCancel.r.coins_awarded > 0 && zeroCancel.r.balance_after === 0 && zeroCancel.r.coins_reversed === 0)
+  const unearned = await one('select public.cancel_assignment($1, $2) as r', [poolTask.id, 'Свободная задача'])
+  check('отмена свободной задачи не начисляет и не списывает монеты',
+    unearned.r.member_id === null && unearned.r.coins_reversed === 0 && unearned.r.balance_after === null)
+
+  const cancelledDay = await one('select due_date::text as day from public.assignments where id = $1', [review.id])
+  const dated = await one('select public.admin_tasks_on($1) as tasks', [cancelledDay.day])
+  check('админ находит отменённую задачу по дате', dated.tasks.some((t) => t.id === review.id && t.status === 'cancelled'))
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [ALYOSHA_USER])
+  const myCancelled = await one('select public.my_today($1) as tasks', [cancelledDay.day])
+  check('участник видит причину собственной отмены', myCancelled.tasks.some(
+    (t) => t.id === review.id && t.status === 'cancelled' && t.cancellation_reason === 'Частичная компенсация',
+  ))
+  await db.query("update public.members set role = 'admin' where id = $1", [ALYOSHA])
+  await db.query('set role authenticated')
+  let nonOwnerDenied = 0
+  for (const statement of [
+    "select public.cancel_assignment($1, 'Проверка прав')",
+    'select public.waive_assignment($1)',
+  ]) {
+    try {
+      await db.query(statement, [duty.id])
+    } catch (e) {
+      if (String(e.message).includes('forbidden')) nonOwnerDenied++
+    }
+  }
+  check('другой администратор не может отменить задачу ни одним RPC', nonOwnerDenied === 2)
+  await db.query('reset role')
+  await db.query("update public.members set role = 'child' where id = $1", [ALYOSHA])
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [PAPA_USER])
 
   // ── новый участник ──────────────────────────────────────────────────────
   const created = await one(`select public.create_member('Тестовый', 'child', 'testik', '2018-01-01') as r`)
@@ -321,11 +396,15 @@ try {
     `${visible.n} из ${allAssignments.n}`,
   )
 
-  const hack = await db.query(
-    `update public.members set coins = 9999 where id = $1 returning id`,
-    [ALYOSHA],
-  )
-  check('RLS: нельзя поднять себе монеты', hack.rows.length === 0)
+  let changeBalanceDenied = false
+  try {
+    await db.query('update public.members set coins = 9999 where id = $1', [ALYOSHA])
+  } catch (e) {
+    changeBalanceDenied = e.code === '42501'
+  }
+  check('RLS: нельзя поднять себе монеты', changeBalanceDenied)
+  const myHistory = await one('select count(*)::int as n from public.assignment_cancellations')
+  check('участнику доступен только собственный журнал отмен', myHistory.n === 2)
 
   const foreignLedger = await db.query(
     `select * from public.ledger where member_id = $1`,
@@ -334,6 +413,248 @@ try {
   check('RLS: чужой журнал не виден', foreignLedger.rows.length === 0)
 
   await db.query(`reset role`)
+
+  // ── каталог и подарки за достижения ────────────────────────────────────
+  async function asUser(id) {
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [id])
+  }
+  async function denied(sql, args, reason) {
+    try {
+      await db.query(sql, args)
+      return false
+    } catch (e) {
+      return String(e.message).includes(reason)
+    }
+  }
+  const saveSql = 'select public.save_reward($1, $2, null, $3, $4, $5, $6, $7, $8) as id'
+  const bookArgs = [null, 'Книга в награду', 'micro', 3, 2, true, 'book', false]
+  check('участник не меняет общий каталог', await denied(saveSql, bookArgs, 'forbidden'))
+  await asUser(PAPA_USER)
+  const newBook = await one(saveSql, bookArgs)
+  const purchase = await one('select public.redeem_reward($1) as value', [newBook.id])
+  await one(saveSql, [newBook.id, 'Новое название', 'micro', 3, 2, false, 'ticket', false])
+  const adminCatalog = await one('select public.admin_rewards() as value')
+  check('админ сохраняет иллюстрацию и скрывает приз, не возвращая истраченный остаток',
+    adminCatalog.value.catalog.some((item) => item.id === newBook.id && !item.active && item.illustration === 'ticket' && item.stock === 1))
+  check('обмен сохраняет исходное название и картинку', (await one('select public.my_rewards() as value'))
+    .value.redemptions.some((item) => item.id === purchase.value.redemption_id && item.title === 'Книга в награду' && item.illustration === 'book'))
+  await one('select public.deliver_redemption($1)', [purchase.value.redemption_id])
+  check('администратор отмечает выдачу обмена', (await one('select public.my_rewards() as value'))
+    .value.redemptions.some((item) => item.id === purchase.value.redemption_id && item.status === 'delivered'))
+
+  const proposeSql = 'select public.propose_achievement_gift($1, $2, null, $3, $4, $5, $6) as id'
+  const actionSql = 'select public.act_on_achievement_gift($1, $2) as status'
+  const giftForLevel = await one('select idx from public.levels order by xp_threshold limit 1')
+  await asUser(ALYOSHA_USER)
+  const levelGift = await one(proposeSql, [PAPA, 'Подарок Папе', 'gamepad', 'level', giftForLevel.idx, null])
+  check('участник предлагает подарок другому и выбирает иконку',
+    (await one('select public.achievement_gift_board() as b')).b.gifts
+      .some((item) => item.id === levelGift.id && item.illustration === 'gamepad' && item.status === 'pending'))
+  check('нельзя предложить подарок себе', await denied(
+    proposeSql, [ALYOSHA, 'Себе', 'chest', 'level', giftForLevel.idx, null], 'bad_gift_recipient',
+  ))
+  check('участник не может утвердить предложение', await denied(actionSql, [levelGift.id, 'approved'], 'forbidden'))
+  await asUser(PAPA_USER)
+  check('даже достигнутый уровень требует одобрения', await denied(actionSql, [levelGift.id, 'claim'], 'gift_not_ready'))
+  await one(actionSql, [levelGift.id, 'approved'])
+  const wallet = await one('select coins from public.members where id = $1', [PAPA])
+  await one(actionSql, [levelGift.id, 'claim'])
+  const secondClaim = await one(actionSql, [levelGift.id, 'claim'])
+  check('приз за уровень получают один раз и без монет', secondClaim.status === 'claimed'
+    && (await one('select coins from public.members where id = $1', [PAPA])).coins === wallet.coins)
+  await one(actionSql, [levelGift.id, 'deliver'])
+  check('выдача подарка фиксируется', (await one(actionSql, [levelGift.id, 'deliver'])).status === 'delivered')
+
+  const monthGift = await one(proposeSql, [ALYOSHA, 'Идеальный январь', 'film', 'perfect_month', null, '2020-01-01'])
+  const yearGift = await one(proposeSql, [ALYOSHA, 'Идеальный год', 'board', 'perfect_year', null, '2020-01-01'])
+  const liveMonth = await one("select date_trunc('month', now() at time zone 'Europe/Moscow')::date::text as day")
+  const ongoingGift = await one(proposeSql, [ALYOSHA, 'Текущий месяц', 'chest', 'perfect_month', null, liveMonth.day])
+  for (const gift of [monthGift, yearGift, ongoingGift]) await one(actionSql, [gift.id, 'approved'])
+  await asUser(ALYOSHA_USER)
+  check('пустой месяц не считается идеальным', await denied(actionSql, [monthGift.id, 'claim'], 'gift_not_ready'))
+  const template = await one('select id from public.task_templates order by id limit 1')
+  await db.query(
+    `insert into public.assignments (family_id, template_id, assignee_id, title, kind, weight, status, due_date, due_at, decided_at)
+       select $1, $2, $3, 'Обязательное дело', 'duty', 0, 'approved', d::date, d + interval '12 hours', d + interval '1 hour'
+       from generate_series(date '2020-01-02', date '2020-11-02', interval '1 month') as d`,
+    [FAMILY, template.id, ALYOSHA],
+  )
+  check('незавершённый или неполный год не даёт приз', await denied(actionSql, [yearGift.id, 'claim'], 'gift_not_ready'))
+  await db.query(
+    `insert into public.assignments (family_id, template_id, assignee_id, title, kind, weight, status, due_date, due_at, decided_at)
+       values ($1, $2, $3, 'Декабрьское дело', 'duty', 0, 'approved', '2020-12-02', '2020-12-02 12:00+00', '2020-12-02 01:00+00'),
+              ($1, $2, $3, 'Отменённое дело', 'duty', 0, 'cancelled', '2020-01-03', '2020-01-03 12:00+00', null),
+              ($1, $2, $3, 'Дело текущего месяца', 'duty', 0, 'approved', $4::date, now() + interval '1 hour', now())`,
+    [FAMILY, template.id, ALYOSHA, liveMonth.day],
+  )
+  const lateDuty = await one(
+    `insert into public.assignments (family_id, assignee_id, title, kind, weight, status, due_date, decided_at)
+       values ($1, $2, 'Опоздание без указанного часа', 'duty', 0, 'approved', '2020-01-04', '2020-01-05 02:00+00')
+       returning id`, [FAMILY, ALYOSHA],
+  )
+  check('выполнение после окончания дня лишает месяца идеала',
+    await denied(actionSql, [monthGift.id, 'claim'], 'gift_not_ready'))
+  await asUser(PAPA_USER)
+  await one('select public.cancel_assignment($1, $2)', [lateDuty.id, 'Проверка отмены'])
+  await asUser(ALYOSHA_USER)
+  check('отменённое дело не портит идеальный месяц', (await one(actionSql, [monthGift.id, 'claim'])).status === 'claimed')
+  check('12 идеальных месяцев дают приз за год', (await one(actionSql, [yearGift.id, 'claim'])).status === 'claimed')
+  check('приз за месяц доступен только после его окончания', await denied(actionSql, [ongoingGift.id, 'claim'], 'gift_not_ready'))
+
+  // ── новая экономика: расписание, порог недели и Красная кнопка ───────────
+  await asUser(PAPA_USER)
+  const week = await one(`select
+    (date_trunc('week', now() at time zone 'Europe/Moscow')::date - 7)::text as first,
+    (now() at time zone 'Europe/Moscow')::date::text as today`)
+  await db.query('update public.family_economy set starts_on = $1 where family_id = $2', [week.first, FAMILY])
+  const plan = await one('select public.admin_daily_economy() as p')
+  check('десять ежедневных окон дают 62 монеты', plan.p.rules.length === 10
+    && plan.p.rules.reduce((sum,rule) => sum + rule.base_weight,0) === 62)
+  const verificationDay = await one('select ($1::date + 40)::text as day', [week.today])
+  const generated = await one('select public.materialize_daily($1,$2) as n', [FAMILY, verificationDay.day])
+  const again = await one('select public.materialize_daily($1,$2) as n', [FAMILY, verificationDay.day])
+  const dailySlots = await one('select count(*)::int as n from public.assignments where family_id=$1 and due_date=$2 and economy_daily',
+    [FAMILY, verificationDay.day])
+  check('новый день создаётся без дублей', generated.n >= 10 && again.n === 0 && dailySlots.n === 10,
+    `создано ${generated.n}, повтор ${again.n}, ежедневных окон ${dailySlots.n}`)
+  for (let offset = 0; offset < 7; offset++) {
+    await one('select public.materialize_daily($1,$2::date + $3::integer)', [FAMILY, week.first, offset])
+  }
+  await db.query(`with rows as (
+      select a.id, row_number() over (partition by due_date order by id) as slot
+      from public.assignments a where family_id = $1 and economy_daily
+      and due_date >= $2::date and due_date < $2::date+7
+    )
+    update public.assignments a set status = 'approved', assignee_id = $3, decided_at = a.due_at - interval '1 minute'
+    from rows where rows.id = a.id and rows.slot <= case when a.due_date = $2::date then 7 else 8 end`,
+    [FAMILY, week.first, PAPA])
+  const beforeWeek = await one("select public.reward_period_progress($1,'week') as p", [PAPA])
+  const prizes = await db.query("select id from public.rewards where period_type='week' order by id")
+  check('55 из 70 дел дают монеты, но не недельный выбор', beforeWeek.p.done === 55 && beforeWeek.p.planned === 70
+    && !beforeWeek.p.eligible && await denied('select public.redeem_reward($1)', [prizes.rows[0].id], 'reward_period_locked'))
+  const required = await one("select id from public.assignments where economy_daily and due_date = $1 and status='pending' order by id limit 1", [week.first])
+  await db.query("update public.assignments set status='approved', assignee_id=$2, decided_at=due_at-interval '1 minute' where id=$1", [required.id,PAPA])
+  const afterWeek = await one("select public.reward_period_progress($1,'week') as p", [PAPA])
+  check('56 из 70 дел и личный вклад открывают недельный приз', afterWeek.p.done === 56 && afterWeek.p.eligible)
+  const waiting = await one("select id from public.assignments where economy_daily and due_date = $1 and status='pending' limit 1", [week.first])
+  await db.query("update public.assignments set status='submitted', submitted_at=due_at-interval '1 minute' where id=$1", [waiting.id])
+  const withReview = await one("select public.reward_period_progress($1,'week') as p", [PAPA])
+  check('недельный приз ждёт своевременную проверку', withReview.p.done === 56 && withReview.p.waiting === 1 && !withReview.p.eligible)
+  await db.query("update public.assignments set status='pending', submitted_at=null where id=$1", [waiting.id])
+  const bonus = await one('select public.settle_my_economy_bonus() as n')
+  const duplicateBonus = await one('select public.settle_my_economy_bonus() as n')
+  check('дневной бонус +4 начисляется за каждый подходящий день один раз', bonus.n === 28 && duplicateBonus.n === 0)
+  const buyWeek = await one('select public.redeem_reward($1) as result', [prizes.rows[0].id])
+  const savedWeek = await one('select period_type, period_start::text as start from public.redemptions where id=$1', [buyWeek.result.redemption_id])
+  check('один выбор за неделю в одном кошельке', buyWeek.result.coins_spent === 65 && savedWeek.period_type === 'week'
+    && savedWeek.start === week.first && await denied('select public.redeem_reward($1)', [prizes.rows[1].id], 'reward_period_used'))
+  check('школьный приз предназначен только Лёше',
+    await denied('select public.redeem_reward($1)', ['92000000-0000-4000-8000-000000000009'], 'forbidden'))
+  await asUser(ALYOSHA_USER)
+  check('взрослый приз скрыт и защищён на сервере',
+    !(await one('select public.my_rewards() as b')).b.rewards.some((r) => r.illustration === 'adult_drink')
+    && await denied('select public.redeem_reward($1)', ['92000000-0000-4000-8000-000000000014'], 'forbidden'))
+  check('участник не получает недельный приз без личного вклада',
+    !(await one("select public.reward_period_progress($1,'week') as p", [ALYOSHA])).p.eligible)
+  const idea = await one("select public.propose_period_reward('Пикник',null,'week','meal') as id")
+  check('участник предлагает приз, но не публикует', await denied('select public.decide_period_reward($1,true)', [idea.id], 'forbidden'))
+  await asUser(PAPA_USER)
+  const ideaReward = await one('select public.decide_period_reward($1,true) as id', [idea.id])
+  check('Папа публикует предложенный приз один раз',
+    (await one('select public.decide_period_reward($1,true) as id', [idea.id])).id === ideaReward.id)
+
+  const redTask = await one(`insert into public.assignments
+    (family_id,assignee_id,title,category,kind,weight,approval,due_date,due_at,economy_daily)
+    values ($1,$2,'Приготовить еду вместе','кухня','quest',8,'auto',$3,now()+interval '1 hour',true)
+    returning id`, [FAMILY, ALYOSHA, week.today])
+  await db.query('update public.members set coins=53 where id=$1', [ALYOSHA])
+  await asUser(ALYOSHA_USER)
+  await one("select public.request_economy_help($1,'Нужна помощь с готовкой',false)", [redTask.id])
+  check('запрос сам по себе ничего не списывает',
+    (await one('select coins from public.members where id=$1',[ALYOSHA])).coins === 53)
+  check('нельзя подтвердить собственную помощь',
+    await denied('select public.accept_economy_help($1)',[redTask.id],'forbidden'))
+  await asUser(PAPA_USER)
+  await db.query('update public.members set coins=51 where id=$1', [ALYOSHA])
+  const charge = await one('select public.accept_economy_help($1) as n', [redTask.id])
+  const repeatedCharge = await one('select public.accept_economy_help($1) as n', [redTask.id])
+  const helperWallet = await one('select coins from public.members where id=$1',[PAPA])
+  const helpBalance = await one('select coins from public.members where id=$1',[ALYOSHA])
+  check('подтверждение берёт текущий баланс 51 → 25, повтор не списывает снова',
+    charge.n === 26 && repeatedCharge.n === 26 && helpBalance.coins === 25)
+  await asUser(ALYOSHA_USER)
+  const helped = await one('select public.complete_assignment($1) as r', [redTask.id])
+  check('за дело на 8 монет автор получает 5, помощник 3',
+    helped.r.coins === 5 && (await one('select coins from public.members where id=$1',[PAPA])).coins === helperWallet.coins + 3)
+  await asUser(PAPA_USER)
+  await one("select public.cancel_assignment($1,'Отмена дела с помощью')", [redTask.id])
+  check('при отмене дела компенсация учитывает и долю помощника',
+    (await one("select coins from public.ledger where idempotency_key='cancel-help-award:' || $1::text",[redTask.id])).coins === -3)
+
+  const refundTask = await one(`insert into public.assignments (family_id,assignee_id,title,weight)
+    values ($1,$2,'Второй запрос',8) returning id`, [FAMILY,ALYOSHA])
+  await db.query('update public.members set coins=10 where id=$1',[ALYOSHA])
+  await asUser(ALYOSHA_USER)
+  await one("select public.request_economy_help($1,'Помоги',false)", [refundTask.id])
+  await asUser(PAPA_USER)
+  await one('select public.accept_economy_help($1)',[refundTask.id])
+  await one('select public.close_economy_help($1,true)',[refundTask.id])
+  await one('select public.close_economy_help($1,true)',[refundTask.id])
+  check('возврат платы заносится в журнал один раз', (await one('select coins from public.members where id=$1',[ALYOSHA])).coins === 10)
+
+  const waiverTask = await one(`insert into public.assignments (family_id,assignee_id,title,weight)
+    values ($1,$2,'Освобождение',8) returning id`, [FAMILY,ALYOSHA])
+  await one(`insert into public.redemptions (member_id,reward_id,coins_spent,reward_special)
+    values ($1,'92000000-0000-4000-8000-000000000005',0,'waiver') returning id`, [ALYOSHA])
+  await one('select public.apply_economy_waiver($1)',[waiverTask.id])
+  await one('select public.apply_economy_waiver($1)',[waiverTask.id])
+  check('месячное освобождение расходует право, а не баланс',
+    (await one('select status from public.assignments where id=$1',[waiverTask.id])).status === 'cancelled'
+    && (await one('select coins from public.members where id=$1',[ALYOSHA])).coins === 10)
+
+  const voucherTask = await one(`insert into public.assignments (family_id,assignee_id,title,weight)
+    values ($1,$2,'Помощь за месячный приз',8) returning id`, [FAMILY,ALYOSHA])
+  const helpVoucher = await one(`insert into public.redemptions (member_id,reward_id,coins_spent,reward_special)
+    values ($1,'92000000-0000-4000-8000-000000000006',180,'help') returning id`, [ALYOSHA])
+  await asUser(ALYOSHA_USER)
+  await one("select public.request_economy_help($1,'Нужна помощь',true)",[voucherTask.id])
+  await asUser(PAPA_USER)
+  const voucherCharge = await one('select public.accept_economy_help($1) as coins',[voucherTask.id])
+  check('месячная помощь расходует одно право и не списывает кошелёк', voucherCharge.coins === 0
+    && (await one('select used_at from public.redemptions where id=$1',[helpVoucher.id])).used_at !== null
+    && (await one('select coins from public.members where id=$1',[ALYOSHA])).coins === 10)
+  await one('select public.close_economy_help($1,true)',[voucherTask.id])
+  await one('select public.deliver_redemption($1)',[helpVoucher.id])
+  check('после выполнения заказа то же право нельзя применить к помощи',
+    (await one('select used_at from public.redemptions where id=$1',[helpVoucher.id])).used_at !== null)
+
+  const zeroTask = await one(`insert into public.assignments (family_id,assignee_id,title,weight)
+    values ($1,$2,'Помощь при нулевом балансе',8) returning id`, [FAMILY,ALYOSHA])
+  await db.query('update public.members set coins=0 where id=$1',[ALYOSHA])
+  await asUser(ALYOSHA_USER)
+  await one("select public.request_economy_help($1,'Нужна помощь',false)",[zeroTask.id])
+  await asUser(PAPA_USER)
+  const zeroCharge = await one('select public.accept_economy_help($1) as coins',[zeroTask.id])
+  check('помощь при нуле фиксирует нулевое списание', zeroCharge.coins === 0
+    && (await one('select balance_after from public.economy_help where assignment_id=$1',[zeroTask.id])).balance_after === 0)
+
+  const yearWindow = await one("select public.reward_period_progress($1,'year') as p",[PAPA])
+  await db.query("update public.family_economy set starts_on=$1 where family_id=$2",[yearWindow.p.start,FAMILY])
+  await db.query('update public.members set coins=4000 where id=$1',[PAPA])
+  for (const [period, price] of [['month',180],['quarter',430],['year',950]]) {
+    const window = await one('select public.reward_period_progress($1,$2) as p',[PAPA,period])
+    await db.query(`insert into public.assignments (family_id,assignee_id,title,kind,weight,status,due_date,decided_at,economy_daily)
+      select $1,$2,'Ежедневное дело периода','quest',4,'approved',d::date,d + interval '10 hours',true
+      from generate_series($3::date,$4::date,interval '1 day') d
+      where not exists (select 1 from public.assignments a where a.family_id=$1 and a.economy_daily
+        and a.assignee_id=$2 and a.due_date=d::date and a.status='approved')`, [FAMILY,PAPA,window.p.start,window.p.end])
+    const available = await db.query("select id from public.rewards where period_type=$1 and special is null order by price_coins,id",[period])
+    const picked = await one('select public.redeem_reward($1) as r',[available.rows[0].id])
+    const saved = await one('select period_type, period_start::text as start from public.redemptions where id=$1',[picked.r.redemption_id])
+    check(`выбор периода ${period} хранит отдельное право и цену`, picked.r.coins_spent === price
+      && saved.start === window.p.start && saved.period_type === period
+      && await denied('select public.redeem_reward($1)',[available.rows.at(-1).id],'reward_period_used'))
+  }
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

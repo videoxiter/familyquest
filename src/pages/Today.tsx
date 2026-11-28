@@ -10,10 +10,11 @@ import {
 import { categoryEmoji } from '../lib/categories'
 import { deadlineHint, timeOf } from '../lib/format'
 import { playSound, playVoice } from '../lib/audio'
-import { useAction, useToday } from '../lib/queries'
+import { useAction, useHelpBoard, useToday } from '../lib/queries'
 import type { Profile, Task } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
+import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
 import { Badge, Button, Card, Empty, ProgressBar, SectionTitle, Skeleton } from '../components/ui'
 
 type Award = { title: string; coins: number; xp: number; key: number }
@@ -21,6 +22,7 @@ type Award = { title: string; coins: number; xp: number; key: number }
 export default function Today() {
   const me = useOutletContext<Profile>()
   const today = useToday()
+  const help = useHelpBoard()
   const complete = useAction<string, CompleteResult>(completeTask)
   const claim = useAction<string, { id: string; status: string; mine: boolean }>(claimTask)
   const release = useAction<string, { id: string; status: string; pool: boolean }>(releaseTask)
@@ -32,7 +34,11 @@ export default function Today() {
     (t) => !t.in_pool && (t.status === 'pending' || t.status === 'submitted'),
   )
   const pool = tasks.filter((t) => t.in_pool)
-  const done = tasks.filter((t) => !t.in_pool && t.status !== 'pending' && t.status !== 'submitted')
+  const done = tasks.filter((t) => !t.in_pool && (t.status === 'approved' || t.status === 'missed'))
+  const needsFix = tasks.filter((t) => t.status === 'rejected')
+  const cancelled = tasks.filter((t) => t.status === 'cancelled')
+  const requested = new Set(help.data?.requests.filter((item) => item.requester_id === me.id).map((item) => item.assignment_id))
+  const daily = help.data?.enabled ? help.data.day : undefined
 
   const nextThreshold = me.next_level?.threshold ?? me.level.threshold
   const span = Math.max(1, nextThreshold - me.level.threshold)
@@ -59,6 +65,17 @@ export default function Today() {
     }
   }
 
+  function submit(task: Task) {
+    void run(async () => {
+      const result = await complete.mutateAsync(task.id)
+      if (result.status === 'approved') {
+        showAward(task, result)
+      } else {
+        say(`«${task.title}» отправлено на проверку`)
+      }
+    })
+  }
+
   return (
     <div className="space-y-5">
       <Card className="anim-fade-up anim-glow">
@@ -81,6 +98,14 @@ export default function Today() {
         </div>
       </Card>
 
+      {daily && daily.planned > 0 && (
+        <Card className="space-y-1">
+          <h2 className="font-semibold">Семейный план дня</h2>
+          <p className="text-sm text-mist-300">Выполнено {daily.done} из {daily.planned} дел. Дневной бонус за личный вклад: 50% — +2, 80% — +4, 100% — +6.</p>
+          {daily.waiting > 0 && <p className="text-sm text-mist-300">На проверке: {daily.waiting}</p>}
+        </Card>
+      )}
+
       {flash && (
         <div className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">
           {flash}
@@ -99,7 +124,7 @@ export default function Today() {
           </div>
         )}
 
-        {!today.isLoading && mineOpen.length === 0 && (
+        {!today.isLoading && mineOpen.length === 0 && needsFix.length === 0 && (
           <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8">
             <Art
               src="./art/empty-tasks.webp"
@@ -125,25 +150,33 @@ export default function Today() {
             >
               <TaskCard
                 task={task}
-                onComplete={() =>
-                  void run(async () => {
-                    const result = await complete.mutateAsync(task.id)
-                    if (result.status === 'approved') {
-                      showAward(task, result)
-                    } else {
-                      say(`«${task.title}» отправлено на проверку`)
-                    }
-                  })
-                }
+                onComplete={() => submit(task)}
                 onRelease={() =>
                   void run(() => release.mutateAsync(task.id), `«${task.title}» вернулась в общую очередь`)
                 }
                 busy={complete.isPending || release.isPending}
               />
+              {help.data?.enabled && task.mine && task.status === 'pending' && !requested.has(task.id) && (
+                <RedHelpButton id={task.id} coins={me.coins} vouchers={help.data.vouchers} />
+              )}
             </div>
           ))}
         </div>
       </section>
+
+      {needsFix.length > 0 && (
+        <section className="space-y-2">
+          <SectionTitle>Нужно исправить</SectionTitle>
+          {needsFix.map((task) => (
+            <div key={task.id}>
+              <TaskCard task={task} onComplete={() => submit(task)} busy={complete.isPending} />
+              {help.data?.enabled && task.mine && !requested.has(task.id) && (
+                <RedHelpButton id={task.id} coins={me.coins} vouchers={help.data.vouchers} />
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
       <section>
         <SectionTitle action={<span className="text-xs text-mist-500">{pool.length} свободно</span>}>
@@ -189,6 +222,14 @@ export default function Today() {
         </section>
       )}
 
+      {cancelled.length > 0 && (
+        <section className="space-y-2">
+          <SectionTitle>Отменённые</SectionTitle>
+          {cancelled.map((task) => <TaskCard key={task.id} task={task} busy={false} />)}
+        </section>
+      )}
+
+      {help.data?.enabled && <HelpRequests profile={me} requests={help.data.requests} />}
       <AwardToast award={award} />
     </div>
   )
@@ -200,6 +241,7 @@ const STATUS_LABEL: Record<string, string> = {
   rejected: 'возвращено',
   missed: 'срок истёк',
   skipped: 'пропущено',
+  cancelled: 'отменено',
 }
 
 function TaskCard({
@@ -219,7 +261,7 @@ function TaskCard({
   const hint = task.status === 'pending' ? deadlineHint(task.due_at) : null
 
   return (
-    <Card className={task.status === 'pending' ? 'p-3.5' : 'p-3.5 opacity-70'}>
+    <Card className={task.status === 'pending' || task.status === 'rejected' ? 'p-3.5' : 'p-3.5 opacity-70'}>
       <div className="flex items-start gap-3">
         <span className="mt-0.5 text-xl">{categoryEmoji(task.category)}</span>
 
@@ -245,6 +287,12 @@ function TaskCard({
               <span className="text-emerald-300">+{task.coins_awarded} 🪙</span>
             )}
           </div>
+          {task.status === 'cancelled' && task.cancellation_reason && (
+            <p className="mt-2 break-words text-sm text-mist-300">Причина отмены — {task.cancellation_reason}</p>
+          )}
+          {task.status === 'rejected' && task.review_reason && (
+            <p className="mt-2 break-words text-sm text-mist-300">{task.review_reason}</p>
+          )}
 
           {task.status === 'pending' && onClaim && (
             <Button className="mt-2.5 w-full" onClick={onClaim} disabled={busy}>
@@ -252,7 +300,7 @@ function TaskCard({
             </Button>
           )}
 
-          {task.status === 'pending' && onComplete && (
+          {(task.status === 'pending' || task.status === 'rejected') && onComplete && (
             <>
               <Button
                 className="mt-2.5 w-full"
@@ -260,9 +308,9 @@ function TaskCard({
                 onClick={onComplete}
                 disabled={busy}
               >
-                {task.approval === 'review' ? 'Сделал — на проверку' : 'Выполнил'}
+                {task.status === 'rejected' ? 'Отправить повторно' : task.approval === 'review' ? 'Сделал — на проверку' : 'Выполнил'}
               </Button>
-              {onRelease && (
+              {task.status === 'pending' && onRelease && (
                 <button
                   type="button"
                   onClick={onRelease}

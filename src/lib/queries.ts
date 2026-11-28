@@ -1,14 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   achievementsFor,
+  achievementGiftBoard,
   adminQueue,
+  adminRewards,
+  adminTasksOn,
   familyFeed,
+  getEconomySchedule,
+  getHelpBoard,
   ledgerFor,
   levels,
   loginMembers,
+  mayCancelTasks,
   myProfile,
   myToday,
+  periodPrizeProposals,
   rewardsBundle,
+  taskCancellations,
 } from './api'
 
 export function useProfile(enabled = true) {
@@ -40,8 +48,40 @@ export function useAdminQueue(enabled: boolean) {
   return useQuery({ queryKey: ['admin-queue'], queryFn: adminQueue, enabled })
 }
 
+export function useCancelPermission(enabled: boolean) {
+  return useQuery({ queryKey: ['cancel-permission'], queryFn: mayCancelTasks, enabled })
+}
+
+export function useAdminTasksOn(date: string | null, enabled: boolean) {
+  return useQuery({ queryKey: ['admin-tasks', date], queryFn: () => adminTasksOn(date), enabled })
+}
+
+export function useCancellationHistory(enabled: boolean) {
+  return useQuery({ queryKey: ['cancellation-history'], queryFn: taskCancellations, enabled })
+}
+
 export function useRewards() {
   return useQuery({ queryKey: ['rewards'], queryFn: rewardsBundle })
+}
+
+export function useAdminRewards() {
+  return useQuery({ queryKey: ['admin-rewards'], queryFn: adminRewards })
+}
+
+export function useAchievementGifts() {
+  return useQuery({ queryKey: ['achievement-gifts'], queryFn: achievementGiftBoard })
+}
+
+export function usePeriodPrizeProposals() {
+  return useQuery({ queryKey: ['period-prize-proposals'], queryFn: periodPrizeProposals })
+}
+
+export function useEconomySchedule() {
+  return useQuery({ queryKey: ['economy-schedule'], queryFn: getEconomySchedule })
+}
+
+export function useHelpBoard() {
+  return useQuery({ queryKey: ['help-board'], queryFn: getHelpBoard, refetchInterval: 25_000 })
 }
 
 export function useLevels() {

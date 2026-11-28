@@ -4,6 +4,7 @@ import { useSession } from './session'
 import { Spinner } from './components/ui'
 import Admin from './pages/Admin'
 import Feed from './pages/Feed'
+import HowToPlay from './pages/HowToPlay'
 import Layout from './pages/Layout'
 import Login from './pages/Login'
 import Progress from './pages/Progress'
@@ -13,7 +14,7 @@ import Today from './pages/Today'
 export default function App() {
   const { session, loading } = useSession()
 
-  if (!isConfigured) return <SetupNotice />
+  if (!isConfigured) return <GuestRoutes fallback={<SetupNotice />} />
 
   if (loading) {
     return (
@@ -23,7 +24,7 @@ export default function App() {
     )
   }
 
-  if (!session) return <Login />
+  if (!session) return <GuestRoutes fallback={<Login />} />
 
   return (
     <Routes>
@@ -32,9 +33,19 @@ export default function App() {
         <Route path="/progress" element={<Progress />} />
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/feed" element={<Feed />} />
+        <Route path="/how-to-play" element={<HowToPlay />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>
+    </Routes>
+  )
+}
+
+function GuestRoutes({ fallback }: { fallback: React.ReactNode }) {
+  return (
+    <Routes>
+      <Route path="/how-to-play" element={<HowToPlay guest />} />
+      <Route path="*" element={fallback} />
     </Routes>
   )
 }

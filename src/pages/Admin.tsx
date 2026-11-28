@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   addTemplate,
+  applyEconomyWaiver,
   approveTask,
+  cancelTask,
   createInvite,
   createMember,
   createOneoffAssignment,
@@ -10,21 +12,23 @@ import {
   prettyError,
   rejectTask,
   setBirthDate,
-  waiveTask,
   type CompleteResult,
 } from '../lib/api'
 import { CATEGORIES, categoryEmoji } from '../lib/categories'
 import { playSound, playVoice } from '../lib/audio'
 import { dayLabel, timeOf } from '../lib/format'
-import { useAction, useAdminQueue } from '../lib/queries'
-import type { AdminMember, AdminTaskRow, NewTemplate, Profile } from '../lib/types'
+import { useAction, useAdminQueue, useAdminTasksOn, useCancellationHistory, useCancelPermission } from '../lib/queries'
+import type { AdminMember, AdminTaskRow, NewTemplate, Profile, TaskCancellation } from '../lib/types'
 import { Button, Card, Empty, SectionTitle, Spinner } from '../components/ui'
 import { StatusBadge } from './Progress'
+import AdminRewards from './AdminRewards'
+import AdminDailySchedule from './AdminDailySchedule'
+import { HelpHistory } from '../components/EconomyHelp'
 
 const inputCls =
   'w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[15px] outline-none focus:border-accent'
 
-type Tab = 'queue' | 'tasks' | 'family'
+type Tab = 'queue' | 'tasks' | 'family' | 'history' | 'rewards' | 'schedule'
 
 export default function Admin() {
   const me = useOutletContext<Profile>()
@@ -32,10 +36,18 @@ export default function Admin() {
   const queue = useAdminQueue(isAdmin)
   const [tab, setTab] = useState<Tab>('queue')
   const [flash, setFlash] = useState<string | null>(null)
+  const [date, setDate] = useState<string | null>(null)
+  const [returning, setReturning] = useState<{ id: string; reason: string } | null>(null)
+  const canCancel = useCancelPermission(isAdmin).data === true
+  const tasks = useAdminTasksOn(date, isAdmin && tab === 'tasks')
+  const history = useCancellationHistory(canCancel && tab === 'history')
 
   const approve = useAction<string, CompleteResult>(approveTask)
-  const reject = useAction<string, { id: string; status: string }>((id) => rejectTask(id, null))
-  const waive = useAction<string, { id: string; status: string }>(waiveTask)
+  const reject = useAction<{ id: string; reason: string }, { id: string; status: string }>(
+    ({ id, reason }) => rejectTask(id, reason),
+  )
+  const cancel = useAction<{ id: string; reason: string }, TaskCancellation>(cancelTask)
+  const waive = useAction<string, null>(applyEconomyWaiver)
   const materialize = useAction<void, number>(() => materializeToday())
 
   if (!isAdmin) {
@@ -57,17 +69,23 @@ export default function Admin() {
   }
 
   const data = queue.data
+  const taskList = tasks.data ?? (date === null ? data?.today : undefined)
+  const tabs: [Tab, string][] = [['queue', 'Одобрение'], ['tasks', 'Задачи'], ['schedule', 'Ежедневные'], ['family', 'Семья'], ['rewards', 'Призы']]
+  if (canCancel) tabs.push(['history', 'История'])
+
+  async function cancelAndReport(id: string, reason: string) {
+    const result = await cancel.mutateAsync({ id, reason })
+    say(
+      result.balance_after === null
+        ? 'Задача отменена'
+        : `Задача отменена. Списано монет: ${result.coins_reversed}. Остаток: ${result.balance_after}`,
+    )
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-1.5">
-        {(
-          [
-            ['queue', 'Одобрение'],
-            ['tasks', 'Задачи'],
-            ['family', 'Семья'],
-          ] as [Tab, string][]
-        ).map(([key, label]) => (
+      <div className="flex flex-wrap gap-1.5">
+        {tabs.map(([key, label]) => (
           <button
             key={key}
             type="button"
@@ -121,7 +139,7 @@ export default function Admin() {
               <div className="mt-3 flex gap-2">
                 <Button
                   className="flex-1"
-                  disabled={approve.isPending}
+                  disabled={approve.isPending || reject.isPending}
                   onClick={() =>
                     void run(async () => {
                       await approve.mutateAsync(task.id)
@@ -136,18 +154,39 @@ export default function Admin() {
                 <Button
                   className="flex-1"
                   variant="ghost"
-                  disabled={reject.isPending}
-                  onClick={() =>
-                    void run(async () => {
-                      await reject.mutateAsync(task.id)
-                      playSound('reject')
-                      say('Возвращено исполнителю')
-                    })
-                  }
+                  disabled={approve.isPending || reject.isPending}
+                  onClick={() => setReturning({ id: task.id, reason: '' })}
                 >
                   Вернуть
                 </Button>
               </div>
+              {returning?.id === task.id && (
+                <form className="mt-3 space-y-2" onSubmit={(event) => {
+                  event.preventDefault()
+                  const reason = returning.reason.trim()
+                  if (!reason || reject.isPending) return
+                  void run(async () => {
+                    await reject.mutateAsync({ id: task.id, reason })
+                    setReturning(null)
+                    say('Возвращено исполнителю')
+                  })
+                }}>
+                  <label className="block text-sm">
+                    Что нужно исправить?
+                    <textarea
+                      className={inputCls}
+                      maxLength={500}
+                      required
+                      value={returning.reason}
+                      onChange={(event) => setReturning({ id: task.id, reason: event.target.value })}
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" disabled={reject.isPending || !returning.reason.trim()}>Вернуть с комментарием</Button>
+                    <Button type="button" variant="ghost" disabled={reject.isPending} onClick={() => setReturning(null)}>Закрыть</Button>
+                  </div>
+                </form>
+              )}
             </Card>
           ))}
         </section>
@@ -156,9 +195,13 @@ export default function Admin() {
       {data && tab === 'tasks' && (
         <>
           <section className="space-y-2">
-            <SectionTitle action={<span className="text-xs text-mist-500">{dayLabel(data.date)}</span>}>
+            <SectionTitle action={<span className="text-xs text-mist-500">{dayLabel(date ?? data.date)}</span>}>
               Задачи дня
             </SectionTitle>
+            <label className="block text-sm text-mist-300">
+              День
+              <input className={inputCls} type="date" value={date ?? data.date} onChange={(event) => setDate(event.target.value || null)} />
+            </label>
 
             <div className="flex gap-2">
               <Button
@@ -180,14 +223,20 @@ export default function Admin() {
               </Button>
             </div>
 
-            {data.today.length === 0 && <Empty>На сегодня задач нет.</Empty>}
+            {tasks.isError && date && <Empty>Не удалось загрузить задачи на выбранный день.</Empty>}
+            {taskList?.length === 0 && <Empty>На этот день задач нет.</Empty>}
 
             <div className="space-y-1.5">
-              {data.today.map((task) => (
+              {taskList?.map((task) => (
                 <TaskRow
                   key={task.id}
                   task={task}
-                  onWaive={() => void run(() => waive.mutateAsync(task.id), 'Задача прощена')}
+                  onCancel={canCancel ? (reason) => cancelAndReport(task.id, reason) : undefined}
+                  cancelling={cancel.isPending}
+                  onWaive={canCancel && task.has_waiver && (task.status === 'pending' || task.status === 'rejected')
+                    ? () => void run(() => waive.mutateAsync(task.id), 'Месячное освобождение применено без списания монет.')
+                    : undefined}
+                  waiving={waive.isPending}
                   onApprove={() => void run(() => approve.mutateAsync(task.id), 'Задача закрыта')}
                 />
               ))}
@@ -204,22 +253,70 @@ export default function Admin() {
         </>
       )}
 
+      {tab === 'rewards' && <AdminRewards profile={me} members={data?.members ?? []} />}
+      {tab === 'schedule' && <AdminDailySchedule members={data?.members ?? []} />}
       {data && tab === 'family' && (
         <FamilyTab members={data.members} onDone={say} />
       )}
+      {canCancel && tab === 'history' && (
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">Журнал отмен</h2>
+          {history.isLoading && <Spinner />}
+          {history.isError && <Empty>Не удалось загрузить журнал отмен.</Empty>}
+          {history.data?.length === 0 && <Empty>Отменённых задач пока нет.</Empty>}
+          {history.data?.map((item) => (
+            <Card key={item.assignment_id} className="space-y-1">
+              <h3 className="font-semibold">{item.title}</h3>
+              <p className="break-words text-sm text-mist-300">{item.reason}</p>
+              <p className="text-sm text-mist-500">
+                {item.member_id ? data?.members.find((member) => member.id === item.member_id)?.display_name ?? 'Участник' : 'Общая очередь'}
+                {' · '}
+                {new Date(item.created_at).toLocaleString('ru-RU', { timeZone: me.family.timezone })}
+              </p>
+              <p className="text-sm">
+                Начислено: {item.coins_awarded} · Списано: {item.coins_reversed}
+                {item.balance_after !== null ? ` · Остаток: ${item.balance_after}` : ''}
+              </p>
+            </Card>
+          ))}
+        </section>
+      )}
+      {canCancel && tab === 'history' && <HelpHistory profile={me} />}
     </div>
   )
 }
 
 function TaskRow({
   task,
-  onWaive,
+  onCancel,
+  cancelling,
   onApprove,
+  onWaive,
+  waiving,
 }: {
   task: AdminTaskRow
-  onWaive: () => void
+  onCancel?: (reason: string) => Promise<void>
+  cancelling: boolean
   onApprove: () => void
+  onWaive?: () => void
+  waiving: boolean
 }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [confirmWaiver, setConfirmWaiver] = useState(false)
+
+  async function confirm() {
+    if (!onCancel || !reason.trim() || cancelling) return
+    setError('')
+    try {
+      await onCancel(reason.trim())
+      setOpen(false)
+    } catch (e) {
+      setError(prettyError(e))
+    }
+  }
+
   return (
     <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
       <div className="flex items-center justify-between gap-2">
@@ -237,16 +334,48 @@ function TaskRow({
         </div>
         <StatusBadge status={task.status} />
       </div>
-      {(task.status === 'pending' || task.status === 'missed' || task.status === 'submitted') && (
+      {(task.status === 'submitted' || (onCancel && task.status !== 'cancelled')) && (
         <div className="mt-2 flex gap-2">
           {task.status === 'submitted' && (
             <Button variant="soft" className="flex-1 py-1.5 text-sm" onClick={onApprove}>
               Одобрить
             </Button>
           )}
-          <Button variant="ghost" className="flex-1 py-1.5 text-sm" onClick={onWaive}>
-            Простить
-          </Button>
+          {onCancel && !open && (
+            <Button variant="ghost" className="flex-1 py-1.5 text-sm" onClick={() => setOpen(true)}>
+              Отменить задачу
+            </Button>
+          )}
+        </div>
+      )}
+      {open && onCancel && task.status !== 'cancelled' && (
+        <form className="mt-2 space-y-2" onSubmit={(event) => { event.preventDefault(); void confirm() }}>
+          {task.status === 'approved' && (
+            <p className="text-sm text-mist-300">
+              С доступного баланса могут быть списаны до {task.coins_awarded ?? task.weight} монет. Баланс не уйдёт в минус.
+            </p>
+          )}
+          <label className="block text-sm">
+            Причина отмены
+            <textarea className={inputCls} required maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+          </label>
+          {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={cancelling || !reason.trim()}>Подтвердить отмену</Button>
+            <Button type="button" variant="ghost" disabled={cancelling} onClick={() => setOpen(false)}>Оставить задачу</Button>
+          </div>
+        </form>
+      )}
+      {onWaive && !open && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {confirmWaiver ? (
+            <>
+              <Button disabled={waiving} onClick={() => { setConfirmWaiver(false); onWaive() }}>Подтвердить освобождение</Button>
+              <Button variant="ghost" disabled={waiving} onClick={() => setConfirmWaiver(false)}>Закрыть</Button>
+            </>
+          ) : (
+            <Button variant="ghost" disabled={waiving} onClick={() => setConfirmWaiver(true)}>Применить месячное освобождение</Button>
+          )}
         </div>
       )}
     </div>
@@ -490,7 +619,7 @@ function FamilyTab({ members, onDone }: { members: AdminMember[]; onDone: (text:
                 />
               </label>
 
-              <Button
+              {!member.has_account && <Button
                 variant="ghost"
                 className="px-2 py-1 text-xs"
                 disabled={invite.isPending}
@@ -507,7 +636,7 @@ function FamilyTab({ members, onDone }: { members: AdminMember[]; onDone: (text:
                 }
               >
                 Код входа
-              </Button>
+              </Button>}
 
               {codes[member.id] && (
                 <span className="rounded-lg bg-accent-soft px-2 py-1 font-mono text-xs tracking-wider text-accent">

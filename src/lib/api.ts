@@ -2,15 +2,27 @@ import { supabase } from './supabase'
 import type {
   Achievement,
   AdminQueue,
+  AdminRewardsBundle,
+  AdminTaskRow,
   FeedItem,
+  EconomyDailyRule,
+  EconomySchedule,
+  GiftAction,
+  GiftBoard,
+  GiftProposal,
+  HelpBoard,
   LedgerRow,
   LevelRow,
   LoginMember,
   MemberAchievement,
   NewTemplate,
   Profile,
+  PeriodPrizeProposal,
+  PeriodPrizeProposalRow,
+  RewardEditor,
   RewardsBundle,
   Task,
+  TaskCancellation,
 } from './types'
 
 /** Псевдо-домен для входа: Supabase Auth требует email, а семье нужен логин. */
@@ -25,12 +37,28 @@ const ERROR_TEXT: [string, string][] = [
   ['not_pending', 'Задача уже не в работе'],
   ['not_awaiting', 'Задача не ждёт решения'],
   ['not_submitted', 'Задача не отправлена на проверку'],
+  ['review_reason_too_long', 'Комментарий должен быть не длиннее 500 символов'],
   ['assignment_not_found', 'Задача не найдена'],
+  ['cancellation_reason_required', 'Укажи причину отмены длиной до 500 символов'],
   ['already_closed', 'Задача уже закрыта'],
   ['already_taken', 'Задачу уже кто-то взял'],
   ['not_enough_coins', 'Не хватает монет'],
   ['out_of_stock', 'Этот приз закончился'],
   ['reward_not_found', 'Приз не найден'],
+  ['bad_reward_details', 'Проверь название, описание, цену, остаток и иллюстрацию приза'],
+  ['bad_gift_recipient', 'Выбери другого участника своей семьи'],
+  ['bad_gift_goal', 'Проверь уровень или период для подарка'],
+  ['gift_not_ready', 'Подарок станет доступен после выполнения условия и одобрения'],
+  ['bad_gift_state', 'Действие недоступно. Обнови список призов'],
+  ['reward_period_used', 'Ты уже выбрал приз за этот период'],
+  ['reward_period_locked', 'Условия периода ещё не выполнены'],
+  ['reward_period_required', 'Этот приз из прежнего каталога'],
+  ['bad_daily_rule', 'Проверь название, время, монеты и исполнителя'],
+  ['bad_help_reason', 'Опиши, какая помощь нужна, до 500 символов'],
+  ['help_already_open', 'По этому делу уже был запрос помощи. Незакрытый запрос сначала нужно закрыть'],
+  ['help_unavailable', 'Запрос помощи уже обработан или задача закрыта'],
+  ['voucher_unavailable', 'Нет доступного месячного права для этого действия'],
+  ['task_future', 'Дело можно выполнить в запланированный день'],
   ['login_required', 'Нужен логин латиницей'],
   ['bad_role', 'Неизвестная роль'],
   ['Invalid login credentials', 'Неверный логин или код'],
@@ -125,7 +153,57 @@ export const myProfile = () => rpc<Profile | null>('my_profile')
 export const myToday = (date: string | null) => rpc<Task[]>('my_today', { p_date: date })
 export const familyFeed = (limit = 40) => rpc<FeedItem[]>('family_feed', { p_limit: limit })
 export const adminQueue = () => rpc<AdminQueue>('admin_queue')
+export const adminTasksOn = (date: string | null) =>
+  rpc<AdminTaskRow[]>('admin_tasks_on', { p_date: date })
 export const rewardsBundle = () => rpc<RewardsBundle>('my_rewards')
+export const adminRewards = () => rpc<AdminRewardsBundle>('admin_rewards')
+export const deliverRedemption = (id: string) => rpc<null>('deliver_redemption', { p_id: id })
+export const saveReward = (reward: RewardEditor & { updateStock: boolean }) => rpc<string>('save_period_reward', {
+  p_id: reward.id || null,
+  p_title: reward.title,
+  p_description: reward.description,
+  p_tier: reward.tier,
+  p_price: reward.price_coins,
+  p_stock: reward.stock,
+  p_active: reward.active,
+  p_illustration: reward.illustration ?? 'chest',
+  p_update_stock: reward.updateStock,
+  p_period: reward.period_type ?? null,
+  p_special: reward.special ?? null,
+  p_audience: reward.audience_member ?? null,
+})
+export const periodPrizeProposals = () => rpc<PeriodPrizeProposalRow[]>('period_reward_proposal_board')
+export const proposePeriodPrize = (proposal: PeriodPrizeProposal) => rpc<string>('propose_period_reward', {
+  p_title: proposal.title, p_description: proposal.description,
+  p_period: proposal.period_type, p_illustration: proposal.illustration,
+})
+export const decidePeriodPrize = (input: { id: string; approve: boolean }) =>
+  rpc<string | null>('decide_period_reward', { p_id: input.id, p_approve: input.approve })
+export const getEconomySchedule = () => rpc<EconomySchedule>('admin_daily_economy')
+export const saveEconomyRule = (item: EconomyDailyRule) => rpc<null>('save_economy_daily_rule', {
+  p_id: item.id, p_title: item.title, p_due: item.due_time, p_weight: item.base_weight,
+  p_approval: item.approval, p_assignee: item.assignee_id, p_active: item.active,
+})
+export const getHelpBoard = () => rpc<HelpBoard>('economy_help_board')
+export const requestHelp = (input: { id: string; reason: string; voucher: boolean }) =>
+  rpc<null>('request_economy_help', { p_assignment: input.id, p_reason: input.reason, p_use_voucher: input.voucher })
+export const acceptHelp = (id: string) => rpc<number>('accept_economy_help', { p_assignment: id })
+export const closeHelp = (input: { id: string; refund: boolean }) =>
+  rpc<null>('close_economy_help', { p_assignment: input.id, p_refund: input.refund })
+export const applyEconomyWaiver = (id: string) => rpc<null>('apply_economy_waiver', { p_assignment: id })
+export const settleDailyBonus = () => rpc<number>('settle_my_economy_bonus')
+export const achievementGiftBoard = () => rpc<GiftBoard>('achievement_gift_board')
+export const proposeAchievementGift = (gift: GiftProposal) => rpc<string>('propose_achievement_gift', {
+  p_recipient: gift.recipient_id,
+  p_title: gift.title,
+  p_description: gift.description,
+  p_illustration: gift.illustration,
+  p_goal: gift.goal,
+  p_level: gift.level_idx,
+  p_period: gift.period_start,
+})
+export const actOnAchievementGift = (input: { id: string; action: GiftAction }) =>
+  rpc<string>('act_on_achievement_gift', { p_id: input.id, p_action: input.action })
 
 export type CompleteResult = { id: string; status: string; coins: number; xp: number }
 
@@ -137,7 +215,16 @@ export const releaseTask = (id: string) =>
 export const approveTask = (id: string) => rpc<CompleteResult>('approve_assignment', { p_id: id })
 export const rejectTask = (id: string, reason: string | null) =>
   rpc<{ id: string; status: string }>('reject_assignment', { p_id: id, p_reason: reason })
-export const waiveTask = (id: string) => rpc<{ id: string; status: string }>('waive_assignment', { p_id: id })
+export const mayCancelTasks = () => rpc<boolean>('can_cancel_tasks')
+export const cancelTask = (input: { id: string; reason: string }) =>
+  rpc<TaskCancellation>('cancel_assignment', { p_id: input.id, p_reason: input.reason })
+export const taskCancellations = async (): Promise<TaskCancellation[]> =>
+  ensure(
+    await supabase.from('assignment_cancellations')
+      .select('assignment_id, member_id, title, reason, coins_awarded, coins_reversed, balance_after, created_at')
+      .order('created_at', { ascending: false })
+      .limit(50),
+  ) ?? []
 export const redeemReward = (id: string) => rpc<{ redemption_id: string; coins_spent: number }>('redeem_reward', { p_reward_id: id })
 export const materializeToday = () => rpc<number>('materialize_daily', { p_family: null, p_date: null })
 export const createInvite = (memberId: string) => rpc<string>('create_invite', { p_member: memberId })

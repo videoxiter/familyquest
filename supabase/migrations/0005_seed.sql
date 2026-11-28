@@ -143,7 +143,9 @@ on conflict (id) do nothing;
 
 -- «Квесты» больше не закреплены за человеком: они попадают в общий котёл, и взять
 -- их может кто угодно. «Долг» (своя комната, своя посуда) остаётся личным.
-update public.task_templates set assignee_id = null where kind = 'quest';
+  update public.task_templates set assignee_id = null where kind = 'quest'
+    and id between '33333333-3333-3333-3333-333333333301'::uuid
+               and '33333333-3333-3333-3333-333333333320'::uuid;
 
 -- уже созданные на сегодня задачи переводим в общую очередь
 update public.assignments a
