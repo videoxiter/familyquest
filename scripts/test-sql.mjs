@@ -197,7 +197,10 @@ try {
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [PAPA_USER])
   await db.query('select public.reject_assignment($1, $2)', [review.id, 'Убери молоко в холодильник'])
   await db.query("select set_config('request.jwt.claim.sub', $1, false)", [ALYOSHA_USER])
-  const returnedTasks = await one('select public.my_today() as tasks')
+  const returnedTasks = await one(
+    'select public.my_today((select due_date from public.assignments where id = $1)) as tasks',
+    [review.id],
+  )
   check('участник видит комментарий к возвращённому делу', returnedTasks.tasks.some(
     (t) => t.id === review.id && t.status === 'rejected' && t.review_reason === 'Убери молоко в холодильник',
   ))
