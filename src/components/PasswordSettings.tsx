@@ -3,6 +3,13 @@ import { changeMyPassword, issueMemberPassword, prettyError } from '../lib/api'
 import { Button, Card, SectionTitle } from './ui'
 
 const field = 'mt-1 w-full rounded-xl border border-white/20 bg-ink-950 px-3 py-2.5 text-base'
+const minPasswordLength = 6
+
+function passwordError(password: string): string {
+  if (!password.trim() || Array.from(password).length < minPasswordLength) return 'Пароль должен быть не короче 6 символов.'
+  if (new TextEncoder().encode(password).length > 72) return 'Пароль слишком длинный. Сделай его короче.'
+  return ''
+}
 
 export function PasswordSettings() {
   const [current, setCurrent] = useState('')
@@ -19,8 +26,8 @@ export function PasswordSettings() {
     setNotice('')
     if (next !== confirm) return setError('Новые пароли не совпадают.')
     if (next === current) return setError('Придумай новый пароль.')
-    if (next.length < 10) return setError('Выбери пароль не короче 10 символов.')
-    if (new TextEncoder().encode(next).length > 72) return setError('Пароль слишком длинный. Сделай его короче.')
+    const validation = passwordError(next)
+    if (validation) return setError(validation)
     setPending(true)
     try {
       await changeMyPassword(current, next)
@@ -47,8 +54,9 @@ export function PasswordSettings() {
             </label>
             <label className="block text-sm">
               Новый пароль
-              <input type="password" autoComplete="new-password" className={field} required minLength={10} maxLength={72} value={next} onChange={(event) => setNext(event.target.value)} />
+              <input type="password" autoComplete="new-password" aria-describedby="password-policy" className={field} required minLength={minPasswordLength} maxLength={72} value={next} onChange={(event) => setNext(event.target.value)} />
             </label>
+            <p id="password-policy" className="text-xs text-mist-300">Минимум 6 символов. Можно из одних цифр.</p>
             <label className="block text-sm">
               Повтори новый пароль
               <input type="password" autoComplete="new-password" className={field} required value={confirm} onChange={(event) => setConfirm(event.target.value)} />
@@ -66,16 +74,20 @@ export function PasswordSettings() {
 export function IssuePassword({ member }: { member: { id: string; display_name: string } }) {
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
+  const [manual, setManual] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
 
-  async function issue() {
+  async function issue(proposed?: string) {
     if (pending) return
+    const validation = proposed === undefined ? '' : passwordError(proposed)
+    if (validation) return setError(validation)
     setError('')
     setPending(true)
     try {
-      setPassword(await issueMemberPassword(member.id))
+      setPassword(await issueMemberPassword(member.id, proposed))
+      setManual('')
     } catch (reason) {
       setError(prettyError(reason))
     } finally {
@@ -100,13 +112,23 @@ export function IssuePassword({ member }: { member: { id: string; display_name: 
       ) : (
         <>
           <p className="text-sm text-mist-300">Заменить пароль участника {member.display_name}? Старый пароль перестанет подходить.</p>
-          <Button type="button" disabled={pending} onClick={() => void issue()}>Выдать новый пароль</Button>
+          <label className="block text-sm">
+            Новый пароль вручную
+            <input type="password" autoComplete="new-password" disabled={pending} className={field}
+              maxLength={72} value={manual} onChange={(event) => setManual(event.target.value)} />
+          </label>
+          <p className="text-xs text-mist-300">Минимум 6 символов. Можно из одних цифр.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={pending || !manual} onClick={() => void issue(manual)}>Сохранить введённый пароль</Button>
+            <Button type="button" variant="ghost" disabled={pending} onClick={() => void issue()}>Сгенерировать и выдать</Button>
+          </div>
         </>
       )}
       {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
       <Button type="button" variant="ghost" disabled={pending} onClick={() => {
         setOpen(false)
         setPassword('')
+        setManual('')
         setCopied(false)
         setError('')
       }}>Закрыть</Button>

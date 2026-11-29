@@ -17,6 +17,12 @@ function reply(status: number, body: object): Response {
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
+function generatePassword(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(21))
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+  return 'A7!' + Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
   if (request.method !== 'POST') return reply(405, { error: 'method_not_allowed' })
@@ -25,12 +31,20 @@ Deno.serve(async (request: Request) => {
   if (!url || !anonKey || !serviceKey) return reply(503, { error: 'password_reset_unavailable' })
 
   let memberId: string
+  let proposed: string | undefined
   try {
     const input = await request.json()
     if (typeof input?.member_id !== 'string' || !uuid.test(input.member_id)) {
       return reply(400, { error: 'invalid_task_assignee' })
     }
     memberId = input.member_id
+    if (input.password !== undefined) {
+      if (typeof input.password !== 'string' || !input.password.trim()
+        || Array.from(input.password).length < 6 || new TextEncoder().encode(input.password).length > 72) {
+        return reply(400, { error: 'invalid_new_password' })
+      }
+      proposed = input.password
+    }
   } catch {
     return reply(400, { error: 'invalid_task_assignee' })
   }
@@ -56,13 +70,14 @@ Deno.serve(async (request: Request) => {
     }
     if (typeof target !== 'string' || !uuid.test(target)) return reply(503, { error: 'password_reset_unavailable' })
 
-    const bytes = crypto.getRandomValues(new Uint8Array(21))
-    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-    const password = 'A7!' + Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
+    const password = proposed ?? generatePassword()
     const updated = await fetch(`${url}/auth/v1/admin/users/${target}`, {
       method: 'PUT', headers: serverHeaders, body: JSON.stringify({ password }),
     })
-    if (!updated.ok) return reply(503, { error: 'password_reset_unavailable' })
+    if (!updated.ok) {
+      if (updated.status === 400 || updated.status === 422) return reply(422, { error: 'password_policy_rejected' })
+      return reply(503, { error: 'password_reset_unavailable' })
+    }
     return reply(200, { password })
   } catch {
     return reply(503, { error: 'password_reset_unavailable' })

@@ -78,6 +78,8 @@ const ERROR_TEXT: [string, string][] = [
   ['team_uses_participation', 'К совместному делу можно присоединиться'],
   ['account_not_active', 'Участник ещё не активировал учётную запись'],
   ['password_reset_unavailable', 'Сброс пароля временно недоступен. Попробуй ещё раз'],
+  ['invalid_new_password', 'Введи пароль от 6 символов без превышения допустимой длины'],
+  ['password_policy_rejected', 'Supabase отклонил пароль. Выбери другой'],
   ['session_required', 'Войди в игру ещё раз'],
   ['login_required', 'Нужен логин латиницей'],
   ['bad_role', 'Неизвестная роль'],
@@ -162,9 +164,9 @@ export async function changeMyPassword(current: string, next: string): Promise<v
   }
 }
 
-export async function issueMemberPassword(memberId: string): Promise<string> {
+export async function issueMemberPassword(memberId: string, password?: string): Promise<string> {
   const { data, error } = await supabase.functions.invoke<{ password?: string }>('reset-member-password', {
-    body: { member_id: memberId },
+    body: { member_id: memberId, password },
   })
   if (error) {
     const response = error.context
@@ -172,6 +174,9 @@ export async function issueMemberPassword(memberId: string): Promise<string> {
     throw new Error(prettyError(result?.error ?? 'password_reset_unavailable'))
   }
   if (!data?.password) throw new Error(prettyError('password_reset_unavailable'))
+  if (password !== undefined && data.password !== password) {
+    throw new Error('Введённый пароль не совпал с выданным. Обнови страницу и повтори.')
+  }
   return data.password
 }
 
