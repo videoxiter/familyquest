@@ -91,7 +91,10 @@ export async function disablePush(): Promise<PushResult> {
 }
 
 export async function sendTestPush(): Promise<PushResult> {
-  const { error } = await supabase.rpc('push_test', { p_member: null })
+  const subscription = await currentSubscription()
+  if (!subscription) return { ok: false, message: 'Сначала разреши уведомления на этом устройстве' }
+  const { data, error } = await supabase.rpc('push_test_device', { p_endpoint: subscription.endpoint })
   if (error) return { ok: false, message: error.message }
-  return { ok: true, message: 'Тестовое уведомление отправлено' }
+  if (!data?.queued) return { ok: false, message: data?.error ?? 'Не удалось отправить запрос' }
+  return { ok: true, message: 'Проверка поставлена в очередь. Посмотри, появится ли уведомление.' }
 }

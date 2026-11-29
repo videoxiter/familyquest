@@ -4,6 +4,10 @@ import { useSession } from './session'
 import { Spinner } from './components/ui'
 import Admin from './pages/Admin'
 import Feed from './pages/Feed'
+import Family, { FamilyMember } from './pages/Family'
+import Levels from './pages/Levels'
+import PushHelp from './pages/PushHelp'
+import Reminders from './pages/Reminders'
 import HowToPlay from './pages/HowToPlay'
 import Layout from './pages/Layout'
 import Login from './pages/Login'
@@ -35,6 +39,11 @@ export default function App() {
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/feed" element={<Feed />} />
+        <Route path="/family" element={<Family />} />
+        <Route path="/family/:login" element={<FamilyMember />} />
+        <Route path="/levels" element={<Levels />} />
+        <Route path="/reminders" element={<Reminders />} />
+        <Route path="/push-help" element={<PushHelp />} />
         <Route path="/how-to-play" element={<HowToPlay />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
@@ -47,6 +56,7 @@ function GuestRoutes({ fallback }: { fallback: React.ReactNode }) {
   return (
     <Routes>
       <Route path="/how-to-play" element={<HowToPlay guest />} />
+      <Route path="/push-help" element={<PushHelp />} />
       <Route path="*" element={fallback} />
     </Routes>
   )

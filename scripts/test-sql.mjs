@@ -61,6 +61,10 @@ async function applyAll() {
     await apply('0014_together_tasks.sql')
     await apply('0015_task_management.sql')
     await apply('0016_password_access.sql')
+    await apply('0017_team_credit.sql')
+    await apply('0018_levels_profiles.sql')
+    await apply('0019_prize_gifts.sql')
+    await apply('0020_personal_reminders.sql')
     return
   }
 
@@ -119,7 +123,7 @@ try {
   `)
   check(
     'стартовые данные на месте',
-    seed.members === 3 && seed.templates >= 20 && seed.levels === 12 && seed.rewards === 22 && seed.achievements === 7,
+    seed.members === 3 && seed.templates >= 20 && seed.levels === 25 && seed.rewards === 22 && seed.achievements === 7,
     `участников ${seed.members}, шаблонов ${seed.templates}, уровней ${seed.levels}, призов ${seed.rewards}`,
   )
 
@@ -754,7 +758,7 @@ try {
   await asUser(PAPA_USER)
   const team = await one(createFamily, teamInput)
   check('приглашение не закрывает совместное дело для других',
-    (await one('select public.my_together_tasks() as list')).list.find((t) => t.id === team.id).participants.length === 0)
+    (await one('select public.my_together_tasks() as list')).list.find((t) => t.id === team.id).participants.length === 1)
   await one('select public.claim_assignment($1)', [team.id])
   await asUser(ALYOSHA_USER)
   await one('select public.claim_assignment($1)', [team.id])
@@ -801,6 +805,95 @@ try {
     && await denied(passwordTarget, [mamaUser, ALYOSHA], 'forbidden')
     && await denied(passwordTarget, [PAPA_USER, PAPA], 'forbidden'))
   await db.query('reset role')
+
+  const missed = await one(`insert into public.assignments(family_id,assignee_id,title,kind,weight,approval,due_date,
+    personal_work_mode,status,decided_at) values($1,$2,'Историческое совместное дело','quest',7,'auto',$3,'together','approved',now())
+    returning id`, [FAMILY,ALYOSHA,week.today])
+  await asUser(ALYOSHA_USER)
+  check('завершённое участие записывает только Папа',
+    await denied('select public.record_together_completion($1,$2)', [missed.id,ALYOSHA], 'forbidden'))
+  await asUser(PAPA_USER)
+  const correction = (await one('select public.record_together_completion($1,$2) as r',[missed.id,ALYOSHA])).r
+  const repeated = (await one('select public.record_together_completion($1,$2) as r',[missed.id,ALYOSHA])).r
+  check('поправка за совместное дело начисляет полную награду один раз',
+    correction.coins === 7 && correction.xp > 0 && repeated.coins === 0 && repeated.xp === 0)
+  const memberPage = (await one("select public.family_profile('alyosha') as r")).r
+  check('профиль семьи показывает подтверждённое дело и опыт без баланса или почты',
+    memberPage.history.some((item) => item.id === missed.id && item.coins === 7 && item.xp === correction.xp)
+    && !('coins' in memberPage) && !('email' in memberPage))
+  check('в каталоге 25 уровней и рамки пяти вех',
+    (await one("select count(*)::int as n from public.levels where reward_label like '%рамка'")).n === 5)
+
+  await one("select public.set_profile_like('alyosha',true)")
+  await one("select public.set_profile_like('alyosha',true)")
+  await one("select public.send_profile_wish('alyosha','Проверочное пожелание')")
+  const socialPage = (await one("select public.family_profile('alyosha') as r")).r
+  check('лайк одного человека учитывается один раз, пожелание видно в профиле',
+    socialPage.liked && socialPage.likes === 1 && socialPage.wishes[0].message === 'Проверочное пожелание')
+  await one("select public.set_profile_like('alyosha',false)")
+
+  const giftRequest = 'aaaaaaaa-0000-4000-8000-000000000987'
+  await one("select public.gift_profile_coins('alyosha',1,$1)",[giftRequest])
+  await one("select public.gift_profile_coins('alyosha',1,$1)",[giftRequest])
+  check('нельзя повторить перевод с изменённой суммой',
+    await denied("select public.gift_profile_coins('alyosha',2,$1)",[giftRequest],'gift_request_conflict'))
+  await db.query('reset role')
+  const gifts = await one("select count(*)::int as n, sum(coins)::int as net, sum(xp)::int as xp from public.ledger where ref_type='profile_gift'")
+  check('перевод проводит один дебет и один кредит без опыта',gifts.n === 2 && gifts.net === 0 && gifts.xp === 0)
+  const parentPrize = await one(`insert into public.redemptions(member_id,reward_id,status,coins_spent)
+    values($1,'92000000-0000-4000-8000-000000000001','approved',0) returning id`,[PAPA])
+  await asUser(ALYOSHA_USER)
+  check('участник не может передать чужой приз',
+    await denied("select public.gift_profile_prize('mama',$1)",[parentPrize.id],'gift_prize_unavailable'))
+  const reminder = await one("select public.add_personal_reminder('Закрыть окно',current_date+2,'18:00') as id")
+  await asUser(PAPA_USER)
+  check('даже Папе недоступно чужое личное напоминание',
+    !(await one('select public.my_reminders() as r')).r.items.some((item) => item.id === reminder.id)
+    && await denied('select public.update_personal_reminder($1,true)',[reminder.id],'reminder_not_found'))
+  await one("select public.gift_profile_prize('alyosha',$1)",[parentPrize.id])
+  check('после передачи приз остаётся в истории отправителя',
+    (await one('select public.my_rewards() as r')).r.redemptions.some((item) => item.id === parentPrize.id && item.gift_direction === 'out' && !item.can_gift))
+  await asUser(ALYOSHA_USER)
+  check('получатель видит приз и не может передать его повторно',
+    (await one('select public.my_rewards() as r')).r.redemptions.some((item) => item.id === parentPrize.id && item.gift_direction === 'in' && !item.can_gift)
+    && await denied("select public.gift_profile_prize('mama',$1)",[parentPrize.id],'gift_prize_unavailable'))
+  await one('select public.update_personal_reminder($1,false)',[reminder.id])
+  check('личное напоминание можно отметить выполненным',
+    (await one('select public.my_reminders() as r')).r.items.some((item) => item.id === reminder.id && item.done_at))
+  await one('select public.update_personal_reminder($1,true)',[reminder.id])
+  check('владелец может удалить напоминание',
+    !(await one('select public.my_reminders() as r')).r.items.some((item) => item.id === reminder.id))
+  await db.query('reset role')
+
+  await db.exec(`
+    create schema if not exists net;
+    create table net.mock_delivery(body jsonb);
+    create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer)
+      returns bigint language plpgsql as $$ begin
+        insert into net.mock_delivery values(body);
+        return 1;
+      end; $$;
+    insert into public.app_settings(key,value)
+    values('push_function','{"url":"https://example.test/push","jwt":"test","secret":"test"}') on conflict(key) do update set value=excluded.value;
+  `)
+  const dueReminder = await one("insert into public.personal_reminders(member_id,title,due_at) values($1,'Тест очереди',now()-interval '1 minute') returning id",[ALYOSHA])
+  await one("insert into public.personal_reminders(member_id,title,due_at,done_at) values($1,'Выполнено',now()-interval '1 minute',now())",[ALYOSHA])
+  await asUser(ALYOSHA_USER)
+  await one("select public.push_subscribe('https://fcm.googleapis.com/fcm/send/mock','public','auth','test')")
+  const device = (await one("select public.push_test_device('https://fcm.googleapis.com/fcm/send/mock') as r")).r
+  check('проверка ставит в очередь ровно выбранное устройство', device.queued === true
+    && (await one("select public.push_test_device('https://fcm.googleapis.com/fcm/send/mock') as r")).r.error)
+  await asUser(PAPA_USER)
+  check('проверка чужого устройства запрещена',
+    await denied("select public.push_test_device('https://fcm.googleapis.com/fcm/send/mock')",[],'push_device_not_registered'))
+  await db.query('reset role')
+  await one('select public.push_tick()')
+  await one('select public.push_tick()')
+  const reminderQueue = await one(`select count(*)::int as n from net.mock_delivery d
+    cross join lateral jsonb_array_elements(d.body->'items') i
+    where i->>'url'='./#/reminders' and not(i ? 'endpoint') and i->>'member_id'=$1`,[ALYOSHA])
+  check('due-напоминание отправляется только владельцу и только однажды',
+    reminderQueue.n === 1 && (await one('select queued_at from public.personal_reminders where id=$1',[dueReminder.id])).queued_at)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

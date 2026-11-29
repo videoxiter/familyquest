@@ -34,6 +34,15 @@ import type {
 const LOGIN_DOMAIN = 'family.local'
 
 const ERROR_TEXT: [string, string][] = [
+  ['invalid_reminder_title', 'Напиши, о чём напомнить'],
+  ['invalid_reminder_time', 'Выбери дату и время в будущем'],
+  ['too_many_reminders', 'Сначала заверши или удали одно из 100 напоминаний'],
+  ['reminder_not_found', 'Напоминание не найдено'],
+  ['gift_prize_unavailable', 'Этот приз сейчас нельзя передать'],
+  ['invalid_coin_amount', 'Укажи целое число монет от одной'],
+  ['gift_request_conflict', 'Параметры подарка изменились. Выбери сумму ещё раз'],
+  ['invalid_wish', 'Пожелание должно содержать от 1 до 300 символов'],
+  ['invalid_recipient', 'Получатель не найден'],
   ['invite_not_found', 'Код не подошёл — спроси актуальный у родителя'],
   ['invite_used', 'Этот код уже использован'],
   ['invite_expired', 'Срок действия кода истёк'],
@@ -117,7 +126,7 @@ export function emailFor(login: string): string {
   return `${login.trim().toLowerCase()}@${LOGIN_DOMAIN}`
 }
 
-async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args)
   if (error) throw new Error(prettyError(error.message))
   return data as T
@@ -330,7 +339,7 @@ export const createMember = (input: {
   })
 
 export const levels = async (): Promise<LevelRow[]> => {
-  const data = ensure(await supabase.from('levels').select('idx, name, xp_threshold').order('idx'))
+  const data = ensure(await supabase.from('levels').select('idx, name, xp_threshold, reward_label').order('idx'))
   return (data ?? []) as LevelRow[]
 }
 

@@ -147,11 +147,12 @@ export default function Rewards() {
                 <div className="min-w-0 flex-1">
                   <div className="break-words">{item.title}</div>
                   <div className="text-xs text-mist-500">{REDEMPTION_STATUS[item.status]}</div>
+                    {item.gift_direction && <div className="text-xs text-accent">{item.gift_direction === 'in' ? 'Подарок от ' : 'Передан участнику '}{item.gift_name}</div>}
                   {item.reward_special && ['waiver', 'help'].includes(item.reward_special) && (
                     <div className="text-xs text-accent">{item.used_at ? 'Право использовано' : 'Право в запасе'}</div>
                   )}
                 </div>
-                <span className="shrink-0 text-xs text-mist-500">{item.coins_spent} 🪙</span>
+                <span className="shrink-0 text-xs text-mist-500">{item.gift_direction === 'in' ? '🎁' : item.coins_spent + ' 🪙'}</span>
               </div>
             ))}
           </div>

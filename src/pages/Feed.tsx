@@ -1,4 +1,4 @@
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { addReaction, prettyError, removeReaction } from '../lib/api'
 import { playSound } from '../lib/audio'
 import { feedText, relative } from '../lib/format'
@@ -36,7 +36,7 @@ export default function Feed() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle action={<span className="text-xs text-mist-500">{me.family.name}</span>}>
+      <SectionTitle action={<Link to="/family" className="text-sm text-accent underline">Профили семьи</Link>}>
         Что происходит
       </SectionTitle>
 
@@ -63,7 +63,9 @@ export default function Feed() {
                 <Avatar emoji={item.actor_emoji ?? '🙂'} color={item.actor_color ?? '#6aa8ff'} src={item.actor_avatar_url} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm leading-snug">
-                    <span className="font-medium">{item.actor_name ?? 'Кто-то'}</span>{' '}
+                    {item.actor_login
+                      ? <Link className="font-medium text-accent hover:underline" to={'/family/' + encodeURIComponent(item.actor_login)}>{item.actor_name}</Link>
+                      : <span className="font-medium">{item.actor_name ?? 'Кто-то'}</span>}{' '}
                     <span className="text-mist-300">{text}</span>
                   </p>
                   <div className="mt-0.5 text-xs text-mist-500">{relative(item.created_at)}</div>

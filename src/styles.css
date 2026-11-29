@@ -231,3 +231,9 @@ textarea {
   65% { transform: translateY(-1px) rotate(2deg); }
   100% { transform: none; }
 }
+
+.safe-top {
+  padding-top: var(--app-safe-top, env(safe-area-inset-top, 0px));
+  padding-inline-start: env(safe-area-inset-left, 0px);
+  padding-inline-end: env(safe-area-inset-right, 0px);
+}

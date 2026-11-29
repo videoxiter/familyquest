@@ -70,18 +70,19 @@ export default function Layout() {
     { to: '/today', label: 'Сегодня', icon: '✅' },
     { to: '/progress', label: 'Прогресс', icon: '📈' },
     { to: '/rewards', label: 'Призы', icon: '🎁' },
+    { to: '/reminders', label: 'Напоминания', icon: '🔔' },
     { to: '/feed', label: 'Лента', icon: '💬' },
   ]
   if (isAdmin) tabs.push({ to: '/admin', label: 'Админ', icon: '🛠' })
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-ink-950/85 backdrop-blur">
+      <header className="safe-top sticky top-0 z-10 border-b border-white/10 bg-ink-950/85 backdrop-blur">
         <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
           <Avatar emoji={me.emoji} color={me.color} src={me.avatar_url} size="sm" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{me.display_name}</div>
-            <div className="truncate text-xs text-mist-500">
+            <NavLink to="/levels" className="block truncate rounded text-xs text-accent hover:underline" aria-label="Уровни и опыт">
               {me.level.name} · {me.level.idx} ур.
               {me.streak > 1 ? (
                 <>
@@ -89,7 +90,7 @@ export default function Layout() {
                   <span className="anim-flame">🔥 {me.streak}</span>
                 </>
               ) : null}
-            </div>
+            </NavLink>
           </div>
           <NavLink
             to="/how-to-play"
@@ -119,7 +120,7 @@ export default function Layout() {
               to={tab.to}
               className={({ isActive }) =>
                 clsx(
-                  'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] transition-colors',
+                  'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] min-[370px]:text-[11px] transition-colors',
                   isActive ? 'text-accent' : 'text-mist-500 hover:text-mist-300',
                 )
               }

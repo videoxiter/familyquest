@@ -5571,3 +5571,723 @@ $$;
 
 revoke all on function public.admin_password_target(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.admin_password_target(uuid,uuid) to service_role;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- 0017_team_credit.sql
+-- ═══════════════════════════════════════════════════════════════
+
+-- Назначенный участник теперь входит в состав команды, пока явно не выйдет.
+alter table public.task_participants add column if not exists assigned_only boolean not null default false;
+
+create or replace function public.sync_together_assignee()
+returns trigger
+language plpgsql set search_path = public
+as $$
+begin
+  if new.personal_work_mode is distinct from 'together' or new.status <> 'pending' then return new; end if;
+  if tg_op = 'UPDATE' then
+    if old.assignee_id is not distinct from new.assignee_id then return new; end if;
+    delete from public.task_participants
+      where assignment_id = new.id and member_id = old.assignee_id and assigned_only and finished_at is null;
+  end if;
+  if new.assignee_id is not null then
+    insert into public.task_participants (assignment_id,member_id,assigned_only)
+    values(new.id,new.assignee_id,true) on conflict do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists sync_together_assignee on public.assignments;
+create trigger sync_together_assignee after insert or update of assignee_id on public.assignments
+for each row execute function public.sync_together_assignee();
+
+insert into public.task_participants (assignment_id,member_id,assigned_only)
+select id, assignee_id, true from public.assignments
+where personal_work_mode = 'together' and status = 'pending' and assignee_id is not null
+on conflict do nothing;
+
+-- Этот помощник используется под блокировкой дела и участника.
+create or replace function public.credit_together_member(p_id uuid,p_member uuid,p_actor uuid)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  a public.assignments;
+  m public.members;
+  p public.task_participants;
+  s public.streaks;
+  v_day date;
+  v_zone text;
+  v_streak integer := 1;
+  v_xp integer := 0;
+begin
+  select * into a from public.assignments where id = p_id;
+  select * into p from public.task_participants where assignment_id = p_id and member_id = p_member and finished_at is not null;
+  if not found then return jsonb_build_object('coins',0,'xp',0); end if;
+  select * into m from public.members where id = p_member and family_id = a.family_id and deleted_at is null for update;
+  if not found then return jsonb_build_object('coins',0,'xp',0); end if;
+  select timezone into v_zone from public.families where id = a.family_id;
+  v_day := (p.finished_at at time zone v_zone)::date;
+  select * into s from public.streaks where member_id = m.id;
+  if s.last_day = v_day then v_streak := greatest(s.current,1);
+  elsif s.last_day = v_day - 1 then v_streak := s.current + 1;
+  end if;
+  if a.weight > 0 then
+    v_xp := round(a.weight * public.age_coeff(m.birth_date) * public.combo_mult(v_streak));
+  end if;
+  insert into public.ledger(family_id,member_id,coins,xp,kind,ref_type,ref_id,note,idempotency_key,created_by)
+  values (a.family_id,m.id,a.weight,v_xp,'award','team_task',a.id,a.title,
+    'team-award:' || a.id::text || ':' || m.id::text,p_actor)
+  on conflict (idempotency_key) do nothing;
+  if not found then return jsonb_build_object('coins',0,'xp',0); end if;
+  if a.weight > 0 then
+    update public.members set coins = coins + a.weight, xp_total = xp_total + v_xp where id = m.id;
+    insert into public.streaks(member_id,current,best,last_day,updated_at)
+    values (m.id,v_streak,v_streak,v_day,now())
+    on conflict (member_id) do update set current=excluded.current,
+      best=greatest(public.streaks.best,excluded.best),last_day=excluded.last_day,updated_at=excluded.updated_at
+    where public.streaks.last_day is null or public.streaks.last_day <= excluded.last_day;
+  end if;
+  perform public.push_feed(a.family_id,'task_done',m.id,m.id,
+    jsonb_build_object('assignment',a.id,'title',a.title,'category',a.category,
+      'coins',a.weight,'xp',v_xp,'together',true));
+  perform public.check_achievements(m.id);
+  return jsonb_build_object('coins',a.weight,'xp',v_xp);
+end;
+$$;
+
+create or replace function public.finish_together_task(p_id uuid,p_by uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  a public.assignments;
+  v_member uuid;
+  v_award jsonb;
+  v_coins integer := 0;
+  v_xp integer := 0;
+begin
+  select * into a from public.assignments where id = p_id for update;
+  if a.personal_work_mode is distinct from 'together' or a.status <> 'pending' then return; end if;
+  if not exists (select 1 from public.task_participants where assignment_id = p_id)
+    or exists (select 1 from public.task_participants where assignment_id = p_id and finished_at is null)
+  then return; end if;
+
+  update public.assignments set status='approved',decided_at=now(),decided_by=p_by where id=p_id;
+  for v_member in select member_id from public.task_participants where assignment_id=p_id order by member_id
+  loop
+    v_award := public.credit_together_member(p_id,v_member,p_by);
+    v_coins := v_coins + (v_award->>'coins')::int;
+    v_xp := v_xp + (v_award->>'xp')::int;
+  end loop;
+  update public.assignments set coins_awarded=v_coins,xp_awarded=v_xp where id=p_id;
+end;
+$$;
+
+create or replace function public.record_together_completion(p_id uuid,p_member uuid)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  a public.assignments;
+  award jsonb;
+  v_actor uuid := public.current_member_id();
+begin
+  if not public.can_cancel_tasks() then raise exception 'forbidden'; end if;
+  select * into a from public.assignments
+    where id=p_id and family_id=public.current_family_id() and personal_work_mode='together' for update;
+  if not found then raise exception 'assignment_not_found'; end if;
+  if a.status not in ('pending','approved') then raise exception 'not_pending'; end if;
+  if a.status = 'pending' and a.due_date > (
+    select (now() at time zone timezone)::date from public.families where id = a.family_id
+  ) then raise exception 'task_future'; end if;
+  if not exists (select 1 from public.members where id=p_member and family_id=a.family_id and deleted_at is null)
+  then raise exception 'invalid_task_assignee'; end if;
+
+  insert into public.task_participants(assignment_id,member_id,finished_at)
+  values (p_id,p_member,coalesce(a.decided_at,now()))
+  on conflict(assignment_id,member_id) do update
+    set finished_at=coalesce(public.task_participants.finished_at,excluded.finished_at),assigned_only=false;
+  if a.status = 'approved' then
+    award := public.credit_together_member(p_id,p_member,v_actor);
+    update public.assignments set coins_awarded=coins_awarded+(award->>'coins')::int,
+      xp_awarded=xp_awarded+(award->>'xp')::int where id=p_id;
+  else
+    perform public.finish_together_task(p_id,v_actor);
+  end if;
+  return (select jsonb_build_object('status',status,'coins',coalesce((award->>'coins')::int,0),
+    'xp',coalesce((award->>'xp')::int,0)) from public.assignments where id=p_id);
+end;
+$$;
+
+revoke all on function public.sync_together_assignee(),public.credit_together_member(uuid,uuid,uuid),
+  public.record_together_completion(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.record_together_completion(uuid,uuid) to authenticated;
+
+create or replace function public.change_team_participation(p_id uuid, p_action text)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  a public.assignments;
+  v_me uuid := public.current_member_id();
+  v_finished_at timestamptz;
+  v_coins integer;
+  v_xp integer;
+begin
+  if v_me is null then raise exception 'not_member'; end if;
+  select * into a from public.assignments
+    where id = p_id and family_id = public.current_family_id()
+      and personal_work_mode = 'together' for update;
+  if not found then raise exception 'assignment_not_found'; end if;
+  if p_action is null or p_action not in ('join', 'finish', 'leave') then raise exception 'invalid_team_action'; end if;
+
+  select finished_at into v_finished_at from public.task_participants where assignment_id = a.id and member_id = v_me;
+  if a.status = 'approved' and p_action = 'finish' and v_finished_at is not null then
+    select coins, xp into v_coins, v_xp from public.ledger
+      where idempotency_key = 'team-award:' || a.id::text || ':' || v_me::text;
+    return jsonb_build_object('id', a.id, 'status', a.status, 'coins', coalesce(v_coins, 0), 'xp', coalesce(v_xp, 0));
+  end if;
+  if a.status <> 'pending' then raise exception 'not_pending'; end if;
+  if p_action = 'join' then
+    insert into public.task_participants(assignment_id, member_id) values (a.id, v_me) on conflict (assignment_id,member_id) do update set assigned_only=false;
+    return jsonb_build_object('id', a.id, 'status', a.status, 'mine', true);
+  elsif p_action = 'leave' then
+    if v_finished_at is not null then raise exception 'team_part_already_done'; end if;
+    delete from public.task_participants where assignment_id = a.id and member_id = v_me;
+    update public.assignments set assignee_id=null where id=a.id and assignee_id=v_me;
+  else
+    if a.due_date > (select (now() at time zone timezone)::date from public.families where id = a.family_id)
+    then raise exception 'task_future'; end if;
+    update public.task_participants set finished_at = coalesce(finished_at, now())
+      where assignment_id = a.id and member_id = v_me;
+    if not found then raise exception 'team_join_first'; end if;
+  end if;
+
+  perform public.finish_together_task(a.id, v_me);
+  select status into a.status from public.assignments where id = a.id;
+  select coins, xp into v_coins, v_xp from public.ledger
+    where idempotency_key = 'team-award:' || a.id::text || ':' || v_me::text;
+  return jsonb_build_object('id', a.id, 'status', a.status, 'coins', coalesce(v_coins, 0), 'xp', coalesce(v_xp, 0));
+end;
+$$;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- 0018_levels_profiles.sql
+-- ═══════════════════════════════════════════════════════════════
+
+alter table public.levels add column if not exists reward_label text;
+
+update public.levels set reward_label = case idx
+  when 5 then 'Знак и медная рамка'
+  when 10 then 'Знак и нефритовая рамка'
+  else 'Знак уровня' end;
+
+insert into public.levels(idx,name,xp_threshold,reward_label) values
+(13,'Искатель троп',6200,'Знак уровня'),
+(14,'Картограф',7500,'Знак уровня'),
+(15,'Проводник',9000,'Знак и сапфировая рамка'),
+(16,'Хранитель лагеря',10700,'Знак уровня'),
+(17,'Следопыт',12600,'Знак уровня'),
+(18,'Мастер маршрутов',14700,'Знак уровня'),
+(19,'Северный проводник',17000,'Знак уровня'),
+(20,'Смотритель маяка',19500,'Знак и серебряная рамка'),
+(21,'Звездочёт',22200,'Знак уровня'),
+(22,'Капитан экспедиции',25100,'Знак уровня'),
+(23,'Хранитель горизонта',28200,'Знак уровня'),
+(24,'Покоритель вершин',31600,'Знак уровня'),
+(25,'Легенда экспедиции',35200,'Знак и золотая рамка')
+on conflict (idx) do update set name=excluded.name,xp_threshold=excluded.xp_threshold,reward_label=excluded.reward_label;
+
+create table if not exists public.profile_likes (
+  author_id uuid not null references public.members(id) on delete cascade,
+  target_id uuid not null references public.members(id) on delete cascade,
+  primary key (author_id,target_id),
+  check (author_id <> target_id)
+);
+create table if not exists public.profile_wishes (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references public.members(id) on delete cascade,
+  target_id uuid not null references public.members(id) on delete cascade,
+  message text not null check (char_length(message) between 1 and 300),
+  created_at timestamptz not null default now(),
+  check (author_id <> target_id)
+);
+alter table public.profile_likes enable row level security;
+alter table public.profile_wishes enable row level security;
+revoke all on public.profile_likes,public.profile_wishes from public,anon,authenticated;
+create index if not exists profile_likes_target on public.profile_likes(target_id);
+create index if not exists profile_wishes_target on public.profile_wishes(target_id,created_at desc);
+
+create or replace function public.family_profiles()
+returns jsonb language sql stable security definer set search_path=public
+as $$
+  select coalesce(jsonb_agg(to_jsonb(p) order by p.display_name,p.login),'[]'::jsonb)
+  from (
+    select m.id,m.login,m.display_name,m.emoji,m.color,m.avatar_url,m.xp_total,
+      (select idx from public.levels where xp_threshold <= m.xp_total order by xp_threshold desc limit 1) as level
+    from public.members m where m.family_id=public.current_family_id() and m.deleted_at is null
+  ) p;
+$$;
+
+create or replace function public.family_profile(p_login text)
+returns jsonb language sql stable security definer set search_path=public
+as $$
+  select profile || jsonb_build_object(
+    'likes',(select count(*) from public.profile_likes where target_id=m.id),
+    'liked',exists(select from public.profile_likes where target_id=m.id and author_id=public.current_member_id()),
+    'wishes',coalesce((select jsonb_agg(to_jsonb(w) order by w.created_at desc) from (
+      select w.id,w.message,w.created_at,a.display_name as author from public.profile_wishes w
+      join public.members a on a.id=w.author_id and a.family_id=m.family_id and a.deleted_at is null
+      where w.target_id=m.id order by w.created_at desc limit 50
+    ) w),'[]'::jsonb),
+    'history',coalesce((select jsonb_agg(to_jsonb(h) order by h.finished_at desc) from (
+      select a.id,a.title,coalesce(p.finished_at,a.decided_at,a.submitted_at,a.created_at) as finished_at,
+        coalesce(l.coins,0) as coins,coalesce(l.xp,0) as xp
+      from public.assignments a
+      left join public.task_participants p on p.assignment_id=a.id and p.member_id=m.id
+      left join lateral (
+        select sum(coins) as coins,sum(xp) as xp from public.ledger
+        where member_id=m.id and ref_id=a.id and ref_type in ('assignment','team_task') and kind='award'
+      ) l on true
+      where a.family_id=m.family_id and a.status='approved'
+        and case when a.personal_work_mode='together' then p.finished_at is not null else a.assignee_id=m.id end
+      order by finished_at desc limit 60
+    ) h),'[]'::jsonb)
+  )
+  from jsonb_array_elements(public.family_profiles()) profile
+  join public.members m on m.id=(profile->>'id')::uuid
+  where m.login=p_login;
+$$;
+
+create or replace function public.profile_recipient(p_login text)
+returns uuid language plpgsql stable security definer set search_path=public
+as $$
+declare v_recipient uuid;
+begin
+  select id into v_recipient from public.members where login=p_login and deleted_at is null
+    and family_id=public.current_family_id() and id<>public.current_member_id();
+  if v_recipient is null then raise exception 'invalid_recipient'; end if;
+  return v_recipient;
+end;
+$$;
+
+create or replace function public.set_profile_like(p_login text,p_on boolean)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare v_recipient uuid:=public.profile_recipient(p_login);
+begin
+  if p_on then
+    insert into public.profile_likes values(public.current_member_id(),v_recipient) on conflict do nothing;
+  else
+    delete from public.profile_likes where author_id=public.current_member_id() and target_id=v_recipient;
+  end if;
+end;
+$$;
+
+create or replace function public.send_profile_wish(p_login text,p_message text)
+returns void language plpgsql security definer set search_path=public
+as $$
+begin
+  if coalesce(char_length(btrim(p_message)),0) not between 1 and 300 then raise exception 'invalid_wish'; end if;
+  insert into public.profile_wishes(author_id,target_id,message)
+  values(public.current_member_id(),public.profile_recipient(p_login),btrim(p_message));
+end;
+$$;
+
+create or replace function public.gift_profile_coins(p_login text,p_coins integer,p_request uuid)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare
+  v_me uuid:=public.current_member_id();
+  v_family uuid:=public.current_family_id();
+  v_target uuid:=public.profile_recipient(p_login);
+  v_key text:='profile-gift:' || v_me::text || ':' || p_request::text;
+  entry public.ledger;
+begin
+  if p_coins is null or p_coins <= 0 or p_request is null then raise exception 'invalid_coin_amount'; end if;
+  perform id from public.members where id in (v_me,v_target) and deleted_at is null order by id for update;
+  if (select count(*) from public.members where id in (v_me,v_target) and deleted_at is null) <> 2
+  then raise exception 'invalid_recipient'; end if;
+  select * into entry from public.ledger where idempotency_key=v_key || ':out';
+  if found then
+    if entry.coins <> -p_coins or entry.ref_id <> v_target then raise exception 'gift_request_conflict'; end if;
+    return;
+  end if;
+  if (select coins from public.members where id=v_me) < p_coins then raise exception 'not_enough_coins'; end if;
+  insert into public.ledger(family_id,member_id,coins,kind,ref_type,ref_id,note,idempotency_key,created_by)
+  values
+    (v_family,v_me,-p_coins,'adjust','profile_gift',v_target,'Подарок: монеты для ' || (select display_name from public.members where id=v_target),v_key || ':out',v_me),
+    (v_family,v_target,p_coins,'adjust','profile_gift',v_me,'Подарок: монеты от ' || (select display_name from public.members where id=v_me),v_key || ':in',v_me);
+  update public.members set coins=coins+case when id=v_me then -p_coins else p_coins end where id in (v_me,v_target);
+end;
+$$;
+
+revoke all on function public.profile_recipient(text) from public,anon,authenticated;
+revoke all on function public.family_profiles(),public.family_profile(text),public.set_profile_like(text,boolean),
+public.send_profile_wish(text,text),public.gift_profile_coins(text,integer,uuid) from public,anon;
+grant execute on function public.family_profiles(),public.family_profile(text),public.set_profile_like(text,boolean),
+public.send_profile_wish(text,text),public.gift_profile_coins(text,integer,uuid) to authenticated;
+
+create or replace function public.family_feed(p_limit integer default 30)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_family uuid := public.current_family_id();
+  v_result jsonb;
+begin
+  if v_family is null then return '[]'::jsonb; end if;
+
+  select coalesce(
+           jsonb_agg(to_jsonb(x) order by x.created_at desc),
+           '[]'::jsonb)
+    into v_result
+  from (
+    select fe.id, fe.kind, fe.payload, fe.created_at,
+           actor.display_name as actor_name,
+           case when actor.deleted_at is null then actor.login end as actor_login,
+           actor.emoji as actor_emoji,
+           actor.color as actor_color,
+           actor.avatar_url as actor_avatar_url,
+           subject.display_name as subject_name,
+           coalesce((
+             select jsonb_agg(jsonb_build_object('emoji', r.emoji, 'member', r.member_id))
+             from public.reactions r where r.feed_id = fe.id
+           ), '[]'::jsonb) as reactions
+    from public.feed fe
+    left join public.members actor on actor.id = fe.actor_id
+    left join public.members subject on subject.id = fe.subject_id
+    where fe.family_id = v_family
+    order by fe.created_at desc
+    limit greatest(1, least(coalesce(p_limit, 30), 100))
+  ) x;
+
+  return v_result;
+end;
+$$;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- 0019_prize_gifts.sql
+-- ═══════════════════════════════════════════════════════════════
+
+alter table public.redemptions add column if not exists recipient_id uuid references public.members(id);
+alter table public.redemptions add column if not exists gifted_at timestamptz;
+create index if not exists redemptions_recipient on public.redemptions(recipient_id) where recipient_id is not null;
+
+create or replace function public.gift_profile_prize(p_login text,p_prize uuid)
+returns void language plpgsql security definer set search_path=public
+as $$
+declare
+  v_target uuid:=public.profile_recipient(p_login);
+  d public.redemptions;
+  r public.rewards;
+begin
+  select redemption.* into d from public.redemptions redemption
+    join public.rewards reward on reward.id=redemption.reward_id
+    where redemption.id=p_prize and redemption.member_id=public.current_member_id()
+      and reward.family_id=public.current_family_id()
+    for update of redemption;
+  if not found then raise exception 'gift_prize_unavailable'; end if;
+  if d.recipient_id=v_target then return; end if;
+  select * into r from public.rewards where id=d.reward_id;
+  if d.recipient_id is not null or d.status not in ('pending','approved') or d.used_at is not null
+    or coalesce(d.reward_special,'none') <> 'none' or coalesce(r.special,'none') <> 'none'
+    or r.audience_member is not null
+  then raise exception 'gift_prize_unavailable'; end if;
+  update public.redemptions set recipient_id=v_target,gifted_at=now() where id=d.id;
+end;
+$$;
+revoke all on function public.gift_profile_prize(text,uuid) from public,anon;
+grant execute on function public.gift_profile_prize(text,uuid) to authenticated;
+
+create or replace function public.my_rewards()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_family uuid := public.current_family_id();
+  v_me uuid := public.current_member_id();
+  v_result jsonb;
+  m public.members;
+  v_today date;
+  v_start date;
+begin
+  if v_family is null then return '{"rewards": [], "redemptions": []}'::jsonb; end if;
+
+  select * into m from public.members where id = v_me;
+  select (now() at time zone f.timezone)::date, e.starts_on into v_today,v_start
+  from public.families f left join public.family_economy e on e.family_id = f.id where f.id = v_family;
+  select jsonb_build_object(
+    'starts_on',v_start,
+    'periods',case when v_start is null then '[]'::jsonb else jsonb_build_array(
+      public.reward_period_progress(v_me,'week'), public.reward_period_progress(v_me,'month'),
+      public.reward_period_progress(v_me,'quarter'), public.reward_period_progress(v_me,'year')) end,
+    'rewards', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.price_coins)
+      from (
+        select rw.id, rw.title, rw.description, rw.tier, rw.price_coins, rw.stock, rw.illustration, rw.period_type
+        from public.rewards rw
+        where rw.family_id = v_family and rw.active and public.period_reward_visible(rw,m,v_today)
+          and (case when v_today >= v_start then rw.period_type is not null else rw.period_type is null end)
+          and (rw.stock is null or rw.stock > 0)
+      ) r), '[]'::jsonb),
+    'redemptions', coalesce((
+      select jsonb_agg(to_jsonb(rd) order by rd.created_at desc)
+      from (
+        select rp.id, rp.status, rp.coins_spent, rp.created_at, rp.period_type,
+               rp.period_start, rp.reward_special, rp.used_at,
+               rp.member_id=v_me and rp.recipient_id is null and rp.status in ('pending','approved')
+                 and rp.used_at is null and coalesce(rp.reward_special,'none')='none' and coalesce(rw.special,'none')='none'
+                 and rw.audience_member is null as can_gift,
+               case when rp.recipient_id=v_me then 'in' when rp.recipient_id is not null then 'out' end as gift_direction,
+               gift_member.display_name as gift_name,
+               coalesce(rp.reward_title, rw.title) as title,
+               coalesce(rp.reward_illustration, rw.illustration) as illustration
+        from public.redemptions rp
+        join public.rewards rw on rw.id = rp.reward_id
+        left join public.members gift_member
+          on gift_member.id=case when rp.recipient_id=v_me then rp.member_id else rp.recipient_id end
+        where rp.member_id = v_me or rp.recipient_id = v_me
+      ) rd), '[]'::jsonb)
+  ) into v_result;
+
+  return v_result;
+end;
+$$;
+
+create or replace function public.admin_rewards()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare v_family uuid := public.current_family_id();
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return jsonb_build_object(
+    'catalog', coalesce((select jsonb_agg(to_jsonb(r) order by r.title, r.id)
+      from public.rewards r where r.family_id = v_family), '[]'::jsonb),
+    'pending', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at)
+      from (
+        select d.id, d.created_at, d.coins_spent, coalesce(d.reward_title, r.title) as title, m.display_name, d.reward_special
+        from public.redemptions d
+        join public.rewards r on r.id = d.reward_id
+        join public.members m on m.id = coalesce(d.recipient_id,d.member_id) and m.family_id = r.family_id
+        where r.family_id = v_family and d.status in ('pending', 'approved')
+          and d.reward_special is distinct from 'waiver'
+          and (d.reward_special is distinct from 'help' or d.used_at is null)
+      ) x), '[]'::jsonb)
+  );
+end;
+$$;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- 0020_personal_reminders.sql
+-- ═══════════════════════════════════════════════════════════════
+
+create table if not exists public.personal_reminders (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  due_at timestamptz not null,
+  done_at timestamptz,
+  queued_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.personal_reminders enable row level security;
+revoke all on public.personal_reminders from public,anon,authenticated;
+create index if not exists personal_reminders_member on public.personal_reminders(member_id,due_at);
+create index if not exists personal_reminders_due on public.personal_reminders(due_at)
+  where done_at is null and queued_at is null;
+
+create or replace function public.my_reminders()
+returns jsonb language sql stable security definer set search_path=public
+as $$
+  select jsonb_build_object(
+    'timezone', f.timezone,
+    'push_ready', exists(select from public.app_settings where key='push_function'
+      and length(value->>'url')>0 and length(value->>'secret')>0 and length(value->>'jwt')>0)
+      and exists(select from pg_extension where extname='pg_net'),
+    'items',coalesce((select jsonb_agg(to_jsonb(r) order by (r.done_at is not null),r.due_at) from (
+      select id,title,due_at,done_at from public.personal_reminders where member_id=m.id
+      order by (done_at is not null),case when done_at is null then due_at end,done_at desc limit 100
+    ) r),'[]'::jsonb))
+  from public.members m join public.families f on f.id=m.family_id
+  where m.id=public.current_member_id();
+$$;
+
+create or replace function public.add_personal_reminder(p_title text,p_date date,p_time time)
+returns uuid language plpgsql security definer set search_path=public
+as $$
+declare
+  v_me uuid:=public.current_member_id();
+  v_due timestamptz;
+  v_id uuid;
+begin
+  if v_me is null then raise exception 'not_member'; end if;
+  if coalesce(char_length(btrim(p_title)),0) not between 1 and 120 then raise exception 'invalid_reminder_title'; end if;
+  select (p_date+p_time) at time zone timezone into v_due from public.families where id=public.current_family_id();
+  if v_due is null or v_due <= now() or not isfinite(v_due) then raise exception 'invalid_reminder_time'; end if;
+  perform id from public.members where id=v_me for update;
+  if (select count(*) from public.personal_reminders where member_id=v_me and done_at is null)>=100
+  then raise exception 'too_many_reminders'; end if;
+  insert into public.personal_reminders(member_id,title,due_at)
+  values(v_me,btrim(p_title),v_due) returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.update_personal_reminder(p_id uuid,p_remove boolean)
+returns void language plpgsql security definer set search_path=public
+as $$
+begin
+  if p_remove then
+    delete from public.personal_reminders where id=p_id and member_id=public.current_member_id();
+  else
+    update public.personal_reminders set done_at=coalesce(done_at,now())
+    where id=p_id and member_id=public.current_member_id();
+  end if;
+  if not found then raise exception 'reminder_not_found'; end if;
+end;
+$$;
+
+create or replace function public.push_test_device(p_endpoint text)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare
+  v_me uuid:=public.current_member_id();
+  v_url text;
+  v_secret text;
+  v_jwt text;
+begin
+  if v_me is null or not exists(select from public.push_subscriptions where member_id=v_me and endpoint=p_endpoint)
+  then raise exception 'push_device_not_registered'; end if;
+  select value->>'url',value->>'secret',value->>'jwt' into v_url,v_secret,v_jwt from public.app_settings where key='push_function';
+  if coalesce(v_url,'')='' or coalesce(v_secret,'')='' or coalesce(v_jwt,'')='' then return jsonb_build_object('error','Отправка уведомлений на сервере не настроена'); end if;
+  delete from public.push_log where member_id=v_me and dedupe_key='test:' || md5(p_endpoint)
+    and created_at<now()-interval '30 seconds';
+  insert into public.push_log(member_id,dedupe_key) values(v_me,'test:' || md5(p_endpoint)) on conflict do nothing;
+  if not found then return jsonb_build_object('error','Повтори через 30 секунд'); end if;
+  perform net.http_post(url:=v_url,body:=jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+      'member_id',v_me,'endpoint',p_endpoint,'title','FamilyQuest','body','Проверка уведомлений','url','./#/reminders'
+    ))),headers:=jsonb_build_object('Content-Type','application/json','x-push-secret',v_secret,'Authorization','Bearer ' || v_jwt),timeout_milliseconds:=15000);
+  return jsonb_build_object('queued',true);
+exception when undefined_function or invalid_schema_name then
+  return jsonb_build_object('error','Отправка уведомлений на сервере не настроена');
+end;
+$$;
+
+revoke all on function public.my_reminders(),public.add_personal_reminder(text,date,time),
+  public.update_personal_reminder(uuid,boolean),public.push_test_device(text) from public,anon;
+grant execute on function public.my_reminders(),public.add_personal_reminder(text,date,time),
+  public.update_personal_reminder(uuid,boolean),public.push_test_device(text) to authenticated;
+
+create or replace function public.push_tick()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_url text;
+  v_secret text;
+  v_jwt text;
+  v_tz text;
+  v_items jsonb := '[]'::jsonb;
+  v_cleaned int := 0;
+  v_reminders jsonb;
+begin
+  select value ->> 'url', value ->> 'secret', value ->> 'jwt'
+    into v_url, v_secret, v_jwt
+  from public.app_settings where key = 'push_function';
+
+  if coalesce(v_url, '') = '' or coalesce(v_secret, '') = '' or coalesce(v_jwt, '') = '' then
+    return jsonb_build_object('skipped', true, 'reason', 'push_function не настроен');
+  end if;
+
+  select timezone into v_tz from public.families order by created_at limit 1;
+  v_tz := coalesce(v_tz, 'Europe/Moscow');
+
+  with candidates as (
+    select a.id, a.assignee_id, a.title, a.due_at
+    from public.assignments a
+    where a.status = 'pending'
+      and a.assignee_id is not null
+      and a.due_at is not null
+      and a.due_at between now() and now() + interval '60 minutes'
+      and not exists (
+        select 1 from public.push_log l
+        where l.member_id = a.assignee_id
+          and l.dedupe_key = 'due:' || a.id::text
+      )
+  ), logged as (
+    insert into public.push_log (member_id, dedupe_key)
+    select c.assignee_id, 'due:' || c.id::text from candidates c
+    on conflict do nothing
+    returning member_id, dedupe_key
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'member_id', c.assignee_id,
+           'title', 'Скоро дедлайн',
+           'body', c.title || ' — до ' || to_char(c.due_at at time zone v_tz, 'HH24:MI'),
+           'url', './#/today'
+         )), '[]'::jsonb)
+    into v_items
+  from candidates c
+  join logged l on l.dedupe_key = 'due:' || c.id::text;
+
+  with due as (
+    select r.id from public.personal_reminders r join public.members m on m.id=r.member_id
+    where r.done_at is null and r.queued_at is null
+      and r.due_at <= now() and r.due_at > now()-interval '1 day'
+      and m.deleted_at is null
+      and exists(select from public.push_subscriptions where member_id=r.member_id)
+    order by r.due_at limit 100 for update of r skip locked
+  ), queued as (
+    update public.personal_reminders r set queued_at=now() from due where r.id=due.id
+    returning r.member_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('member_id',member_id,'title','FamilyQuest',
+    'body','Пора посмотреть личное напоминание','url','./#/reminders')),'[]'::jsonb)
+  into v_reminders from (select distinct member_id from queued) members;
+  v_items := v_items || v_reminders;
+
+  delete from public.push_log where created_at < now() - interval '14 days';
+  get diagnostics v_cleaned = row_count;
+
+  if v_items = '[]'::jsonb then
+    return jsonb_build_object('sent', 0, 'cleaned', v_cleaned);
+  end if;
+
+  perform net.http_post(
+    url := v_url,
+    body := jsonb_build_object('items', v_items),
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-push-secret', v_secret,
+      'Authorization', 'Bearer ' || v_jwt
+    ),
+    timeout_milliseconds := 15000
+  );
+
+  return jsonb_build_object('sent', jsonb_array_length(v_items), 'cleaned', v_cleaned);
+exception
+  when undefined_function then
+    return jsonb_build_object('error', 'pg_net не включён');
+  when others then
+    return jsonb_build_object('error', sqlerrm);
+end;
+$$;

@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { changeTeamParticipation, prettyError, setTogetherReward } from '../lib/api'
+import { changeTeamParticipation, prettyError, rpc, setTogetherReward } from '../lib/api'
 import { playFeedback, playSound } from '../lib/audio'
 import { categoryEmoji } from '../lib/categories'
 import { dayLabel, timeOf } from '../lib/format'
-import { useAction, useTogetherTasks } from '../lib/queries'
+import { useAction, useTaskAssignees, useTogetherTasks } from '../lib/queries'
 import type { Profile, TogetherTask } from '../lib/types'
 import { TaskArtwork, WorkModeBadge } from './TaskArtwork'
 import { TaskRouting } from './TaskRouting'
@@ -25,6 +25,7 @@ function TogetherCard({ task, profile, canSetReward }: { task: TogetherTask; pro
   const change = useAction(changeTeamParticipation)
   const [error, setError] = useState('')
   const [editingReward, setEditingReward] = useState(false)
+  const [recording, setRecording] = useState(false)
   const current = task.participants.find((participant) => participant.id === profile.id)
   const future = task.due_date !== null && task.due_date > profile.today
   const active = task.status === 'pending'
@@ -61,7 +62,7 @@ function TogetherCard({ task, profile, canSetReward }: { task: TogetherTask; pro
         </div>
       </div>
       {task.description && <p className="whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
-      {active && task.assignee_name && <p className="text-xs text-mist-300">Приглашён: {task.assignee_name}</p>}
+      {active && task.assignee_name && <p className="text-xs text-mist-300">Назначен: {task.assignee_name}</p>}
       {task.participants.length > 0 && (
         <ul aria-label="Участники дела" className="flex flex-wrap gap-1.5">
           {task.participants.map((participant) => (
@@ -88,6 +89,9 @@ function TogetherCard({ task, profile, canSetReward }: { task: TogetherTask; pro
       )}
       {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
       <TaskRouting task={task} profile={profile} together />
+      {canSetReward && !future && (active || task.status === 'approved') && (recording
+        ? <TeamCompletionForm task={task} onClose={() => setRecording(false)} />
+        : <Button variant="ghost" onClick={() => setRecording(true)}>Учесть вклад участника</Button>)}
       {active && canSetReward && !hasFinished && (editingReward
         ? <TeamRewardForm task={task} onClose={() => setEditingReward(false)} />
         : <Button variant="ghost" onClick={() => setEditingReward(true)}>Задать стоимость</Button>)}
@@ -121,6 +125,33 @@ function TeamRewardForm({ task, onClose }: { task: TogetherTask; onClose: () => 
       <div className="flex gap-2">
         <Button type="submit" disabled={save.isPending}>Сохранить стоимость</Button>
         <Button variant="ghost" type="button" disabled={save.isPending} onClick={onClose}>Закрыть</Button>
+      </div>
+    </form>
+  )
+}
+
+function TeamCompletionForm({ task, onClose }: { task: TogetherTask; onClose: () => void }) {
+  const members = useTaskAssignees(true)
+  const [member, setMember] = useState('')
+  const save = useAction((id: string) => rpc('record_together_completion', { p_id: task.id, p_member: id }))
+  const options = members.data?.filter((person) => !task.participants.some((item) => item.id === person.id && item.finished)) ?? []
+
+  return (
+    <form className="space-y-2" onSubmit={async (event) => {
+      event.preventDefault()
+      try { await save.mutateAsync(member); onClose() } catch { /* ошибка показана ниже */ }
+    }}>
+      <label className="block text-sm">Кто выполнил свою часть
+        <select className="ml-2 rounded-lg border border-white/20 bg-ink-950 px-2 py-1" required value={member} onChange={(event) => setMember(event.target.value)}>
+          <option value="">Выбери участника</option>
+          {options.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </select>
+      </label>
+      {members.isSuccess && options.length === 0 && <p className="text-sm text-mist-300">Вклад всех участников уже отмечен.</p>}
+      {(save.error || members.error) && <p role="alert" className="text-sm text-amber-200">{prettyError(save.error || members.error)}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={!member || save.isPending}>Подтвердить вклад</Button>
+        <Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>Закрыть</Button>
       </div>
     </form>
   )

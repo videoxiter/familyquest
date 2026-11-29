@@ -124,6 +124,7 @@ export type FeedItem = {
   payload: Record<string, unknown>
   created_at: string
   actor_name: string | null
+  actor_login?: string | null
   actor_emoji: string | null
   actor_color: string | null
   actor_avatar_url: string | null
@@ -205,6 +206,9 @@ export type GiftBoard = {
 }
 
 export type Redemption = {
+  can_gift?: boolean
+  gift_direction?: 'in' | 'out' | null
+  gift_name?: string | null
   id: string
   status: 'pending' | 'approved' | 'rejected' | 'delivered'
   coins_spent: number
@@ -258,7 +262,7 @@ export type EconomyDailyRule = {
 }
 export type EconomySchedule = { starts_on: string | null; rules: EconomyDailyRule[] }
 
-export type LevelRow = { idx: number; name: string; xp_threshold: number }
+export type LevelRow = { idx: number; name: string; xp_threshold: number; reward_label?: string | null }
 
 export type Achievement = {
   code: string
