@@ -15,7 +15,9 @@ import type {
   LevelRow,
   LoginMember,
   MemberAchievement,
+  NewPersonalTask,
   NewTemplate,
+  PlannedTask,
   Profile,
   PeriodPrizeProposal,
   PeriodPrizeProposalRow,
@@ -59,6 +61,10 @@ const ERROR_TEXT: [string, string][] = [
   ['help_unavailable', 'Запрос помощи уже обработан или задача закрыта'],
   ['voucher_unavailable', 'Нет доступного месячного права для этого действия'],
   ['task_future', 'Дело можно выполнить в запланированный день'],
+  ['invalid_personal_task', 'Проверь название, дату, метку и иллюстрацию дела'],
+  ['personal_task_past_date', 'Выбери сегодня или будущую дату'],
+  ['personal_task_conflict', 'Дело уже сохранено. Проверь список своих дел'],
+  ['personal_task_private', 'Личное дело остаётся в твоём списке'],
   ['login_required', 'Нужен логин латиницей'],
   ['bad_role', 'Неизвестная роль'],
   ['Invalid login credentials', 'Неверный логин или код'],
@@ -151,6 +157,18 @@ export async function signOut(): Promise<void> {
 export const loginMembers = () => rpc<LoginMember[]>('login_members')
 export const myProfile = () => rpc<Profile | null>('my_profile')
 export const myToday = (date: string | null) => rpc<Task[]>('my_today', { p_date: date })
+export const myPlannedTasks = () => rpc<PlannedTask[]>('my_planned_tasks')
+export const adminPersonalHelp = () => rpc<AdminTaskRow[]>('admin_personal_help')
+export const createPersonalTask = (task: NewPersonalTask) => rpc<string>('create_personal_task', {
+  p_id: task.id,
+  p_title: task.title,
+  p_description: task.description,
+  p_category: task.category,
+  p_image: task.image,
+  p_mode: task.mode,
+  p_date: task.date,
+  p_time: task.time,
+})
 export const familyFeed = (limit = 40) => rpc<FeedItem[]>('family_feed', { p_limit: limit })
 export const adminQueue = () => rpc<AdminQueue>('admin_queue')
 export const adminTasksOn = (date: string | null) =>

@@ -7,10 +7,10 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return many
 }
 
-export function timeOf(iso: string | null): string {
+export function timeOf(iso: string | null, timeZone?: string): string {
   if (!iso) return ''
   const d = new Date(iso)
-  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone })
 }
 
 export function dayLabel(isoDate: string | null): string {

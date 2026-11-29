@@ -2,6 +2,35 @@ export type Role = 'admin' | 'child'
 
 export type TaskStatus = 'pending' | 'submitted' | 'approved' | 'rejected' | 'missed' | 'skipped' | 'cancelled'
 
+export type PersonalWorkMode = 'self' | 'help'
+export type TaskImage = 'home' | 'dishes' | 'cooking' | 'cleaning' | 'laundry' | 'trash' | 'pet' | 'book' | 'garden' | 'family' | 'paper'
+
+type PersonalTaskDetails = {
+  description?: string | null
+  task_image?: TaskImage | null
+  personal_work_mode?: PersonalWorkMode | null
+}
+
+export type NewPersonalTask = {
+  id: string
+  title: string
+  description: string
+  category: string
+  image: TaskImage
+  mode: PersonalWorkMode
+  date: string
+  time: string | null
+}
+
+export type PlannedTask = PersonalTaskDetails & {
+  id: string
+  title: string
+  due_date: string
+  due_at: string | null
+  status: 'pending' | 'cancelled'
+  cancellation_reason: string | null
+}
+
 export type Profile = {
   id: string
   display_name: string
@@ -25,7 +54,7 @@ export type Profile = {
   family: { id: string; name: string; timezone: string; coin_name: string }
 }
 
-export type Task = {
+export type Task = PersonalTaskDetails & {
   id: string
   title: string
   category: string
@@ -238,13 +267,14 @@ export type AdminMember = {
   has_account: boolean
 }
 
-export type AdminTaskRow = {
+export type AdminTaskRow = PersonalTaskDetails & {
   id: string
   title: string
   category: string
   weight: number
   status: TaskStatus
   due_at: string | null
+  due_date?: string | null
   approval: 'auto' | 'review'
   /** null — задачу ещё никто не взял (общая очередь). */
   assignee_name: string | null

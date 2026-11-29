@@ -8,13 +8,15 @@ import {
   type CompleteResult,
 } from '../lib/api'
 import { categoryEmoji } from '../lib/categories'
-import { deadlineHint, timeOf } from '../lib/format'
+import { dayLabel, deadlineHint, timeOf } from '../lib/format'
 import { playFeedback, playSound } from '../lib/audio'
-import { useAction, useHelpBoard, useToday } from '../lib/queries'
+import { useAction, useHelpBoard, usePlannedTasks, useToday } from '../lib/queries'
 import type { Profile, Task } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
+import { PersonalTaskForm } from '../components/PersonalTaskForm'
+import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
 import { Badge, Button, Card, Empty, ProgressBar, SectionTitle, Skeleton } from '../components/ui'
 
 type Award = { title: string; coins: number; xp: number; key: number }
@@ -22,12 +24,14 @@ type Award = { title: string; coins: number; xp: number; key: number }
 export default function Today() {
   const me = useOutletContext<Profile>()
   const today = useToday()
+  const planned = usePlannedTasks()
   const help = useHelpBoard()
   const complete = useAction<string, CompleteResult>(completeTask)
   const claim = useAction<string, { id: string; status: string; mine: boolean }>(claimTask)
   const release = useAction<string, { id: string; status: string; pool: boolean }>(releaseTask)
   const [flash, setFlash] = useState<string | null>(null)
   const [award, setAward] = useState<Award | null>(null)
+  const [creating, setCreating] = useState(false)
 
   const tasks = today.data ?? []
   const mineOpen = tasks.filter(
@@ -108,9 +112,20 @@ export default function Today() {
       )}
 
       {flash && (
-        <div className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">
+        <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">
           {flash}
         </div>
+      )}
+
+      {creating ? (
+        <PersonalTaskForm today={me.today} onClose={() => setCreating(false)} onSaved={(date, mode) => {
+          const future = date > me.today
+          setCreating(false)
+          void playSound(future ? 'plan' : 'add')
+          say(`${future ? `Дело запланировано на ${dayLabel(date)}.` : 'Дело добавлено на сегодня.'}${mode === 'help' ? ' Папа увидит просьбу о помощи.' : ''}`)
+        }} />
+      ) : (
+        <Button className="w-full" onClick={() => setCreating(true)}>Добавить дело</Button>
       )}
 
       <section>
@@ -134,7 +149,7 @@ export default function Today() {
             />
             <p className="text-center text-sm text-mist-500">
               {tasks.length === 0
-                ? 'На сегодня задач нет. Родитель добавит их во вкладке «Админ» → «Задачи» → «+ Новая задача».'
+                ? 'На сегодня задач нет. Нажми «Добавить дело», чтобы создать своё.'
                 : pool.length > 0
                   ? 'Пока ничего не взято. Выбери задачу из общей очереди ниже — кто первый взял, тот и выполняет.'
                   : 'Все дела на сегодня сделаны.'}
@@ -152,7 +167,7 @@ export default function Today() {
               <TaskCard
                 task={task}
                 onComplete={() => submit(task)}
-                onRelease={() => void run(async () => {
+                onRelease={task.personal_work_mode ? undefined : () => void run(async () => {
                   await release.mutateAsync(task.id)
                   void playSound('release')
                 }, `«${task.title}» вернулась в общую очередь`)}
@@ -165,6 +180,29 @@ export default function Today() {
           ))}
         </div>
       </section>
+
+      {((planned.data?.length ?? 0) > 0 || planned.isError) && (
+        <section className="space-y-2">
+          <SectionTitle>Запланировано</SectionTitle>
+          {planned.isError && <Empty>Не удалось загрузить запланированные дела.</Empty>}
+          {planned.data?.map((task) => (
+            <Card key={task.id} className="flex items-start gap-3">
+              {task.task_image && <TaskArtwork image={task.task_image} />}
+              <div className="min-w-0 space-y-1">
+                <h3 className="break-words font-medium">{task.title}</h3>
+                <p className="text-xs text-mist-300">
+                  {dayLabel(task.due_date)}{task.due_at && ` · до ${timeOf(task.due_at, me.family.timezone)}`}
+                </p>
+                {task.description && <p className="whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
+                {task.personal_work_mode && <WorkModeBadge mode={task.personal_work_mode} />}
+                {task.status === 'cancelled' && (
+                  <p className="break-words text-sm text-mist-300">Отменено{task.cancellation_reason && ` — ${task.cancellation_reason}`}</p>
+                )}
+              </div>
+            </Card>
+          ))}
+        </section>
+      )}
 
       {needsFix.length > 0 && (
         <section className="space-y-2">
@@ -260,16 +298,19 @@ function TaskCard({
 }) {
   const isDuty = task.kind === 'duty' || task.weight === 0
   const hint = task.status === 'pending' ? deadlineHint(task.due_at) : null
+  const { family } = useOutletContext<Profile>()
 
   return (
     <Card className={task.status === 'pending' || task.status === 'rejected' ? 'p-3.5' : 'p-3.5 opacity-70'}>
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 text-xl">{categoryEmoji(task.category)}</span>
+        {task.task_image ? <TaskArtwork image={task.task_image} /> : <span className="mt-0.5 text-xl">{categoryEmoji(task.category)}</span>}
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-medium">{task.title}</h3>
-            {isDuty ? (
+            <h3 className="min-w-0 break-words font-medium">{task.title}</h3>
+            {task.personal_work_mode ? (
+              <WorkModeBadge mode={task.personal_work_mode} />
+            ) : isDuty ? (
               <Badge tone="muted">долг</Badge>
             ) : (
               <span className="shrink-0 text-sm font-semibold text-accent">{task.weight} 🪙</span>
@@ -278,7 +319,7 @@ function TaskCard({
 
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-500">
             <span>{task.category}</span>
-            {task.due_at && <span>· до {timeOf(task.due_at)}</span>}
+            {task.due_at && <span>· до {timeOf(task.due_at, task.personal_work_mode ? family.timezone : undefined)}</span>}
             {hint && <span>· {hint}</span>}
             {task.in_pool && <span>· в очереди</span>}
             {task.status !== 'pending' && (
@@ -288,6 +329,7 @@ function TaskCard({
               <span className="text-emerald-300">+{task.coins_awarded} 🪙</span>
             )}
           </div>
+          {task.description && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
           {task.status === 'cancelled' && task.cancellation_reason && (
             <p className="mt-2 break-words text-sm text-mist-300">Причина отмены — {task.cancellation_reason}</p>
           )}

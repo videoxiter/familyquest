@@ -3,6 +3,7 @@ import {
   achievementsFor,
   achievementGiftBoard,
   adminQueue,
+  adminPersonalHelp,
   adminRewards,
   adminTasksOn,
   familyFeed,
@@ -13,6 +14,7 @@ import {
   loginMembers,
   mayCancelTasks,
   myProfile,
+  myPlannedTasks,
   myToday,
   periodPrizeProposals,
   rewardsBundle,
@@ -38,6 +40,14 @@ export function useLoginMembers() {
 
 export function useToday() {
   return useQuery({ queryKey: ['today'], queryFn: () => myToday(null) })
+}
+
+export function usePlannedTasks() {
+  return useQuery({ queryKey: ['planned-personal-tasks'], queryFn: myPlannedTasks })
+}
+
+export function useAdminPersonalHelp(enabled: boolean) {
+  return useQuery({ queryKey: ['admin-personal-help'], queryFn: adminPersonalHelp, enabled, refetchInterval: 25_000 })
 }
 
 export function useFeed() {

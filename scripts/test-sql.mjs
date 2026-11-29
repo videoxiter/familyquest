@@ -57,6 +57,7 @@ async function applyAll() {
     await apply('0010_period_economy.sql')
     await apply('0011_period_prizes.sql')
     await apply('0012_economy_help.sql')
+    await apply('0013_personal_tasks.sql')
     return
   }
 
@@ -658,6 +659,75 @@ try {
       && saved.start === window.p.start && saved.period_type === period
       && await denied('select public.redeem_reward($1)',[available.rows.at(-1).id],'reward_period_used'))
   }
+
+  // ── личные дела ─────────────────────────────────────────────────────────
+  const mamaUser = 'aaaaaaaa-0000-0000-0000-000000000003'
+  const mamaInvite = await one('select public.create_invite($1) as code', [MAMA])
+  await db.query('insert into auth.users(id,email,raw_user_meta_data) values ($1,$2,$3)',
+    [mamaUser, 'mama@family.local', JSON.stringify({ login: 'mama', invite: mamaInvite.code })])
+  const planDate = await one('select ($1::date + 2)::text as upcoming, ($1::date - 1)::text as past', [week.today])
+  const createPersonal = 'select public.create_personal_task($1,$2,$3,$4,$5,$6,$7,$8) as id'
+  const personalToday = ['93000000-0000-4000-8000-000000000001', '  Полить цветы  ', '', 'дом', 'garden', 'self', week.today, null]
+  const personalPlan = ['93000000-0000-4000-8000-000000000002', 'Разобрать книги', 'Нужна помощь с верхней полкой', 'развитие', 'book', 'help', planDate.upcoming, '18:30']
+
+  await db.query('set role authenticated')
+  await asUser(ALYOSHA_USER)
+  const initialCoins = (await one('select public.my_profile() as profile')).profile.coins
+  const own = await one(createPersonal, personalToday)
+  const future = await one(createPersonal, personalPlan)
+  const personalList = (await one('select public.my_today(null) as items')).items
+  const ownEntry = personalList.find((task) => task.id === own.id)
+  check('Лёша сохраняет личное дело с иллюстрацией и без награды',
+    ownEntry?.title === 'Полить цветы' && ownEntry.task_image === 'garden' && ownEntry.personal_work_mode === 'self'
+    && ownEntry.mine && !ownEntry.in_pool && ownEntry.weight === 0 && ownEntry.due_at === null)
+  check('повтор отправки возвращает то же дело, подмена параметров отклоняется',
+    (await one(createPersonal, personalToday)).id === own.id
+    && await denied(createPersonal, [personalToday[0], 'Другое название', ...personalToday.slice(2)], 'personal_task_conflict'))
+  const upcoming = (await one('select public.my_planned_tasks() as items')).items
+  const upcomingEntry = upcoming.find((task) => task.id === future.id)
+  check('будущее дело с помощью отображается в плане и попадает в выбранный день',
+    !personalList.some((task) => task.id === future.id) && upcomingEntry?.due_date === planDate.upcoming
+    && upcomingEntry.task_image === 'book' && upcomingEntry.personal_work_mode === 'help'
+    && new Date(upcomingEntry.due_at).toISOString() === planDate.upcoming + 'T15:30:00.000Z'
+    && (await one('select public.my_today($1) as items', [planDate.upcoming])).items.some((task) => task.id === future.id)
+    && await denied('select public.complete_assignment($1)', [future.id], 'task_future'))
+  check('запрещено планировать в прошлом и сохранять неизвестную картинку',
+    await denied(createPersonal, ['93000000-0000-4000-8000-000000000003', ...personalToday.slice(1, 6), planDate.past, null], 'personal_task_past_date')
+    && await denied(createPersonal, [...personalToday.slice(0, 4), 'unknown', ...personalToday.slice(5)], 'invalid_personal_task'))
+  check('личное дело нельзя отменить самому или отправить в общую очередь',
+    await denied("select public.cancel_assignment($1,'Проверка')", [own.id], 'forbidden')
+    && await denied('select public.release_assignment($1)', [own.id], 'personal_task_private')
+    && await denied('select public.admin_personal_help()', [], 'forbidden'))
+  const completedPersonal = (await one('select public.complete_assignment($1) as done', [own.id])).done
+  check('метка помощи и выполнение личного дела не меняют баланс',
+    completedPersonal.status === 'approved' && completedPersonal.coins === 0
+    && (await one('select public.my_profile() as profile')).profile.coins === initialCoins)
+
+  await asUser(mamaUser)
+  const mamaTask = await one(createPersonal, ['93000000-0000-4000-8000-000000000004', ...personalToday.slice(1)])
+  check('Мама может создавать свои дела, но не может отменять и не видит чужой план',
+    (await one('select public.my_today(null) as items')).items.some((task) => task.id === mamaTask.id)
+    && !(await one('select public.my_planned_tasks() as items')).items.some((task) => task.id === future.id)
+    && await denied("select public.cancel_assignment($1,'Проверка')", [mamaTask.id], 'forbidden'))
+  await asUser(PAPA_USER)
+  const papaTask = await one(createPersonal, ['93000000-0000-4000-8000-000000000005', ...personalToday.slice(1)])
+  const helpList = (await one('select public.admin_personal_help() as items')).items
+  const request = helpList.find((task) => task.id === future.id)
+  check('Папа может создавать свои дела и видит будущие просьбы с картинкой',
+    (await one('select public.my_today(null) as items')).items.some((task) => task.id === papaTask.id)
+    && request?.task_image === 'book' && request.description === personalPlan[2]
+    && !helpList.some((task) => task.id === own.id))
+  const personalCancellation = (await one("select public.cancel_assignment($1,'Перенесём на другую неделю') as result", [future.id])).result
+  check('Папа отменяет запланированное дело, просьба исчезает из очереди помощи',
+    personalCancellation.coins_reversed === 0
+    && !(await one('select public.admin_personal_help() as items')).items.some((task) => task.id === future.id))
+  await asUser(ALYOSHA_USER)
+  const cancelledPlan = (await one('select public.my_planned_tasks() as items')).items.find((task) => task.id === future.id)
+  check('автор видит причину отмены в своём плане',
+    cancelledPlan?.status === 'cancelled' && cancelledPlan.cancellation_reason === 'Перенесём на другую неделю')
+  await db.query('reset role')
+  check('метка помощи не создаёт платный запрос Красной кнопки',
+    (await one('select count(*)::int as n from public.economy_help where assignment_id=$1', [future.id])).n === 0)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

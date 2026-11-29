@@ -17,18 +17,19 @@ import {
 import { CATEGORIES, categoryEmoji } from '../lib/categories'
 import { playFeedback, playSound } from '../lib/audio'
 import { dayLabel, timeOf } from '../lib/format'
-import { useAction, useAdminQueue, useAdminTasksOn, useCancellationHistory, useCancelPermission } from '../lib/queries'
+import { useAction, useAdminPersonalHelp, useAdminQueue, useAdminTasksOn, useCancellationHistory, useCancelPermission } from '../lib/queries'
 import type { AdminMember, AdminTaskRow, NewTemplate, Profile, TaskCancellation } from '../lib/types'
 import { Button, Card, Empty, SectionTitle, Spinner } from '../components/ui'
 import { StatusBadge } from './Progress'
 import AdminRewards from './AdminRewards'
 import AdminDailySchedule from './AdminDailySchedule'
 import { HelpHistory } from '../components/EconomyHelp'
+import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
 
 const inputCls =
   'w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[15px] outline-none focus:border-accent'
 
-type Tab = 'queue' | 'tasks' | 'family' | 'history' | 'rewards' | 'schedule'
+type Tab = 'queue' | 'tasks' | 'family' | 'history' | 'rewards' | 'schedule' | 'help'
 
 export default function Admin() {
   const me = useOutletContext<Profile>()
@@ -39,6 +40,7 @@ export default function Admin() {
   const [date, setDate] = useState<string | null>(null)
   const [returning, setReturning] = useState<{ id: string; reason: string } | null>(null)
   const canCancel = useCancelPermission(isAdmin).data === true
+  const personalHelp = useAdminPersonalHelp(canCancel)
   const tasks = useAdminTasksOn(date, isAdmin && tab === 'tasks')
   const history = useCancellationHistory(canCancel && tab === 'history')
 
@@ -71,7 +73,7 @@ export default function Admin() {
   const data = queue.data
   const taskList = tasks.data ?? (date === null ? data?.today : undefined)
   const tabs: [Tab, string][] = [['queue', 'Одобрение'], ['tasks', 'Задачи'], ['schedule', 'Ежедневные'], ['family', 'Семья'], ['rewards', 'Призы']]
-  if (canCancel) tabs.push(['history', 'История'])
+  if (canCancel) tabs.push(['help', personalHelp.data?.length ? `Помощь · ${personalHelp.data.length}` : 'Помощь'], ['history', 'История'])
 
   async function cancelAndReport(id: string, reason: string) {
     const result = await cancel.mutateAsync({ id, reason })
@@ -232,6 +234,7 @@ export default function Admin() {
                 <TaskRow
                   key={task.id}
                   task={task}
+                  timezone={me.family.timezone}
                   onCancel={canCancel ? (reason) => cancelAndReport(task.id, reason) : undefined}
                   cancelling={cancel.isPending}
                   onWaive={canCancel && task.has_waiver && (task.status === 'pending' || task.status === 'rejected')
@@ -260,6 +263,18 @@ export default function Admin() {
 
       {tab === 'rewards' && <AdminRewards profile={me} members={data?.members ?? []} />}
       {tab === 'schedule' && <AdminDailySchedule members={data?.members ?? []} />}
+      {canCancel && tab === 'help' && (
+        <section className="space-y-2">
+          <SectionTitle>Нужна помощь с личным делом</SectionTitle>
+          {personalHelp.isLoading && <Spinner />}
+          {personalHelp.isError && <Empty>Не удалось загрузить просьбы о помощи.</Empty>}
+          {personalHelp.data?.length === 0 && <Empty>Просьб о помощи пока нет.</Empty>}
+          {personalHelp.data?.map((task) => (
+            <TaskRow key={task.id} task={task} timezone={me.family.timezone}
+              onCancel={(reason) => cancelAndReport(task.id, reason)} cancelling={cancel.isPending} />
+          ))}
+        </section>
+      )}
       {data && tab === 'family' && (
         <FamilyTab members={data.members} onDone={say} />
       )}
@@ -293,6 +308,7 @@ export default function Admin() {
 
 function TaskRow({
   task,
+  timezone,
   onCancel,
   cancelling,
   onApprove,
@@ -300,11 +316,12 @@ function TaskRow({
   waiving,
 }: {
   task: AdminTaskRow
+  timezone: string
   onCancel?: (reason: string) => Promise<void>
   cancelling: boolean
-  onApprove: () => void
+  onApprove?: () => void
   onWaive?: () => void
-  waiving: boolean
+  waiving?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
@@ -325,23 +342,27 @@ function TaskRow({
   return (
     <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-sm">
-            <span className="mr-1">{categoryEmoji(task.category)}</span>
-            {task.title}
-          </div>
-          <div className="text-xs text-mist-500">
-            {task.in_pool ? '📥 в общей очереди' : `${task.assignee_emoji} ${task.assignee_name ?? ''}`}
-            {' · '}
-            {task.weight} 🪙
-            {task.due_at ? ` · до ${timeOf(task.due_at)}` : ''}
+        <div className="flex min-w-0 items-start gap-2">
+          {task.task_image && <TaskArtwork image={task.task_image} />}
+          <div className="min-w-0 space-y-1">
+            <div className="break-words text-sm">
+              {!task.task_image && <span className="mr-1">{categoryEmoji(task.category)}</span>}
+              {task.title}
+            </div>
+            <div className="text-xs text-mist-500">
+              {task.in_pool ? '📥 в общей очереди' : `${task.assignee_emoji} ${task.assignee_name ?? ''}`}
+              {task.personal_work_mode && task.due_date ? ` · ${dayLabel(task.due_date)}` : ` · ${task.weight} 🪙`}
+              {task.due_at ? ` · до ${timeOf(task.due_at, task.personal_work_mode ? timezone : undefined)}` : ''}
+            </div>
+            {task.description && <p className="whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
+            {task.personal_work_mode && <WorkModeBadge mode={task.personal_work_mode} />}
           </div>
         </div>
         <StatusBadge status={task.status} />
       </div>
-      {(task.status === 'submitted' || (onCancel && task.status !== 'cancelled')) && (
+      {((task.status === 'submitted' && onApprove) || (onCancel && task.status !== 'cancelled')) && (
         <div className="mt-2 flex gap-2">
-          {task.status === 'submitted' && (
+          {task.status === 'submitted' && onApprove && (
             <Button variant="soft" className="flex-1 py-1.5 text-sm" onClick={onApprove}>
               Одобрить
             </Button>
