@@ -65,6 +65,7 @@ async function applyAll() {
     await apply('0018_levels_profiles.sql')
     await apply('0019_prize_gifts.sql')
     await apply('0020_personal_reminders.sql')
+    await apply('0021_team_achievements.sql')
     return
   }
 
@@ -894,6 +895,28 @@ try {
     where i->>'url'='./#/reminders' and not(i ? 'endpoint') and i->>'member_id'=$1`,[ALYOSHA])
   check('due-напоминание отправляется только владельцу и только однажды',
     reminderQueue.n === 1 && (await one('select queued_at from public.personal_reminders where id=$1',[dueReminder.id])).queued_at)
+
+  const badgeMember = await one("insert into public.members(family_id,login,display_name) values($1,'team_badge_test','Тест значка') returning id",[FAMILY])
+  const badgeAssignee = await one("insert into public.members(family_id,login,display_name) values($1,'team_badge_assignee','Тест назначения') returning id",[FAMILY])
+  const badgeTask = await one(`insert into public.assignments(family_id,assignee_id,title,kind,weight,approval,
+    due_date,personal_work_mode,status) values($1,$2,'Дело для значка','quest',0,'auto',$3,'together','pending') returning id`,
+    [FAMILY,badgeAssignee.id,week.today])
+  await one('insert into public.task_participants(assignment_id,member_id,finished_at) values($1,$2,now())',[badgeTask.id,badgeMember.id])
+  const achievement = "select unlocked_at,progress from public.member_achievements where member_id=$1 and code='first_task'"
+  await one('select public.check_achievements($1)',[badgeMember.id])
+  check('пока совместное дело открыто, значок за него остаётся закрыт',
+    (await one(achievement,[badgeMember.id])).unlocked_at === null)
+  await one("update public.assignments set status='approved',decided_at=now() where id=$1",[badgeTask.id])
+  await one('select public.check_achievements($1)',[badgeAssignee.id])
+  await apply('0021_team_achievements.sql')
+  await apply('0021_team_achievements.sql')
+  const unlocked = await one(achievement,[badgeMember.id])
+  const badgeFeed = await one("select count(*)::int as n from public.feed where actor_id=$1 and kind='achievement' and payload->>'code'='first_task'",[badgeMember.id])
+  check('Первый шаг восстанавливается завершившему свою часть один раз, без начисления монет',
+    Boolean(unlocked.unlocked_at) && unlocked.progress === 1 && badgeFeed.n === 1
+    && (await one('select coins from public.members where id=$1',[badgeMember.id])).coins === 0)
+  check('назначение без завершения своей части не открывает значок',
+    (await one(achievement,[badgeAssignee.id])).unlocked_at === null)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

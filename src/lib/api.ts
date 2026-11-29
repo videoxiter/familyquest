@@ -348,7 +348,7 @@ export const achievementsFor = async (memberId: string): Promise<{
   mine: MemberAchievement[]
 }> => {
   const [all, mine] = await Promise.all([
-    supabase.from('achievements').select('code, title, description, hidden, icon'),
+    supabase.from('achievements').select('code, title, description, hidden, icon, rule'),
     supabase.from('member_achievements').select('code, progress, unlocked_at').eq('member_id', memberId),
   ])
   return {

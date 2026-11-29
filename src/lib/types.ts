@@ -270,6 +270,7 @@ export type Achievement = {
   description: string | null
   hidden: boolean
   icon: string
+  rule?: { n?: number }
 }
 
 export type MemberAchievement = {
