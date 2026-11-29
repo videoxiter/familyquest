@@ -81,7 +81,9 @@ export default function Layout() {
         <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
           <Avatar emoji={me.emoji} color={me.color} src={me.avatar_url} size="sm" />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold">{me.display_name}</div>
+            <NavLink to="/progress" className="block truncate rounded text-sm font-semibold hover:underline" aria-label={`Мой прогресс · ${me.display_name}`}>
+              {me.display_name}
+            </NavLink>
             <NavLink to="/levels" className="block truncate rounded text-xs text-accent hover:underline" aria-label="Уровни и опыт">
               {me.level.name} · {me.level.idx} ур.
               {me.streak > 1 ? (
@@ -103,7 +105,7 @@ export default function Layout() {
           </NavLink>
           <div className="text-right">
             <div className="text-sm font-semibold text-accent">{me.coins} 🪙</div>
-            <div className="text-xs text-mist-500">{me.xp_total} опыта</div>
+            <NavLink to="/progress" className="block rounded text-xs text-mist-300 hover:underline">{me.xp_total} опыта</NavLink>
           </div>
         </div>
       </header>

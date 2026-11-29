@@ -113,8 +113,12 @@ export default function Rewards() {
                   onClick={() => setSelected(reward)}
                 >
                   {progress?.used ? 'Выбор уже сделан' : reward.period_type && !progress?.eligible
-                    ? 'Период ещё закрыт' : affordable ? (reward.period_type ? 'Выбрать приз' : 'Обменять') : `Не хватает ${reward.price_coins - me.coins} 🪙`}
+                    ? (progress?.previous_period ? 'Условия периода не выполнены' : 'После первого полного периода')
+                    : affordable ? (reward.period_type ? 'Выбрать приз' : 'Обменять') : `Не хватает ${reward.price_coins - me.coins} 🪙`}
                 </Button>
+                {reward.period_type && !progress?.eligible && !progress?.used && !affordable && (
+                  <p className="mt-1.5 text-center text-xs text-mist-300">Также не хватает {reward.price_coins - me.coins} 🪙</p>
+                )}
                 {selected?.id === reward.id && (
                   <div className="mt-3 space-y-2">
                     <p className="text-sm text-mist-300">
@@ -167,9 +171,9 @@ export default function Rewards() {
 function PeriodProgress({ item }: { item: RewardPeriodProgress }) {
   return (
     <Card className="space-y-1">
-      <p className="text-sm font-medium">{dayLabel(item.start)} — {dayLabel(item.end)}</p>
       {item.previous_period ? (
         <>
+          <p className="text-sm font-medium">{dayLabel(item.start)} — {dayLabel(item.end)}</p>
           <p className="text-sm text-mist-300">
             Семья: {item.done} из {item.planned} дел · Нужно {item.ratio}%
           </p>

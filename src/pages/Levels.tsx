@@ -1,4 +1,4 @@
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { FrameProgress, LevelList } from '../components/LevelProgress'
 import { Card } from '../components/ui'
 import { useLevels } from '../lib/queries'
@@ -10,6 +10,7 @@ export default function Levels() {
 
   return (
     <div className="space-y-4">
+      <Link to="/progress" className="inline-block text-sm text-accent underline">← Мой прогресс</Link>
       <h1 className="text-2xl font-bold">Уровни экспедиции</h1>
       {catalog.error && <p role="alert" className="text-sm text-amber-200">Не удалось загрузить уровни.</p>}
       {catalog.isLoading && <p role="status">Загрузка…</p>}

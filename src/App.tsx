@@ -12,6 +12,7 @@ import HowToPlay from './pages/HowToPlay'
 import Layout from './pages/Layout'
 import Login from './pages/Login'
 import Progress from './pages/Progress'
+import ProgressHistory from './pages/ProgressHistory'
 import Rewards from './pages/Rewards'
 import Settings from './pages/Settings'
 import Today from './pages/Today'
@@ -36,6 +37,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/today" element={<Today />} />
         <Route path="/progress" element={<Progress />} />
+        <Route path="/progress/history" element={<ProgressHistory />} />
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/feed" element={<Feed />} />

@@ -28,7 +28,7 @@ export function FrameProgress({ catalog, xp }: { catalog: LevelRow[]; xp: number
 export function LevelList({ catalog, xp }: { catalog: LevelRow[]; xp: number }) {
   return (
     <ol className="space-y-2">
-      {catalog.map((level) => (
+      {catalog.map((level, index) => (
         <li key={level.idx}>
           <Card className="flex items-center gap-3">
             <LevelEmblem level={level.idx} />
@@ -36,8 +36,9 @@ export function LevelList({ catalog, xp }: { catalog: LevelRow[]; xp: number }) 
               <p className="text-sm font-semibold">{level.idx}. {level.name}</p>
               <p className="text-xs text-mist-300">{level.reward_label ?? 'Знак уровня'}</p>
             </div>
-            <div className="text-right text-xs text-mist-300">
-              <p>{level.xp_threshold.toLocaleString('ru-RU')} опыта</p>
+            <div className="shrink-0 text-right text-xs text-mist-300">
+              <p>{level.xp_threshold.toLocaleString('ru-RU')} опыта всего</p>
+              {index > 0 && <p>+{(level.xp_threshold - catalog[index - 1].xp_threshold).toLocaleString('ru-RU')} от пред. уровня</p>}
               <p className={xp >= level.xp_threshold ? 'text-accent' : ''}>{xp >= level.xp_threshold ? 'Открыт' : 'Впереди'}</p>
             </div>
           </Card>
