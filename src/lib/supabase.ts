@@ -50,3 +50,15 @@ export const supabase = createClient(
     },
   },
 )
+
+export function createVerificationClient() {
+  if (!url || !anonKey) throw new Error('Вход временно недоступен')
+  return createClient(url, anonKey, {
+    auth: {
+      storageKey: `fq:verify:${crypto.randomUUID()}`,
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  })
+}

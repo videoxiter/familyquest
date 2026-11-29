@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { createVerificationClient, supabase } from './supabase'
 import type {
   Achievement,
   AdminQueue,
@@ -24,7 +24,10 @@ import type {
   RewardEditor,
   RewardsBundle,
   Task,
+  TaskAssignee,
   TaskCancellation,
+  TaskRouteUpdate,
+  TogetherTask,
 } from './types'
 
 /** Псевдо-домен для входа: Supabase Auth требует email, а семье нужен логин. */
@@ -65,6 +68,17 @@ const ERROR_TEXT: [string, string][] = [
   ['personal_task_past_date', 'Выбери сегодня или будущую дату'],
   ['personal_task_conflict', 'Дело уже сохранено. Проверь список своих дел'],
   ['personal_task_private', 'Личное дело остаётся в твоём списке'],
+  ['invalid_task_assignee', 'Выбери исполнителя из своей семьи'],
+  ['template_task_date', 'Дату повторяющегося дела меняют в расписании. Здесь можно изменить время'],
+  ['team_join_first', 'Сначала присоединись к делу'],
+  ['team_part_already_done', 'Участие уже отмечено как завершённое'],
+  ['team_reward_owner_only', 'Награду за совместное дело задаёт Папа'],
+  ['team_reward_locked', 'Награду нельзя менять после завершения первой части'],
+  ['team_date_locked', 'Дату нельзя менять после завершения первой части'],
+  ['team_uses_participation', 'К совместному делу можно присоединиться'],
+  ['account_not_active', 'Участник ещё не активировал учётную запись'],
+  ['password_reset_unavailable', 'Сброс пароля временно недоступен. Попробуй ещё раз'],
+  ['session_required', 'Войди в игру ещё раз'],
   ['login_required', 'Нужен логин латиницей'],
   ['bad_role', 'Неизвестная роль'],
   ['Invalid login credentials', 'Неверный логин или код'],
@@ -122,6 +136,45 @@ export async function signIn(login: string, password: string): Promise<void> {
   if (error) throw new Error(prettyError(error.message))
 }
 
+export async function changeMyPassword(current: string, next: string): Promise<void> {
+  const { data: signedIn, error } = await supabase.auth.getUser()
+  if (error || !signedIn.user?.email) throw new Error('Войди в игру ещё раз')
+  const verification = createVerificationClient()
+  const verified = await verification.auth.signInWithPassword({ email: signedIn.user.email, password: current })
+  if (verified.error || !verified.data.session) {
+    const wrongPassword = verified.error?.code === 'invalid_credentials'
+      || /invalid login credentials/i.test(verified.error?.message ?? '')
+    throw new Error(wrongPassword ? 'Текущий пароль не подошёл'
+      : prettyError(verified.error?.message ?? 'Не удалось проверить текущий пароль'))
+  }
+  let transferred = false
+  try {
+    const updated = await verification.auth.updateUser({ password: next, current_password: current })
+    if (updated.error) throw new Error(prettyError(updated.error.message))
+    const session = verified.data.session
+    const restored = await supabase.auth.setSession({
+      access_token: session.access_token, refresh_token: session.refresh_token,
+    }).catch(() => null)
+    transferred = restored !== null && !restored.error
+    if (!transferred) await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
+  } finally {
+    if (!transferred) await verification.auth.signOut({ scope: 'local' }).catch(() => undefined)
+  }
+}
+
+export async function issueMemberPassword(memberId: string): Promise<string> {
+  const { data, error } = await supabase.functions.invoke<{ password?: string }>('reset-member-password', {
+    body: { member_id: memberId },
+  })
+  if (error) {
+    const response = error.context
+    const result = response instanceof Response ? await response.json().catch(() => null) : null
+    throw new Error(prettyError(result?.error ?? 'password_reset_unavailable'))
+  }
+  if (!data?.password) throw new Error(prettyError('password_reset_unavailable'))
+  return data.password
+}
+
 export async function signUpWithInvite(input: {
   invite: string
   login: string
@@ -158,8 +211,10 @@ export const loginMembers = () => rpc<LoginMember[]>('login_members')
 export const myProfile = () => rpc<Profile | null>('my_profile')
 export const myToday = (date: string | null) => rpc<Task[]>('my_today', { p_date: date })
 export const myPlannedTasks = () => rpc<PlannedTask[]>('my_planned_tasks')
+export const myTogetherTasks = () => rpc<TogetherTask[]>('my_together_tasks')
+export const familyTaskAssignees = () => rpc<TaskAssignee[]>('family_task_assignees')
 export const adminPersonalHelp = () => rpc<AdminTaskRow[]>('admin_personal_help')
-export const createPersonalTask = (task: NewPersonalTask) => rpc<string>('create_personal_task', {
+export const createPersonalTask = (task: NewPersonalTask) => rpc<string>('create_family_task', {
   p_id: task.id,
   p_title: task.title,
   p_description: task.description,
@@ -168,7 +223,17 @@ export const createPersonalTask = (task: NewPersonalTask) => rpc<string>('create
   p_mode: task.mode,
   p_date: task.date,
   p_time: task.time,
+  p_assignee: task.assignee,
+  p_weight: task.weight,
 })
+export const editFamilyTask = (task: TaskRouteUpdate) => rpc<null>('edit_family_task', {
+  p_id: task.id, p_description: task.description, p_date: task.date, p_time: task.time,
+  p_assignee: task.assignee, p_weight: null,
+})
+export const changeTeamParticipation = (input: { id: string; action: 'join' | 'finish' | 'leave' }) =>
+  rpc<CompleteResult>('change_team_participation', { p_id: input.id, p_action: input.action })
+export const setTogetherReward = (input: { id: string; weight: number }) =>
+  rpc<null>('set_together_reward', { p_id: input.id, p_weight: input.weight })
 export const familyFeed = (limit = 40) => rpc<FeedItem[]>('family_feed', { p_limit: limit })
 export const adminQueue = () => rpc<AdminQueue>('admin_queue')
 export const adminTasksOn = (date: string | null) =>
@@ -239,7 +304,7 @@ export const cancelTask = (input: { id: string; reason: string }) =>
 export const taskCancellations = async (): Promise<TaskCancellation[]> =>
   ensure(
     await supabase.from('assignment_cancellations')
-      .select('assignment_id, member_id, title, reason, coins_awarded, coins_reversed, balance_after, created_at')
+      .select('assignment_id, member_id, title, reason, coins_awarded, coins_reversed, balance_after, participant_adjustments, created_at')
       .order('created_at', { ascending: false })
       .limit(50),
   ) ?? []

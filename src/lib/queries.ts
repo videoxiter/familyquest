@@ -7,6 +7,7 @@ import {
   adminRewards,
   adminTasksOn,
   familyFeed,
+  familyTaskAssignees,
   getEconomySchedule,
   getHelpBoard,
   ledgerFor,
@@ -15,6 +16,7 @@ import {
   mayCancelTasks,
   myProfile,
   myPlannedTasks,
+  myTogetherTasks,
   myToday,
   periodPrizeProposals,
   rewardsBundle,
@@ -44,6 +46,14 @@ export function useToday() {
 
 export function usePlannedTasks() {
   return useQuery({ queryKey: ['planned-personal-tasks'], queryFn: myPlannedTasks })
+}
+
+export function useTogetherTasks() {
+  return useQuery({ queryKey: ['together-tasks'], queryFn: myTogetherTasks, refetchInterval: 20_000 })
+}
+
+export function useTaskAssignees(enabled: boolean) {
+  return useQuery({ queryKey: ['task-assignees'], queryFn: familyTaskAssignees, enabled })
 }
 
 export function useAdminPersonalHelp(enabled: boolean) {

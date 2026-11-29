@@ -3,11 +3,15 @@
 // значит синтаксис цел. Любая другая ошибка означает настоящую проблему.
 // Запуск: npm run test:edge
 import { execFileSync } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-const target = join(root, 'supabase', 'functions', 'push', 'index.ts')
+const functions = join(root, 'supabase', 'functions')
+const targets = readdirSync(functions, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => join(functions, entry.name, 'index.ts'))
 const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
 
 const ALLOWED = new Set([
@@ -31,7 +35,7 @@ try {
       'bundler',
       '--lib',
       'ES2022,DOM',
-      target,
+      ...targets,
     ],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )

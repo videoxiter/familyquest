@@ -25,6 +25,7 @@ import AdminRewards from './AdminRewards'
 import AdminDailySchedule from './AdminDailySchedule'
 import { HelpHistory } from '../components/EconomyHelp'
 import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
+import { IssuePassword } from '../components/PasswordSettings'
 
 const inputCls =
   'w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-[15px] outline-none focus:border-accent'
@@ -79,7 +80,7 @@ export default function Admin() {
     const result = await cancel.mutateAsync({ id, reason })
     say(
       result.balance_after === null
-        ? 'Задача отменена'
+        ? result.coins_reversed > 0 ? `Задача отменена. Списано монет: ${result.coins_reversed}` : 'Задача отменена'
         : `Задача отменена. Списано монет: ${result.coins_reversed}. Остаток: ${result.balance_after}`,
     )
   }
@@ -241,7 +242,7 @@ export default function Admin() {
                     ? () => void run(() => waive.mutateAsync(task.id), 'Месячное освобождение применено без списания монет.')
                     : undefined}
                   waiving={waive.isPending}
-                  onApprove={() => void run(async () => {
+                  onApprove={task.personal_work_mode && task.personal_work_mode !== 'together' && !canCancel ? undefined : () => void run(async () => {
                     await approve.mutateAsync(task.id)
                     void playFeedback('approve', 'task_approved', me.login)
                   }, 'Задача закрыта')}
@@ -276,7 +277,7 @@ export default function Admin() {
         </section>
       )}
       {data && tab === 'family' && (
-        <FamilyTab members={data.members} onDone={say} />
+        <FamilyTab members={data.members} ownerId={canCancel ? me.id : null} onDone={say} />
       )}
       {canCancel && tab === 'history' && (
         <section className="space-y-2">
@@ -297,6 +298,9 @@ export default function Admin() {
                 Начислено: {item.coins_awarded} · Списано: {item.coins_reversed}
                 {item.balance_after !== null ? ` · Остаток: ${item.balance_after}` : ''}
               </p>
+              {item.participant_adjustments?.map((person, index) => (
+                <p key={index} className="text-xs text-mist-300">{person.name} · списано {person.reversed} из {person.awarded} · остаток {person.balance_after}</p>
+              ))}
             </Card>
           ))}
         </section>
@@ -597,7 +601,7 @@ function familyDeadline(date: string, time: string, timezone: string): string {
   return new Date(wallTime + offsetAt(estimate)).toISOString()
 }
 
-function FamilyTab({ members, onDone }: { members: AdminMember[]; onDone: (text: string) => void }) {
+function FamilyTab({ members, ownerId, onDone }: { members: AdminMember[]; ownerId: string | null; onDone: (text: string) => void }) {
   const invite = useAction<string, string>(createInvite)
   const create = useAction<
     { displayName: string; role: 'admin' | 'child'; login: string; birthDate: string | null },
@@ -693,6 +697,7 @@ function FamilyTab({ members, onDone }: { members: AdminMember[]; onDone: (text:
                   {codes[member.id]}
                 </span>
               )}
+              {ownerId && member.has_account && member.id !== ownerId && <IssuePassword member={member} />}
             </div>
           </Card>
         ))}

@@ -2,7 +2,7 @@ export type Role = 'admin' | 'child'
 
 export type TaskStatus = 'pending' | 'submitted' | 'approved' | 'rejected' | 'missed' | 'skipped' | 'cancelled'
 
-export type PersonalWorkMode = 'self' | 'help'
+export type PersonalWorkMode = 'self' | 'help' | 'together'
 export type TaskImage = 'home' | 'dishes' | 'cooking' | 'cleaning' | 'laundry' | 'trash' | 'pet' | 'book' | 'garden' | 'family' | 'paper'
 
 type PersonalTaskDetails = {
@@ -11,23 +11,53 @@ type PersonalTaskDetails = {
   personal_work_mode?: PersonalWorkMode | null
 }
 
+export type TaskRoute = {
+  id: string
+  title: string
+  description?: string | null
+  due_date: string | null
+  due_at: string | null
+  assignee_id?: string | null
+  assignee_name?: string | null
+  can_edit?: boolean
+  fixed_day?: boolean
+}
+
+export type TaskAssignee = { id: string; name: string }
+export type TaskRouteUpdate = {
+  id: string
+  description: string
+  date: string
+  time: string | null
+  assignee: string | null
+}
+
 export type NewPersonalTask = {
   id: string
   title: string
   description: string
   category: string
   image: TaskImage
-  mode: PersonalWorkMode
+  mode: 'self' | 'together'
   date: string
   time: string | null
+  assignee: string | null
+  weight: number
 }
 
-export type PlannedTask = PersonalTaskDetails & {
-  id: string
-  title: string
+export type PlannedTask = PersonalTaskDetails & TaskRoute & {
   due_date: string
   due_at: string | null
   status: 'pending' | 'cancelled'
+  cancellation_reason: string | null
+}
+
+export type TogetherTask = TaskRoute & {
+  category: string
+  task_image: TaskImage | null
+  weight: number
+  status: 'pending' | 'approved' | 'cancelled'
+  participants: { id: string; name: string; finished: boolean }[]
   cancellation_reason: string | null
 }
 
@@ -54,7 +84,7 @@ export type Profile = {
   family: { id: string; name: string; timezone: string; coin_name: string }
 }
 
-export type Task = PersonalTaskDetails & {
+export type Task = PersonalTaskDetails & TaskRoute & {
   id: string
   title: string
   category: string
@@ -72,6 +102,7 @@ export type Task = PersonalTaskDetails & {
   cancellation_reason?: string | null
   review_reason?: string | null
   overdue: boolean
+  keep_all_day?: boolean
   /** Задача лежит в общей очереди: исполнителя ещё нет. */
   in_pool: boolean
   /** Задача закреплена за мной. */
@@ -299,6 +330,7 @@ export type TaskCancellation = {
   coins_awarded: number
   coins_reversed: number
   balance_after: number | null
+  participant_adjustments?: { name: string; awarded: number; reversed: number; balance_after: number }[]
   created_at: string
 }
 

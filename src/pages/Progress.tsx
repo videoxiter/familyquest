@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import clsx from 'clsx'
 import { signOut } from '../lib/api'
-import { playSound, playVoice, previewMusic, setMusicEnabled, setSoundEnabled, setVoiceEnabled, stopAudioPreview } from '../lib/audio'
-import { useAudio } from '../lib/useAudio'
+import { SoundSettings } from '../components/SoundSettings'
 import {
   currentSubscription,
   disablePush,
@@ -21,7 +19,6 @@ export default function Progress() {
   const me = useOutletContext<Profile>()
   const achievements = useAchievements(me.id)
   const ledger = useLedger(me.id)
-  const { music, sound, voice } = useAudio()
 
   const [pushOn, setPushOn] = useState<boolean | null>(null)
   const [pushBusy, setPushBusy] = useState(false)
@@ -162,49 +159,7 @@ export default function Progress() {
         </div>
       </section>
 
-      <section>
-        <SectionTitle>Звук</SectionTitle>
-        <Card className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-sm font-medium">Музыка</div>
-              <div className="text-xs text-mist-500">Тихий игровой фон</div>
-            </div>
-            <Toggle label="Музыка" checked={music} onChange={setMusicEnabled} />
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-sm font-medium">Эффекты</div>
-              <div className="text-xs text-mist-500">Звуки дел, помощи и призов</div>
-            </div>
-            <Toggle label="Эффекты" checked={sound} onChange={setSoundEnabled} />
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-sm font-medium">Голоса</div>
-              <div className="text-xs text-mist-500">Реплики семьи</div>
-            </div>
-            <Toggle label="Голоса" checked={voice} onChange={setVoiceEnabled} />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" onClick={previewMusic}>Пример музыки</Button>
-            <Button variant="ghost" onClick={() => {
-              stopAudioPreview()
-              void playSound('prize', true)
-            }}>Пример эффекта</Button>
-            <Button variant="ghost" onClick={() => {
-              stopAudioPreview()
-              void playVoice('task_done', me.login, true)
-            }}>Пример голоса</Button>
-            <Button variant="ghost" onClick={stopAudioPreview}>Остановить пример</Button>
-          </div>
-          <a href="https://suno.com/song/888b8f72-8cca-4928-9fde-5cb3cede008e" target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">
-            «У домашнего очага» · музыка Suno
-          </a>
-        </Card>
-      </section>
+      <SoundSettings login={me.login} />
 
       <section>
         <SectionTitle>Уведомления</SectionTitle>
@@ -271,29 +226,6 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="text-sm font-semibold">{value}</div>
       <div className="text-[11px] text-mist-500">{label}</div>
     </div>
-  )
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={label}
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={clsx(
-        'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-        checked ? 'bg-accent' : 'bg-white/15',
-      )}
-    >
-      <span
-        className={clsx(
-          'absolute top-1 h-5 w-5 rounded-full bg-white transition-all',
-          checked ? 'left-6' : 'left-1',
-        )}
-      />
-    </button>
   )
 }
 

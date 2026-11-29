@@ -4,6 +4,7 @@ import { Badge } from './ui'
 export const WORK_MODE_LABEL: Record<PersonalWorkMode, string> = {
   self: 'Сделаю сам',
   help: 'Нужна помощь',
+  together: 'Вместе',
 }
 
 export function WorkModeBadge({ mode }: { mode: PersonalWorkMode }) {

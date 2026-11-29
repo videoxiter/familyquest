@@ -9,6 +9,7 @@ import Layout from './pages/Layout'
 import Login from './pages/Login'
 import Progress from './pages/Progress'
 import Rewards from './pages/Rewards'
+import Settings from './pages/Settings'
 import Today from './pages/Today'
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/today" element={<Today />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/rewards" element={<Rewards />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/feed" element={<Feed />} />
         <Route path="/how-to-play" element={<HowToPlay />} />
         <Route path="/admin" element={<Admin />} />

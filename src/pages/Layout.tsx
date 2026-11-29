@@ -3,7 +3,7 @@ import { NavLink, Outlet, useMatch } from 'react-router-dom'
 import clsx from 'clsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { settleDailyBonus, signOut } from '../lib/api'
-import { playFeedback } from '../lib/audio'
+import { playFeedback, scopeAudioSettings } from '../lib/audio'
 import { useProfile } from '../lib/queries'
 import { Avatar, Button, Spinner } from '../components/ui'
 import { LevelUp } from '../components/LevelUp'
@@ -16,6 +16,11 @@ export default function Layout() {
   const date = profile.data?.today
   const [celebrate, setCelebrate] = useState<{ idx: number; name: string } | null>(null)
   const previousLevel = useRef<number | null>(null)
+
+  useEffect(() => {
+    scopeAudioSettings(member ?? null)
+    return () => scopeAudioSettings(null)
+  }, [member])
 
   useEffect(() => {
     if (!member || !date) return
@@ -91,6 +96,9 @@ export default function Layout() {
             className="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft"
           >
             Как играть
+          </NavLink>
+          <NavLink to="/settings" aria-label="Настройки" className="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-accent hover:bg-accent-soft">
+            <span aria-hidden="true">⚙</span>
           </NavLink>
           <div className="text-right">
             <div className="text-sm font-semibold text-accent">{me.coins} 🪙</div>

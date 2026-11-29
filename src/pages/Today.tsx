@@ -10,13 +10,15 @@ import {
 import { categoryEmoji } from '../lib/categories'
 import { dayLabel, deadlineHint, timeOf } from '../lib/format'
 import { playFeedback, playSound } from '../lib/audio'
-import { useAction, useHelpBoard, usePlannedTasks, useToday } from '../lib/queries'
+import { useAction, useCancelPermission, useHelpBoard, usePlannedTasks, useToday } from '../lib/queries'
 import type { Profile, Task } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
 import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
+import { TaskRouting } from '../components/TaskRouting'
+import { TogetherTasks } from '../components/TogetherTasks'
 import { Badge, Button, Card, Empty, ProgressBar, SectionTitle, Skeleton } from '../components/ui'
 
 type Award = { title: string; coins: number; xp: number; key: number }
@@ -25,6 +27,7 @@ export default function Today() {
   const me = useOutletContext<Profile>()
   const today = useToday()
   const planned = usePlannedTasks()
+  const canSetReward = useCancelPermission(me.role === 'admin').data === true
   const help = useHelpBoard()
   const complete = useAction<string, CompleteResult>(completeTask)
   const claim = useAction<string, { id: string; status: string; mine: boolean }>(claimTask)
@@ -35,11 +38,12 @@ export default function Today() {
 
   const tasks = today.data ?? []
   const mineOpen = tasks.filter(
-    (t) => !t.in_pool && (t.status === 'pending' || t.status === 'submitted'),
+    (t) => t.mine && (t.status === 'pending' || t.status === 'submitted'),
   )
   const pool = tasks.filter((t) => t.in_pool)
   const done = tasks.filter((t) => !t.in_pool && (t.status === 'approved' || t.status === 'missed'))
-  const needsFix = tasks.filter((t) => t.status === 'rejected')
+  const needsFix = tasks.filter((t) => t.mine && t.status === 'rejected')
+  const delegated = tasks.filter((t) => !t.mine && !t.in_pool && ['pending', 'submitted', 'rejected'].includes(t.status))
   const cancelled = tasks.filter((t) => t.status === 'cancelled')
   const requested = new Set(help.data?.requests.filter((item) => item.requester_id === me.id).map((item) => item.assignment_id))
   const daily = help.data?.enabled ? help.data.day : undefined
@@ -118,15 +122,17 @@ export default function Today() {
       )}
 
       {creating ? (
-        <PersonalTaskForm today={me.today} onClose={() => setCreating(false)} onSaved={(date, mode) => {
+        <PersonalTaskForm profile={me} canSetReward={canSetReward} onClose={() => setCreating(false)} onSaved={(date) => {
           const future = date > me.today
           setCreating(false)
           void playSound(future ? 'plan' : 'add')
-          say(`${future ? `Дело запланировано на ${dayLabel(date)}.` : 'Дело добавлено на сегодня.'}${mode === 'help' ? ' Папа увидит просьбу о помощи.' : ''}`)
+          say(future ? `Дело запланировано на ${dayLabel(date)}.` : 'Дело добавлено на сегодня.')
         }} />
       ) : (
         <Button className="w-full" onClick={() => setCreating(true)}>Добавить дело</Button>
       )}
+
+      <TogetherTasks profile={me} canSetReward={canSetReward} />
 
       <section>
         <SectionTitle action={<span className="text-xs text-mist-500">{mineOpen.length} у тебя</span>}>
@@ -186,21 +192,32 @@ export default function Today() {
           <SectionTitle>Запланировано</SectionTitle>
           {planned.isError && <Empty>Не удалось загрузить запланированные дела.</Empty>}
           {planned.data?.map((task) => (
-            <Card key={task.id} className="flex items-start gap-3">
-              {task.task_image && <TaskArtwork image={task.task_image} />}
-              <div className="min-w-0 space-y-1">
-                <h3 className="break-words font-medium">{task.title}</h3>
-                <p className="text-xs text-mist-300">
-                  {dayLabel(task.due_date)}{task.due_at && ` · до ${timeOf(task.due_at, me.family.timezone)}`}
-                </p>
-                {task.description && <p className="whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
-                {task.personal_work_mode && <WorkModeBadge mode={task.personal_work_mode} />}
-                {task.status === 'cancelled' && (
-                  <p className="break-words text-sm text-mist-300">Отменено{task.cancellation_reason && ` — ${task.cancellation_reason}`}</p>
-                )}
+            <Card key={task.id}>
+              <div className="flex items-start gap-3">
+                {task.task_image && <TaskArtwork image={task.task_image} />}
+                <div className="min-w-0 space-y-1">
+                  <h3 className="break-words font-medium">{task.title}</h3>
+                  <p className="text-xs text-mist-300">
+                    {dayLabel(task.due_date)}{task.due_at && ` · до ${timeOf(task.due_at, me.family.timezone)}`}
+                    {task.assignee_name && task.assignee_id !== me.id && ` · ${task.assignee_name}`}
+                  </p>
+                  {task.description && <p className="whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
+                  {task.personal_work_mode && <WorkModeBadge mode={task.personal_work_mode} />}
+                  {task.status === 'cancelled' && (
+                    <p className="break-words text-sm text-mist-300">Отменено{task.cancellation_reason && ` — ${task.cancellation_reason}`}</p>
+                  )}
+                </div>
               </div>
+              <TaskRouting task={task} profile={me} />
             </Card>
           ))}
+        </section>
+      )}
+
+      {delegated.length > 0 && (
+        <section className="space-y-2">
+          <SectionTitle>Назначенные другим</SectionTitle>
+          {delegated.map((task) => <TaskCard key={task.id} task={task} busy={false} />)}
         </section>
       )}
 
@@ -297,8 +314,8 @@ function TaskCard({
   busy: boolean
 }) {
   const isDuty = task.kind === 'duty' || task.weight === 0
-  const hint = task.status === 'pending' ? deadlineHint(task.due_at) : null
-  const { family } = useOutletContext<Profile>()
+  const hint = task.status === 'pending' && !task.keep_all_day ? deadlineHint(task.due_at) : null
+  const profile = useOutletContext<Profile>()
 
   return (
     <Card className={task.status === 'pending' || task.status === 'rejected' ? 'p-3.5' : 'p-3.5 opacity-70'}>
@@ -319,7 +336,9 @@ function TaskCard({
 
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-500">
             <span>{task.category}</span>
-            {task.due_at && <span>· до {timeOf(task.due_at, task.personal_work_mode ? family.timezone : undefined)}</span>}
+            {task.due_at && <span>· {task.keep_all_day ? 'ориентир' : 'до'} {timeOf(task.due_at, profile.family.timezone)}</span>}
+            {task.keep_all_day && task.status === 'pending' && <span>· доступно весь день</span>}
+            {!task.mine && task.assignee_name && <span>· {task.assignee_name}</span>}
             {hint && <span>· {hint}</span>}
             {task.in_pool && <span>· в очереди</span>}
             {task.status !== 'pending' && (
@@ -366,6 +385,7 @@ function TaskCard({
           )}
         </div>
       </div>
+      <TaskRouting task={task} profile={profile} />
     </Card>
   )
 }

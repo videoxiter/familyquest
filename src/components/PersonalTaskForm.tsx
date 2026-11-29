@@ -2,8 +2,9 @@ import { useRef, useState, type FormEvent } from 'react'
 import { createPersonalTask, prettyError } from '../lib/api'
 import { CATEGORIES } from '../lib/categories'
 import { useAction } from '../lib/queries'
-import type { NewPersonalTask, PersonalWorkMode, TaskImage } from '../lib/types'
+import type { NewPersonalTask, Profile, TaskImage } from '../lib/types'
 import { TASK_ART, TaskArtwork, WORK_MODE_LABEL } from './TaskArtwork'
+import { TaskAssigneeField } from './TaskRouting'
 import { Button, Card } from './ui'
 
 type Category = typeof CATEGORIES[number]
@@ -22,16 +23,20 @@ function lastCategory(): Category {
   }
 }
 
-export function PersonalTaskForm({ today, onClose, onSaved }: {
-  today: string
+export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
+  profile: Profile
+  canSetReward: boolean
   onClose: () => void
-  onSaved: (date: string, mode: PersonalWorkMode) => void
+  onSaved: (date: string) => void
 }) {
+  const { today } = profile
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState(lastCategory)
   const [image, setImage] = useState<TaskImage>(categoryImages[category])
-  const [mode, setMode] = useState<PersonalWorkMode>('self')
+  const [mode, setMode] = useState<NewPersonalTask['mode']>('self')
+  const [assignee, setAssignee] = useState(profile.id)
+  const [weight, setWeight] = useState('0')
   const [date, setDate] = useState(today)
   const [time, setTime] = useState('')
   const [error, setError] = useState('')
@@ -42,7 +47,8 @@ export function PersonalTaskForm({ today, onClose, onSaved }: {
     event.preventDefault()
     if (!title.trim() || date < today || create.isPending) return
     setError('')
-    const task = { title: title.trim(), description: description.trim(), category, image, mode, date, time: time || null }
+    const task = { title: title.trim(), description: description.trim(), category, image, mode, date, time: time || null,
+      assignee: assignee || null, weight: mode === 'together' && canSetReward ? Number(weight) : 0 }
     const key = JSON.stringify(task)
     if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() }
     try {
@@ -52,7 +58,7 @@ export function PersonalTaskForm({ today, onClose, onSaved }: {
       } catch {
         /* В приватном режиме категория не запоминается. */
       }
-      onSaved(date, mode)
+      onSaved(date)
     } catch (reason) {
       setError(prettyError(reason))
     }
@@ -106,15 +112,24 @@ export function PersonalTaskForm({ today, onClose, onSaved }: {
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Как будешь делать?</legend>
             <div className="flex flex-wrap gap-2">
-              {(['self', 'help'] as const).map((value) => (
+              {(['self', 'together'] as const).map((value) => (
                 <label key={value} className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm has-checked:border-accent has-checked:bg-accent-soft">
                   <input type="radio" name="task-work-mode" checked={mode === value} onChange={() => setMode(value)} />
                   {WORK_MODE_LABEL[value]}
                 </label>
               ))}
             </div>
-            {mode === 'help' && <p className="mt-2 text-xs text-mist-300">Папа увидит просьбу. Монеты останутся у тебя.</p>}
+            <p className="mt-2 text-xs text-mist-300">{mode === 'together'
+              ? 'Любой может присоединиться, пока дело открыто.'
+              : 'После выполнения дело проверит Папа. Монеты за него не начисляются.'}</p>
           </fieldset>
+          <TaskAssigneeField value={assignee} setValue={setAssignee} memberId={profile.id} together={mode === 'together'} />
+          {mode === 'together' && canSetReward && (
+            <label className="block text-sm">
+              Монет каждому участнику
+              <input className={field} type="number" min={0} max={200} step={1} value={weight} onChange={(event) => setWeight(event.target.value)} />
+            </label>
+          )}
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={!title.trim() || !date || date < today}>

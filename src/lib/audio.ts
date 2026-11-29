@@ -12,20 +12,42 @@
 const MUSIC_KEY = 'fq:music'
 const SOUND_KEY = 'fq:sound'
 const VOICE_KEY = 'fq:voice'
+const MOTION_KEY = 'fq:motion'
 const AUDIO_VERSION = 'expedition-1'
+export type AudioChannel = 'music' | 'sound' | 'voice'
+const DEFAULT_VOLUME: Record<AudioChannel, number> = { music: 18, sound: 55, voice: 100 }
+let profileId: string | null = null
+
+function storedKey(key: string) {
+  return profileId ? `${key}:${profileId}` : key
+}
+
+function readPreference(key: string): string | null {
+  try {
+    return localStorage.getItem(storedKey(key)) ?? localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function savePreference(key: string, value: string) {
+  try {
+    localStorage.setItem(storedKey(key), value)
+  } catch {
+    /* Настройки остаются действующими до закрытия окна. */
+  }
+}
 
 function readFlag(key: string, fallback: boolean): boolean {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw === null ? fallback : raw === '1'
-  } catch {
-    return fallback
-  }
+  const raw = readPreference(key)
+  return raw === null ? fallback : raw === '1'
 }
 
 let musicEnabled = readFlag(MUSIC_KEY, false)
 let soundEnabled = readFlag(SOUND_KEY, true)
 let voiceEnabled = readFlag(VOICE_KEY, soundEnabled)
+let motionEnabled = readFlag(MOTION_KEY, true)
+const volumes = { ...DEFAULT_VOLUME }
 
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((fn) => fn())
@@ -40,6 +62,8 @@ export function subscribeAudio(fn: () => void): () => void {
 export const getMusicEnabled = () => musicEnabled
 export const getSoundEnabled = () => soundEnabled
 export const getVoiceEnabled = () => voiceEnabled
+export const getMotionEnabled = () => motionEnabled
+export const getAudioVolume = (channel: AudioChannel) => volumes[channel]
 
 let music: HTMLAudioElement | null = null
 let musicFade = 0
@@ -63,14 +87,16 @@ function fadeMusic() {
   if (!music) return
   const element = music
   const from = element.volume
-  const to = musicEnabled || musicPreview ? (voice ? 0.05 : 0.18) : 0
+  const shouldPlay = musicEnabled || Boolean(musicPreview)
+  const to = shouldPlay ? volumes.music / 100 * (voice ? 0.28 : 1) : 0
+  element.muted = shouldPlay && volumes.music === 0
   const started = performance.now()
   cancelAnimationFrame(musicFade)
   const frame = (time: number) => {
     const progress = Math.max(0, Math.min(1, (time - started) / 220))
     element.volume = from + (to - from) * progress
     if (progress < 1) musicFade = requestAnimationFrame(frame)
-    else if (to === 0) element.pause()
+    else if (!shouldPlay) element.pause()
   }
   musicFade = requestAnimationFrame(frame)
 }
@@ -82,11 +108,7 @@ function startMusic() {
 
 export function setMusicEnabled(on: boolean): void {
   musicEnabled = on
-  try {
-    localStorage.setItem(MUSIC_KEY, on ? '1' : '0')
-  } catch {
-    /* приватный режим — просто не запоминаем */
-  }
+  savePreference(MUSIC_KEY, on ? '1' : '0')
   emit()
   window.clearTimeout(musicPreview)
   musicPreview = 0
@@ -96,23 +118,56 @@ export function setMusicEnabled(on: boolean): void {
 
 export function setSoundEnabled(on: boolean): void {
   soundEnabled = on
-  try {
-    localStorage.setItem(SOUND_KEY, on ? '1' : '0')
-  } catch {
-    /* приватный режим */
-  }
+  savePreference(SOUND_KEY, on ? '1' : '0')
   if (!on) finishEffect?.()
   emit()
 }
 
 export function setVoiceEnabled(on: boolean): void {
   voiceEnabled = on
-  try {
-    localStorage.setItem(VOICE_KEY, on ? '1' : '0')
-  } catch {
-    /* приватный режим */
-  }
+  savePreference(VOICE_KEY, on ? '1' : '0')
   if (!on) stopVoice()
+  emit()
+}
+
+export function setMotionEnabled(on: boolean) {
+  motionEnabled = on
+  savePreference(MOTION_KEY, on ? '1' : '0')
+  document.documentElement.dataset.motion = on ? 'on' : 'off'
+  emit()
+}
+
+function applyVolume(element: HTMLAudioElement | null, volume: number) {
+  if (!element) return
+  element.volume = volume / 100
+  element.muted = volume === 0
+}
+
+export function setAudioVolume(channel: AudioChannel, volume: number) {
+  if (!Number.isFinite(volume)) return
+  volumes[channel] = Math.round(Math.max(0, Math.min(100, volume)))
+  savePreference(`fq:volume:${channel}`, String(volumes[channel]))
+  if (channel === 'music') fadeMusic()
+  else applyVolume(channel === 'sound' ? effect : voice, volumes[channel])
+  emit()
+}
+
+export function scopeAudioSettings(memberId: string | null) {
+  if (profileId === memberId) return
+  stopAudioPreview()
+  profileId = memberId
+  musicEnabled = readFlag(MUSIC_KEY, false)
+  soundEnabled = readFlag(SOUND_KEY, true)
+  voiceEnabled = readFlag(VOICE_KEY, soundEnabled)
+  motionEnabled = readFlag(MOTION_KEY, true)
+  document.documentElement.dataset.motion = motionEnabled ? 'on' : 'off'
+  for (const channel of ['music', 'sound', 'voice'] as const) {
+    const value = readPreference(`fq:volume:${channel}`)
+    const number = value === null ? NaN : Number(value)
+    volumes[channel] = Number.isFinite(number) && number >= 0 && number <= 100 ? number : DEFAULT_VOLUME[channel]
+  }
+  if (musicEnabled && unlocked) startMusic()
+  else fadeMusic()
   emit()
 }
 
@@ -141,7 +196,7 @@ export function playSound(name: SoundName, preview = false): Promise<void> {
   finishEffect?.()
 
   const element = new Audio(`./audio/sfx/${name}.wav?v=${AUDIO_VERSION}`)
-  element.volume = 0.55
+  applyVolume(element, volumes.sound)
   effect = element
   return new Promise((resolve) => {
     const finish = () => {
@@ -235,6 +290,7 @@ export async function playVoice(
       return
     }
     const element = new Audio(sequence[index])
+    applyVolume(element, volumes.voice)
     voice = element
     fadeMusic()
     let finished = false

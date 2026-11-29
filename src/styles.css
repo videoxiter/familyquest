@@ -217,6 +217,15 @@ textarea {
   }
 }
 
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 @keyframes reward-art-arrive {
   0% { transform: translateY(2px) rotate(-5deg); }
   65% { transform: translateY(-1px) rotate(2deg); }

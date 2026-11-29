@@ -58,6 +58,9 @@ async function applyAll() {
     await apply('0011_period_prizes.sql')
     await apply('0012_economy_help.sql')
     await apply('0013_personal_tasks.sql')
+    await apply('0014_together_tasks.sql')
+    await apply('0015_task_management.sql')
+    await apply('0016_password_access.sql')
     return
   }
 
@@ -699,8 +702,8 @@ try {
     && await denied('select public.release_assignment($1)', [own.id], 'personal_task_private')
     && await denied('select public.admin_personal_help()', [], 'forbidden'))
   const completedPersonal = (await one('select public.complete_assignment($1) as done', [own.id])).done
-  check('метка помощи и выполнение личного дела не меняют баланс',
-    completedPersonal.status === 'approved' && completedPersonal.coins === 0
+  check('личное дело ждёт проверки без начисления монет',
+    completedPersonal.status === 'submitted' && completedPersonal.coins === 0
     && (await one('select public.my_profile() as profile')).profile.coins === initialCoins)
 
   await asUser(mamaUser)
@@ -709,7 +712,12 @@ try {
     (await one('select public.my_today(null) as items')).items.some((task) => task.id === mamaTask.id)
     && !(await one('select public.my_planned_tasks() as items')).items.some((task) => task.id === future.id)
     && await denied("select public.cancel_assignment($1,'Проверка')", [mamaTask.id], 'forbidden'))
+  check('Мама не подтверждает личные дела и не видит их в очереди проверок',
+    await denied('select public.approve_assignment($1)', [own.id], 'forbidden')
+    && !(await one('select public.admin_queue() as q')).q.submitted.some((task) => task.id === own.id))
   await asUser(PAPA_USER)
+  const approvedPersonal = (await one('select public.approve_assignment($1) as done', [own.id])).done
+  check('Папа подтверждает личное дело без награды', approvedPersonal.status === 'approved' && approvedPersonal.coins === 0)
   const papaTask = await one(createPersonal, ['93000000-0000-4000-8000-000000000005', ...personalToday.slice(1)])
   const helpList = (await one('select public.admin_personal_help() as items')).items
   const request = helpList.find((task) => task.id === future.id)
@@ -728,6 +736,71 @@ try {
   await db.query('reset role')
   check('метка помощи не создаёт платный запрос Красной кнопки',
     (await one('select count(*)::int as n from public.economy_help where assignment_id=$1', [future.id])).n === 0)
+
+  // ── совместные дела, передача автором и доступность до конца дня ──────────
+  const createFamily = 'select public.create_family_task($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as id'
+  const editFamily = 'select public.edit_family_task($1,$2,$3,$4,$5,null)'
+  const teamInput = ['93000000-0000-4000-8000-000000000011', 'Совместное дело', null, 'дом', 'home', 'together', week.today, null, ALYOSHA, 7]
+  await db.query('set role authenticated')
+  await asUser(ALYOSHA_USER)
+  check('участник не может назначить себе монеты', await denied(createFamily, teamInput, 'team_reward_owner_only'))
+  const handoff = await one(createFamily, ['93000000-0000-4000-8000-000000000012', 'Передать задание', null, 'дом', 'home', 'self', week.today, null, PAPA, 0])
+  await one(editFamily, [handoff.id, 'Обновлённое описание', planDate.upcoming, '18:15', null])
+  check('автор видит своё перенесённое дело и отдаёт его в общий список',
+    (await one('select public.my_planned_tasks() as list')).list.some((task) => task.id === handoff.id && task.assignee_id === null && task.description === 'Обновлённое описание'))
+  await asUser(mamaUser)
+  check('посторонний участник не меняет срок и исполнителя дела',
+    await denied(editFamily, [handoff.id, '', week.today, null, MAMA], 'forbidden'))
+  await asUser(PAPA_USER)
+  const team = await one(createFamily, teamInput)
+  check('приглашение не закрывает совместное дело для других',
+    (await one('select public.my_together_tasks() as list')).list.find((t) => t.id === team.id).participants.length === 0)
+  await one('select public.claim_assignment($1)', [team.id])
+  await asUser(ALYOSHA_USER)
+  await one('select public.claim_assignment($1)', [team.id])
+  const childFinish = (await one('select public.complete_assignment($1) as r', [team.id])).r
+  check('первая отметка сохраняет участие, дело остаётся открытым', childFinish.status === 'pending' && childFinish.coins === 0)
+  await asUser(mamaUser)
+  await one('select public.claim_assignment($1)', [team.id])
+  await one("select public.change_team_participation($1,'leave')", [team.id])
+  await asUser(PAPA_USER)
+  check('стоимость нельзя менять после первой отметки', await denied('select public.set_together_reward($1,9)', [team.id], 'team_reward_locked'))
+  const finalTeam = (await one('select public.complete_assignment($1) as r', [team.id])).r
+  check('последняя отметка завершает дело и каждому выплачивается полная стоимость',
+    finalTeam.status === 'approved' && finalTeam.coins === 7
+    && (await one('select public.my_together_tasks() as list')).list.find((t) => t.id === team.id).participants.length === 2)
+  await asUser(ALYOSHA_USER)
+  check('повтор отметки возвращает прежний результат',
+    (await one('select public.complete_assignment($1) as r', [team.id])).r.coins === 7)
+  await asUser(mamaUser)
+  check('завершённое дело закрыто для присоединения',
+    await denied('select public.claim_assignment($1)', [team.id], 'not_pending'))
+  await db.query('reset role')
+  const teamCoins = (await db.query("select member_id, coins from public.ledger where ref_id=$1 and ref_type='team_task' and kind='award' order by member_id", [team.id])).rows
+  check('две проводки за совместное дело, вышедшему награды нет',
+    teamCoins.length === 2 && teamCoins[0].member_id === PAPA && teamCoins[0].coins === 7 && teamCoins[1].member_id === ALYOSHA && teamCoins[1].coins === 7)
+  await asUser(PAPA_USER)
+  const undoTeam = (await one("select public.cancel_assignment($1,'Исправление тестовой выдачи') as r", [team.id])).r
+  check('отмена совместного дела отражает списание по каждому',
+    undoTeam.coins_reversed === 14 && undoTeam.participant_adjustments.length === 2)
+  const allDay = await one(`insert into public.assignments (family_id, assignee_id, title,kind,weight,approval,due_date,due_at,economy_daily)
+    values($1,$2,'Дело на весь день','quest',4,'auto',$3,now()-interval '2 hours',true) returning id`, [FAMILY,PAPA,week.today])
+  await one('select public.close_overdue()')
+  check('ежедневное дело остаётся открытым после указанного часа',
+    (await one('select status from public.assignments where id=$1',[allDay.id])).status === 'pending'
+    && (await one('select public.complete_assignment($1) as r',[allDay.id])).r.coins === 4)
+
+  const passwordTarget = 'select public.admin_password_target($1,$2) as uid'
+  await db.query('set role authenticated')
+  check('клиент не может вызвать серверный поиск учётной записи для сброса',
+    await denied(passwordTarget, [PAPA_USER, ALYOSHA], 'permission denied'))
+  await db.query('reset role')
+  await db.query('set role service_role')
+  check('сброс пароля разрешён только владельцу семьи и только для другого участника',
+    (await one(passwordTarget, [PAPA_USER, ALYOSHA])).uid === ALYOSHA_USER
+    && await denied(passwordTarget, [mamaUser, ALYOSHA], 'forbidden')
+    && await denied(passwordTarget, [PAPA_USER, PAPA], 'forbidden'))
+  await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
