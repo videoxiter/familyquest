@@ -17,6 +17,15 @@ type MemberPage = Member & {
   wishes: { id: string; message: string; created_at: string; author: string }[]
   history: { id: string; title: string; finished_at: string; coins: number; xp: number }[]
 }
+type ComparisonMember = Member & {
+  coins: number; completed_tasks: number; streak: number
+  badges: { code: string; title: string; icon: string; description: string; unlocked_at: string }[]
+}
+const comparisonSort = [
+  { key: 'xp_total', label: 'Опыт' }, { key: 'coins', label: 'Монеты' },
+  { key: 'level', label: 'Уровень' }, { key: 'completed_tasks', label: 'Завершённые дела' },
+  { key: 'badges', label: 'Значки' },
+] as const
 type Action =
   | { kind: 'like'; on: boolean }
   | { kind: 'wish'; message: string }
@@ -24,24 +33,57 @@ type Action =
   | { kind: 'prize'; id: string }
 
 export default function Family() {
-  const directory = useQuery({ queryKey: ['family-directory'], queryFn: () => rpc<Member[]>('family_profiles') })
+  const directory = useQuery({
+    queryKey: ['family-comparison'], queryFn: () => rpc<ComparisonMember[]>('family_comparison'),
+    refetchInterval: 30_000,
+  })
   const catalog = useLevels()
+  const [sort, setSort] = useState<typeof comparisonSort[number]['key']>('xp_total')
+  const people = [...(directory.data ?? [])].sort((a, b) => {
+    const difference = sort === 'badges' ? b.badges.length - a.badges.length : b[sort] - a[sort]
+    return difference || a.display_name.localeCompare(b.display_name, 'ru') || a.id.localeCompare(b.id)
+  })
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-bold">Семья</h1>
+      <h1 className="text-2xl font-bold">Сравнение семьи</h1>
+      <p className="text-sm text-mist-300">Показатели за всё время игры. Совместное дело учитывается каждому, кто завершил свою часть.</p>
+      <label className="block text-sm">Сначала больше
+        <select className="mt-1 block w-full rounded-lg border border-white/15 bg-ink-950 p-2" value={sort}
+          onChange={(event) => setSort(event.target.value as typeof sort)}>
+          {comparisonSort.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+        </select>
+      </label>
       {directory.error && <p role="alert">{prettyError(directory.error)}</p>}
       {directory.isLoading && <p role="status">Загрузка…</p>}
-      {directory.data?.map((person) => (
-        <Link className="block rounded-2xl focus-visible:outline focus-visible:outline-accent" key={person.id} to={'/family/' + encodeURIComponent(person.login)}>
-          <Card className={'flex items-center gap-3 ' + frameStyle(person.level)}>
-            <Avatar emoji={person.emoji} color={person.color} src={person.avatar_url} size="sm" />
-            <div className="min-w-0 flex-1">
-              <p className="break-words font-semibold">{person.display_name}</p>
-              <p className="text-xs text-mist-300">{person.level} уровень · {catalog.data?.find((level) => level.idx === person.level)?.name}</p>
+      {directory.isSuccess && people.length === 0 && <Empty>Участники семьи пока не найдены.</Empty>}
+      {people.map((person) => (
+          <Card key={person.id} className={'space-y-3 ' + frameStyle(person.level)}>
+            <Link className="flex items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-accent" to={'/family/' + encodeURIComponent(person.login)}>
+              <Avatar emoji={person.emoji} color={person.color} src={person.avatar_url} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="break-words font-semibold text-accent underline">{person.display_name}</p>
+                <p className="text-xs text-mist-300">{person.level} уровень · {catalog.data?.find((level) => level.idx === person.level)?.name}</p>
+              </div>
+              <LevelEmblem level={person.level} />
+            </Link>
+            <dl className="grid grid-cols-3 gap-x-2 gap-y-3 text-center">
+              {[
+                ['Монеты', person.coins], ['Опыт', person.xp_total], ['Уровень', person.level],
+                ['Завершено дел', person.completed_tasks], ['Значки', person.badges.length], ['Серия дней', person.streak],
+              ].map(([label, value]) => <div key={label}>
+                <dt className="text-xs text-mist-300">{label}</dt>
+                <dd className="font-semibold">{Number(value).toLocaleString('ru-RU')}</dd>
+              </div>)}
+            </dl>
+            <div className="flex flex-wrap gap-2" aria-label={'Значки участника ' + person.display_name}>
+              {person.badges.map((badge) => (
+                <span key={badge.code} title={badge.description} className="rounded-lg bg-accent-soft px-2 py-1 text-xs text-accent">
+                  <span aria-hidden="true">{badge.icon}</span> {badge.title}
+                </span>
+              ))}
+              {person.badges.length === 0 && <p className="text-xs text-mist-300">Значки ещё впереди.</p>}
             </div>
-            <LevelEmblem level={person.level} />
           </Card>
-        </Link>
       ))}
     </div>
   )

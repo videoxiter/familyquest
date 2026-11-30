@@ -3,7 +3,7 @@ export type Role = 'admin' | 'child'
 export type TaskStatus = 'pending' | 'submitted' | 'approved' | 'rejected' | 'missed' | 'skipped' | 'cancelled'
 
 export type PersonalWorkMode = 'self' | 'help' | 'together'
-export type TaskImage = 'home' | 'dishes' | 'cooking' | 'cleaning' | 'laundry' | 'trash' | 'pet' | 'book' | 'garden' | 'family' | 'paper'
+export type TaskImage = 'home' | 'dishes' | 'cooking' | 'cleaning' | 'laundry' | 'trash' | 'pet' | 'book' | 'garden' | 'family' | 'paper' | 'yard' | 'shop'
 
 type PersonalTaskDetails = {
   description?: string | null

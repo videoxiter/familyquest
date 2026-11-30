@@ -36,7 +36,7 @@ export default function Feed() {
 
   return (
     <div className="space-y-4">
-      <SectionTitle action={<Link to="/family" className="text-sm text-accent underline">Профили семьи</Link>}>
+      <SectionTitle action={<Link to="/family" className="text-sm text-accent underline">Сравнение семьи</Link>}>
         Что происходит
       </SectionTitle>
 

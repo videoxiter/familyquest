@@ -11,6 +11,7 @@ type Category = typeof CATEGORIES[number]
 const categoryImages: Record<Category, TaskImage> = {
   дом: 'home', кухня: 'cooking', мусор: 'trash', уборка: 'cleaning',
   питомцы: 'pet', развитие: 'book', семья: 'family', бюрократия: 'paper',
+  участок: 'yard', магазин: 'shop',
 }
 const categoryKey = 'fq:personal-task-category'
 const field = 'mt-1 w-full min-w-0 rounded-xl border border-white/20 bg-ink-950 px-3 py-2.5 text-base'

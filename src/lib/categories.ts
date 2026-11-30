@@ -7,6 +7,8 @@ export const CATEGORIES = [
   'развитие',
   'семья',
   'бюрократия',
+  'участок',
+  'магазин',
 ] as const
 
 const EMOJI: Record<string, string> = {
@@ -18,6 +20,8 @@ const EMOJI: Record<string, string> = {
   развитие: '📚',
   семья: '👨‍👩‍👦',
   бюрократия: '📄',
+  участок: '🌳',
+  магазин: '🛒',
 }
 
 export function categoryEmoji(category: string | null | undefined): string {

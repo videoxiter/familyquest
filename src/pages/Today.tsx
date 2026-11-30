@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import {
   claimTask,
   completeTask,
@@ -87,6 +87,7 @@ export default function Today() {
 
   return (
     <div className="space-y-5">
+      <Link to="/family" className="inline-block text-sm text-accent underline">Сравнение семьи</Link>
       <Card className="anim-fade-up anim-glow">
         <div className="mb-2 flex items-baseline justify-between">
           <span className="text-sm text-mist-500">

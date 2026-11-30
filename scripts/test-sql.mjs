@@ -66,6 +66,7 @@ async function applyAll() {
     await apply('0019_prize_gifts.sql')
     await apply('0020_personal_reminders.sql')
     await apply('0021_team_achievements.sql')
+    await apply('0022_family_comparison_categories.sql')
     return
   }
 
@@ -924,6 +925,37 @@ try {
     && (await one('select coins from public.members where id=$1',[badgeMember.id])).coins === 0)
   check('назначение без завершения своей части не открывает значок',
     (await one(achievement,[badgeAssignee.id])).unlocked_at === null)
+
+  await asUser(PAPA_USER)
+  await db.query('set role authenticated')
+  const comparison = (await one('select public.family_comparison() as r')).r
+  const badgePerson = comparison.find((person) => person.id === badgeMember.id)
+  const waitingPerson = comparison.find((person) => person.id === badgeAssignee.id)
+  check('сравнение показывает завершённое участие и полученный значок',
+    badgePerson.completed_tasks === 1 && badgePerson.badges.some((badge) => badge.code === 'first_task')
+    && waitingPerson.completed_tasks === 0 && waitingPerson.badges.length === 0)
+  check('сравнение содержит монеты, опыт и уровень каждого',
+    comparison.every((person) => Number.isInteger(person.coins) && Number.isInteger(person.xp_total)
+      && Number.isInteger(person.level) && Number.isInteger(person.completed_tasks)))
+  await db.query('reset role')
+  await one("insert into public.families(id,name) values('ffffffff-1111-4111-8111-111111111111','Чужая семья')")
+  await one("insert into public.members(family_id,login,display_name) values('ffffffff-1111-4111-8111-111111111111','comparison_outsider','Чужой')")
+  await one('update public.members set deleted_at=now() where id=$1',[badgeAssignee.id])
+  await db.query('set role authenticated')
+  check('сравнение скрывает чужую семью и удалённых участников',
+    !(await one('select public.family_comparison() as r')).r.some((person) =>
+      person.login === 'comparison_outsider' || person.id === badgeAssignee.id))
+  const yard = await one(createFamily,['93000000-0000-4000-8000-000000000022','Дело на участке',null,'участок','yard','self',week.today,null,PAPA,0])
+  const shop = await one(createFamily,['93000000-0000-4000-8000-000000000023','Дело в магазине',null,'магазин','shop','self',week.today,null,PAPA,0])
+  const categoryTasks = (await one('select public.my_today(null) as r')).r
+  check('Участок и Магазин сохраняются с новыми пиктограммами',
+    categoryTasks.some((task) => task.id === yard.id && task.category === 'участок' && task.task_image === 'yard')
+    && categoryTasks.some((task) => task.id === shop.id && task.category === 'магазин' && task.task_image === 'shop'))
+  await db.query('reset role')
+  await db.query('set role anon')
+  check('сравнение доступно только после входа',
+    await denied('select public.family_comparison()',[],'permission denied'))
+  await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

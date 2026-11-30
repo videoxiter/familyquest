@@ -23,6 +23,8 @@ export const TASK_ART = {
   garden: { label: 'Растения', path: 'M6 15h12l-2 6H8zm6 0V9m0 1c-4 0-6-2-6-6 4 0 6 2 6 6zm0 2c0-4 2-6 6-6 0 4-2 6-6 6z' },
   family: { label: 'Семья', path: 'M12 20 4 12c-5-6 4-11 8-5 4-6 13-1 8 5zm-6-8h3l2-3 2 6 2-3h3' },
   paper: { label: 'Документы', path: 'M6 3h8l4 4v14H6zm8 0v5h4M9 11h6m-6 4h6m-6 3h4' },
+  yard: { label: 'Участок', path: 'M3 21h18M6 17V9m0 0L2 12m4-3 4 3M15 17V9m0-6-4 6h3l-5 5h12l-5-5h3l-4-6zM4 21v-4h4v4m4 0v-4h5v4' },
+  shop: { label: 'Магазин', path: 'M2 3h3l3 13h11l3-9H6M9 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm11 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM10 10h8m-7 3h6' },
 } satisfies Record<TaskImage, { label: string; path: string }>
 
 export function TaskArtwork({ image }: { image: TaskImage }) {
