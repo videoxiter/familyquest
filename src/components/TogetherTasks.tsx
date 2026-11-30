@@ -38,7 +38,7 @@ function TogetherCard({ task, profile, canSetReward }: { task: TogetherTask; pro
       if (action === 'join') void playFeedback('claim', 'task_claimed', profile.login)
       else if (action === 'leave') void playSound('release')
       else if (result.coins > 0) void playFeedback('award', 'task_done', profile.login)
-      else void playSound('save')
+      else void playFeedback('save', 'task_done', profile.login)
     } catch (reason) {
       setError(prettyError(reason))
     }

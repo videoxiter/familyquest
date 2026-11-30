@@ -43,6 +43,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 // Звук: браузер разрешает его только после действия пользователя.
-document.addEventListener('pointerdown', unlockAudio, { once: true })
-document.addEventListener('keydown', unlockAudio, { once: true })
+document.addEventListener('pointerdown', unlockAudio)
+document.addEventListener('keydown', unlockAudio)
 void loadVoices()

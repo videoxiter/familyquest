@@ -45,7 +45,7 @@ function readFlag(key: string, fallback: boolean): boolean {
 
 let musicEnabled = readFlag(MUSIC_KEY, false)
 let soundEnabled = readFlag(SOUND_KEY, true)
-let voiceEnabled = readFlag(VOICE_KEY, soundEnabled)
+let voiceEnabled = readFlag(VOICE_KEY, true)
 let motionEnabled = readFlag(MOTION_KEY, true)
 const volumes = { ...DEFAULT_VOLUME }
 
@@ -68,7 +68,10 @@ export const getAudioVolume = (channel: AudioChannel) => volumes[channel]
 let music: HTMLAudioElement | null = null
 let musicFade = 0
 let musicPreview = 0
-let voice: HTMLAudioElement | null = null
+let voiceContext: AudioContext | null = null
+let voiceGain: GainNode | null = null
+let voiceSource: AudioBufferSourceNode | null = null
+const voiceBuffers = new Map<string, Promise<AudioBuffer>>()
 let voiceRun = 0
 let effect: HTMLAudioElement | null = null
 let finishEffect: (() => void) | null = null
@@ -88,7 +91,7 @@ function fadeMusic() {
   const element = music
   const from = element.volume
   const shouldPlay = musicEnabled || Boolean(musicPreview)
-  const to = shouldPlay ? volumes.music / 100 * (voice ? 0.28 : 1) : 0
+  const to = shouldPlay ? volumes.music / 100 * (voiceSource ? 0.28 : 1) : 0
   element.muted = shouldPlay && volumes.music === 0
   const started = performance.now()
   cancelAnimationFrame(musicFade)
@@ -148,7 +151,8 @@ export function setAudioVolume(channel: AudioChannel, volume: number) {
   volumes[channel] = Math.round(Math.max(0, Math.min(100, volume)))
   savePreference(`fq:volume:${channel}`, String(volumes[channel]))
   if (channel === 'music') fadeMusic()
-  else applyVolume(channel === 'sound' ? effect : voice, volumes[channel])
+  else if (channel === 'sound') applyVolume(effect, volumes.sound)
+  else if (voiceGain) voiceGain.gain.value = volumes.voice / 100
   emit()
 }
 
@@ -158,7 +162,7 @@ export function scopeAudioSettings(memberId: string | null) {
   profileId = memberId
   musicEnabled = readFlag(MUSIC_KEY, false)
   soundEnabled = readFlag(SOUND_KEY, true)
-  voiceEnabled = readFlag(VOICE_KEY, soundEnabled)
+  voiceEnabled = readFlag(VOICE_KEY, true)
   motionEnabled = readFlag(MOTION_KEY, true)
   document.documentElement.dataset.motion = motionEnabled ? 'on' : 'off'
   for (const channel of ['music', 'sound', 'voice'] as const) {
@@ -166,6 +170,7 @@ export function scopeAudioSettings(memberId: string | null) {
     const number = value === null ? NaN : Number(value)
     volumes[channel] = Number.isFinite(number) && number >= 0 && number <= 100 ? number : DEFAULT_VOLUME[channel]
   }
+  if (voiceGain) voiceGain.gain.value = volumes.voice / 100
   if (musicEnabled && unlocked) startMusic()
   else fadeMusic()
   emit()
@@ -226,12 +231,16 @@ export function loadVoices(): Promise<void> {
   if (voiceLoad) return voiceLoad
 
   voiceLoad = fetch('./audio/voice/manifest.json')
-    .then((response) => (response.ok ? response.json() : {}))
+    .then((response) => {
+      if (!response.ok) throw new Error('Голосовые файлы недоступны')
+      return response.json()
+    })
     .then((data: unknown) => {
       voiceMap = data && typeof data === 'object' ? (data as VoiceMap) : {}
     })
     .catch(() => {
       voiceMap = {}
+      voiceLoad = null
     })
 
   return voiceLoad
@@ -254,9 +263,40 @@ export const VOICE_EVENTS = [
 
 function stopVoice() {
   voiceRun++
-  voice?.pause()
-  voice = null
+  if (voiceSource) {
+    voiceSource.onended = null
+    voiceSource.stop()
+    voiceSource = null
+  }
   fadeMusic()
+}
+
+function voiceAudioContext(): AudioContext {
+  if (!voiceContext) {
+    voiceContext = new AudioContext()
+    voiceGain = voiceContext.createGain()
+    voiceGain.gain.value = volumes.voice / 100
+    voiceGain.connect(voiceContext.destination)
+  }
+  return voiceContext
+}
+
+function voiceBuffer(url: string): Promise<AudioBuffer> {
+  let buffer = voiceBuffers.get(url)
+  if (!buffer) {
+    buffer = fetch(url)
+      .then((response) => {
+        if (!response.ok) throw new Error('Голосовой файл недоступен')
+        return response.arrayBuffer()
+      })
+      .then((data) => voiceAudioContext().decodeAudioData(data))
+      .catch((error: unknown) => {
+        voiceBuffers.delete(url)
+        throw error
+      })
+    voiceBuffers.set(url, buffer)
+  }
+  return buffer
 }
 
 /** Реплики «1» и «2» берутся из записей других членов семьи. */
@@ -283,28 +323,34 @@ export async function playVoice(
   const sequence = [line1, line2].filter((url): url is string => Boolean(url))
   if (sequence.length === 0) return
 
-  const playAt = (index: number) => {
+  const playAt = async (index: number): Promise<void> => {
     if (run !== voiceRun) return
     if (index >= sequence.length) {
       stopVoice()
       return
     }
-    const element = new Audio(sequence[index])
-    applyVolume(element, volumes.voice)
-    voice = element
-    fadeMusic()
-    let finished = false
-    const next = () => {
-      if (finished) return
-      finished = true
-      window.setTimeout(() => playAt(index + 1), 200)
+    try {
+      const context = voiceAudioContext()
+      const buffer = await voiceBuffer(sequence[index])
+      if (context.state === 'suspended') await context.resume()
+      if (run !== voiceRun) return
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(voiceGain!)
+      voiceSource = source
+      source.onended = () => {
+        if (run !== voiceRun) return
+        voiceSource = null
+        window.setTimeout(() => void playAt(index + 1), 200)
+      }
+      fadeMusic()
+      source.start()
+    } catch {
+      if (run === voiceRun) void playAt(index + 1)
     }
-    element.addEventListener('ended', next, { once: true })
-    element.addEventListener('error', next, { once: true })
-    void element.play().catch(next)
   }
 
-  playAt(0)
+  void playAt(0)
 }
 
 let feedback = 0
@@ -340,6 +386,13 @@ let unlocked = false
 
 /** Вызывается на первое касание: браузер разрешает звук только после жеста. */
 export function unlockAudio(): void {
+  // iOS может приостановить контекст после сворачивания приложения.
+  try {
+    const context = voiceAudioContext()
+    if (context.state !== 'running') void context.resume().catch(() => undefined)
+  } catch {
+    /* Воспроизведение повторится при следующем действии. */
+  }
   if (unlocked) return
   unlocked = true
   if (musicEnabled) startMusic()

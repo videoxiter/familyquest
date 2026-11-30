@@ -61,7 +61,7 @@ export default function Today() {
     setAward({ title: task.title, coins: result.coins, xp: result.xp, key: Date.now() })
     window.setTimeout(() => setAward(null), 2300)
     if (result.coins > 0) void playFeedback('award', 'task_done', me.login)
-    else void playSound('save')
+    else void playFeedback('save', 'task_done', me.login)
   }
 
   async function run(action: () => Promise<unknown>, ok?: string) {
@@ -79,7 +79,7 @@ export default function Today() {
       if (result.status === 'approved') {
         showAward(task, result)
       } else {
-        void playSound('submit')
+        void playFeedback('submit', 'task_done', me.login)
         say(`«${task.title}» отправлено на проверку`)
       }
     })
@@ -350,6 +350,11 @@ function TaskCard({
             )}
           </div>
           {task.description && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
+          {task.personal_work_mode === 'self' && task.weight === 0 && (
+            <p className="mt-2 text-xs text-mist-300">
+              Личное дело · без монет и опыта{task.status === 'submitted' ? ' · ждёт проверки Папы' : ''}
+            </p>
+          )}
           {task.status === 'cancelled' && task.cancellation_reason && (
             <p className="mt-2 break-words text-sm text-mist-300">Причина отмены — {task.cancellation_reason}</p>
           )}
