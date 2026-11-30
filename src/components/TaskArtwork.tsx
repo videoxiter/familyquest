@@ -1,8 +1,8 @@
 import type { PersonalWorkMode, TaskImage } from '../lib/types'
 import { Badge } from './ui'
 
-export const WORK_MODE_LABEL: Record<PersonalWorkMode, string> = {
-  self: 'Сделаю сам',
+const WORK_MODE_LABEL: Record<PersonalWorkMode, string> = {
+  self: 'Самостоятельно',
   help: 'Нужна помощь',
   together: 'Вместе',
 }

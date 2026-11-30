@@ -496,7 +496,7 @@ try {
     `insert into public.assignments (family_id, template_id, assignee_id, title, kind, weight, status, due_date, due_at, decided_at)
        values ($1, $2, $3, 'Декабрьское дело', 'duty', 0, 'approved', '2020-12-02', '2020-12-02 12:00+00', '2020-12-02 01:00+00'),
               ($1, $2, $3, 'Отменённое дело', 'duty', 0, 'cancelled', '2020-01-03', '2020-01-03 12:00+00', null),
-              ($1, $2, $3, 'Дело текущего месяца', 'duty', 0, 'approved', $4::date, now() + interval '1 hour', now())`,
+              ($1, null, $3, 'Дело текущего месяца', 'duty', 0, 'approved', $4::date, now() + interval '1 hour', now())`,
     [FAMILY, template.id, ALYOSHA, liveMonth.day],
   )
   const lateDuty = await one(
@@ -653,6 +653,8 @@ try {
   const yearWindow = await one("select public.reward_period_progress($1,'year') as p",[PAPA])
   await db.query("update public.family_economy set starts_on=$1 where family_id=$2",[yearWindow.p.start,FAMILY])
   await db.query('update public.members set coins=4000 where id=$1',[PAPA])
+  // Закрытая неделя из предыдущего сценария может пересекаться с прошлым месяцем.
+  await db.query('update public.assignments set economy_daily=false where family_id=$1 and economy_daily',[FAMILY])
   for (const [period, price] of [['month',180],['quarter',430],['year',950]]) {
     const window = await one('select public.reward_period_progress($1,$2) as p',[PAPA,period])
     await db.query(`insert into public.assignments (family_id,assignee_id,title,kind,weight,status,due_date,decided_at,economy_daily)
@@ -750,6 +752,11 @@ try {
   await asUser(ALYOSHA_USER)
   check('участник не может назначить себе монеты', await denied(createFamily, teamInput, 'team_reward_owner_only'))
   const handoff = await one(createFamily, ['93000000-0000-4000-8000-000000000012', 'Передать задание', null, 'дом', 'home', 'self', week.today, null, PAPA, 0])
+  await asUser(PAPA_USER)
+  check('назначенное дело видно выбранному исполнителю',
+    (await one('select public.my_today(null) as list')).list.some((task) =>
+      task.id === handoff.id && task.mine && task.status === 'pending' && task.personal_work_mode === 'self'))
+  await asUser(ALYOSHA_USER)
   await one(editFamily, [handoff.id, 'Обновлённое описание', planDate.upcoming, '18:15', null])
   check('автор видит своё перенесённое дело и отдаёт его в общий список',
     (await one('select public.my_planned_tasks() as list')).list.some((task) => task.id === handoff.id && task.assignee_id === null && task.description === 'Обновлённое описание'))

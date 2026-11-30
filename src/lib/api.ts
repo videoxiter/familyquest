@@ -98,6 +98,7 @@ const ERROR_TEXT: [string, string][] = [
   ['Database error saving new user', 'Код не подошёл или уже использован'],
   ['duplicate key value', 'Такой логин уже существует'],
   ['Failed to fetch', 'Нет связи с сервером — проверь интернет'],
+  ['Load failed', 'Не удалось связаться с сервером. Проверь интернет и повтори попытку.'],
   [
     'Invalid path specified in request URL',
     'Адрес проекта в переменных сборки неверный: нужен только https://xxxx.supabase.co, без /rest/v1',
@@ -228,18 +229,27 @@ export const myPlannedTasks = () => rpc<PlannedTask[]>('my_planned_tasks')
 export const myTogetherTasks = () => rpc<TogetherTask[]>('my_together_tasks')
 export const familyTaskAssignees = () => rpc<TaskAssignee[]>('family_task_assignees')
 export const adminPersonalHelp = () => rpc<AdminTaskRow[]>('admin_personal_help')
-export const createPersonalTask = (task: NewPersonalTask) => rpc<string>('create_family_task', {
-  p_id: task.id,
-  p_title: task.title,
-  p_description: task.description,
-  p_category: task.category,
-  p_image: task.image,
-  p_mode: task.mode,
-  p_date: task.date,
-  p_time: task.time,
-  p_assignee: task.assignee,
-  p_weight: task.weight,
-})
+export async function createPersonalTask(task: NewPersonalTask): Promise<string> {
+  const args = {
+    p_id: task.id,
+    p_title: task.title,
+    p_description: task.description,
+    p_category: task.category,
+    p_image: task.image,
+    p_mode: task.mode,
+    p_date: task.date,
+    p_time: task.time,
+    p_assignee: task.assignee,
+    p_weight: task.weight,
+  }
+  const first = await supabase.rpc('create_family_task', args)
+  // При потере ответа сервер мог уже сохранить дело. Повтор с тем же p_id вернёт его ID.
+  const result = first.status === 0 ? await supabase.rpc('create_family_task', args) : first
+  if (result.status === 0) {
+    throw new Error('Сохранение не подтверждено. Проверь связь и нажми кнопку ещё раз.')
+  }
+  return ensure(result) as string
+}
 export const editFamilyTask = (task: TaskRouteUpdate) => rpc<null>('edit_family_task', {
   p_id: task.id, p_description: task.description, p_date: task.date, p_time: task.time,
   p_assignee: task.assignee, p_weight: null,

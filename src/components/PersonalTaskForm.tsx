@@ -3,7 +3,7 @@ import { createPersonalTask, prettyError } from '../lib/api'
 import { CATEGORIES } from '../lib/categories'
 import { useAction } from '../lib/queries'
 import type { NewPersonalTask, Profile, TaskImage } from '../lib/types'
-import { TASK_ART, TaskArtwork, WORK_MODE_LABEL } from './TaskArtwork'
+import { TASK_ART, TaskArtwork } from './TaskArtwork'
 import { TaskAssigneeField } from './TaskRouting'
 import { Button, Card } from './ui'
 
@@ -14,6 +14,12 @@ const categoryImages: Record<Category, TaskImage> = {
 }
 const categoryKey = 'fq:personal-task-category'
 const field = 'mt-1 w-full min-w-0 rounded-xl border border-white/20 bg-ink-950 px-3 py-2.5 text-base'
+const assignments = [
+  { value: 'self', label: 'Сделаю сам', hint: 'Дело появится у тебя. После выполнения его проверит Папа.' },
+  { value: 'other', label: 'Другой исполнитель', hint: 'Дело появится у выбранного участника. После выполнения его проверит Папа.' },
+  { value: 'together', label: 'Вместе', hint: 'Любой может присоединиться, пока дело открыто.' },
+  { value: 'queue', label: 'В общий список', hint: 'Любой участник сможет взять дело и выполнить его самостоятельно.' },
+] as const
 
 function lastCategory(): Category {
   try {
@@ -34,24 +40,30 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState(lastCategory)
   const [image, setImage] = useState<TaskImage>(categoryImages[category])
-  const [mode, setMode] = useState<NewPersonalTask['mode']>('self')
-  const [assignee, setAssignee] = useState(profile.id)
+  const [assignment, setAssignment] = useState<typeof assignments[number]['value']>('self')
+  const [other, setOther] = useState('')
+  const [firstParticipant, setFirstParticipant] = useState(profile.id)
   const [weight, setWeight] = useState('0')
   const [date, setDate] = useState(today)
   const [time, setTime] = useState('')
   const [error, setError] = useState('')
   const create = useAction<NewPersonalTask, string>(createPersonalTask)
   const request = useRef<{ key: string; id: string } | null>(null)
+  const canSubmit = Boolean(title.trim() && date && date >= today && (assignment !== 'other' || other))
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!title.trim() || date < today || create.isPending) return
+    if (!canSubmit || create.isPending) return
     setError('')
-    const task = { title: title.trim(), description: description.trim(), category, image, mode, date, time: time || null,
-      assignee: assignee || null, weight: mode === 'together' && canSetReward ? Number(weight) : 0 }
-    const key = JSON.stringify(task)
-    if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() }
+    const assignee = { self: profile.id, other, together: firstParticipant || null, queue: null }[assignment]
+    const mode = assignment === 'together' ? 'together' : 'self'
+    const task: Omit<NewPersonalTask, 'id'> = {
+      title: title.trim(), description: description.trim(), category, image, mode, date, time: time || null,
+      assignee, weight: mode === 'together' && canSetReward ? Number(weight) : 0,
+    }
     try {
+      const key = JSON.stringify(task)
+      if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() }
       await create.mutateAsync({ ...task, id: request.current.id })
       try {
         localStorage.setItem(categoryKey, category)
@@ -66,7 +78,7 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">Моё новое дело</h2>
+      <h2 className="mb-3 font-semibold">Новое дело</h2>
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={create.isPending} className="min-w-0 space-y-3">
           <label className="block text-sm">
@@ -110,21 +122,25 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
             </div>
           </fieldset>
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">Как будешь делать?</legend>
-            <div className="flex flex-wrap gap-2">
-              {(['self', 'together'] as const).map((value) => (
-                <label key={value} className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm has-checked:border-accent has-checked:bg-accent-soft">
-                  <input type="radio" name="task-work-mode" checked={mode === value} onChange={() => setMode(value)} />
-                  {WORK_MODE_LABEL[value]}
+            <legend className="mb-2 text-sm font-medium">Кто будет делать?</legend>
+            <div className="grid gap-2 min-[360px]:grid-cols-2">
+              {assignments.map(({ value, label }) => (
+                <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm has-checked:border-accent has-checked:bg-accent-soft">
+                  <input type="radio" name="task-work-mode" checked={assignment === value} onChange={() => setAssignment(value)} />
+                  {label}
                 </label>
               ))}
             </div>
-            <p className="mt-2 text-xs text-mist-300">{mode === 'together'
-              ? 'Любой может присоединиться, пока дело открыто.'
-              : 'После выполнения дело проверит Папа. Монеты за него не начисляются.'}</p>
+            <p className="mt-2 text-xs text-mist-300">
+              {assignments.find(({ value }) => value === assignment)?.hint}
+              {assignment !== 'together' && ' За дело монеты не начисляются.'}
+            </p>
           </fieldset>
-          <TaskAssigneeField value={assignee} setValue={setAssignee} memberId={profile.id} together={mode === 'together'} />
-          {mode === 'together' && canSetReward && (
+          {assignment === 'other' && <TaskAssigneeField value={other} setValue={setOther} memberId={profile.id} otherOnly />}
+          {assignment === 'together' && (
+            <TaskAssigneeField value={firstParticipant} setValue={setFirstParticipant} memberId={profile.id} together />
+          )}
+          {assignment === 'together' && canSetReward && (
             <label className="block text-sm">
               Монет каждому участнику
               <input className={field} type="number" min={0} max={200} step={1} value={weight} onChange={(event) => setWeight(event.target.value)} />
@@ -132,7 +148,7 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
           )}
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={!title.trim() || !date || date < today}>
+            <Button type="submit" disabled={!canSubmit}>
               {create.isPending ? 'Сохраняю…' : date > today ? 'Запланировать' : 'Добавить на сегодня'}
             </Button>
             <Button type="button" variant="ghost" onClick={onClose}>Закрыть форму</Button>

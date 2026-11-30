@@ -7,20 +7,23 @@ import { Button } from './ui'
 
 const field = 'mt-1 w-full min-w-0 rounded-xl border border-white/20 bg-ink-950 px-3 py-2.5 text-base'
 
-export function TaskAssigneeField({ value, setValue, memberId, together }: {
+export function TaskAssigneeField({ value, setValue, memberId, together, otherOnly }: {
   value: string
   setValue: (value: string) => void
   memberId: string
   together?: boolean
+  otherOnly?: boolean
 }) {
   const assignees = useTaskAssignees(true)
-  const label = together ? 'Кого пригласить' : 'Исполнитель'
+  const label = together ? 'Первый участник' : 'Исполнитель'
   return (
     <label className="block text-sm">
       {label}
-      <select className={field} aria-label={label} value={value} onChange={(event) => setValue(event.target.value)}>
-        <option value="">В общий список</option>
-        <option value={memberId}>Себе</option>
+      <select className={field} aria-label={label} value={value} required={otherOnly} onChange={(event) => setValue(event.target.value)}>
+        <option value="" disabled={otherOnly}>
+          {otherOnly ? 'Выбери участника' : together ? 'Без назначения' : 'В общий список'}
+        </option>
+        {!otherOnly && <option value={memberId}>Себе</option>}
         {value && value !== memberId && !assignees.data?.some((member) => member.id === value) &&
           <option value={value}>Текущий исполнитель</option>}
         {assignees.data?.filter((member) => member.id !== memberId).map((member) => (
