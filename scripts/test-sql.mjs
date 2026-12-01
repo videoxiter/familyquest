@@ -68,6 +68,7 @@ async function applyAll() {
     await apply('0021_team_achievements.sql')
     await apply('0022_family_comparison_categories.sql')
     await apply('0023_priced_tasks_editing.sql')
+    await apply('0024_recurring_task_rewards.sql')
     return
   }
 
@@ -966,6 +967,8 @@ try {
 
   await asUser(PAPA_USER)
   await db.query('set role authenticated')
+  check('повторяющиеся дела имеют положительную оценку',
+    (await one('select count(*)::int as n from public.task_templates where active and base_weight=0')).n === 0)
   check('нельзя создать новое дело с нулевой оценкой',
     await denied(createFamily,['93000000-0000-4000-8000-000000000024','Нулевое дело',null,'дом','home','self',week.today,null,PAPA,0],'invalid_personal_task'))
   check('разовая задача в админке тоже требует положительную оценку',
