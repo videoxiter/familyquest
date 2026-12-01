@@ -36,7 +36,7 @@ async function subscriptionsFor(memberId: string) {
     `${SUPABASE_URL}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth&member_id=eq.${memberId}`,
     { headers: restHeaders },
   )
-  if (!response.ok) return []
+  if (!response.ok) throw new Error(`subscriptions_read_failed:${response.status}`)
   return (await response.json()) as { endpoint: string; p256dh: string; auth: string }[]
 }
 
@@ -82,7 +82,13 @@ Deno.serve(async (request) => {
   const errors: string[] = []
 
   for (const item of items) {
-    const subscriptions = await subscriptionsFor(item.member_id)
+    let subscriptions: Awaited<ReturnType<typeof subscriptionsFor>>
+    try {
+      subscriptions = await subscriptionsFor(item.member_id)
+    } catch {
+      errors.push('Не удалось получить подписки устройства')
+      continue
+    }
     if (subscriptions.length === 0) continue
 
     const payload = JSON.stringify({

@@ -69,6 +69,9 @@ async function applyAll() {
     await apply('0022_family_comparison_categories.sql')
     await apply('0023_priced_tasks_editing.sql')
     await apply('0024_recurring_task_rewards.sql')
+    await apply('0025_family_push_delivery.sql')
+    await apply('0026_family_action_notifications.sql')
+    await apply('0027_push_sender_permissions.sql')
     return
   }
 
@@ -687,7 +690,7 @@ try {
   await asUser(ALYOSHA_USER)
   const initialCoins = (await one('select public.my_profile() as profile')).profile.coins
   await db.query('reset role')
-  await db.query('update public.family_economy set starts_on=current_date+1 where family_id=$1',[FAMILY])
+  await db.query('update public.family_economy set starts_on=$1::date+1 where family_id=$2',[week.today,FAMILY])
   await db.query('set role authenticated')
   const own = await one(createPersonal, personalToday)
   const future = await one(createPersonal, personalPlan)
@@ -885,6 +888,7 @@ try {
   await db.exec(`
     create schema if not exists net;
     create table net.mock_delivery(body jsonb);
+    create table net._http_response(id bigint,status_code integer,content text,timed_out boolean);
     create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer)
       returns bigint language plpgsql as $$ begin
         insert into net.mock_delivery values(body);
@@ -997,6 +1001,73 @@ try {
   await db.query('reset role')
   check('оценка и одобрение дают одну запись журнала',
     (await one("select count(*)::int as n from public.ledger where ref_id=$1 and kind='award'",[pricingTask.id])).n === 1)
+
+  // Рассылка каждому зарегистрированному устройству и восстановление после ошибок.
+  await asUser(PAPA_USER)
+  await one("select public.push_subscribe('https://fcm.googleapis.com/fcm/send/papa','public','auth','test')")
+  await asUser(mamaUser)
+  await one("select public.push_subscribe('https://fcm.googleapis.com/fcm/send/mama','public','auth','test')")
+  await asUser(PAPA_USER)
+  await db.query('reset role')
+  await db.exec("insert into public.push_subscriptions(member_id,endpoint,p256dh,auth) select id,'https://fcm.googleapis.com/fcm/send/outsider','public','auth' from public.members where login='comparison_outsider'")
+  await db.exec("delete from public.family_push_outbox; delete from net._http_response;")
+  const noticeDay = await one("select (now() at time zone 'Europe/Moscow')::date::text as today")
+  const noticesTaskArgs = ['93000000-0000-4000-8000-000000000025','Уведомление о новом деле',null,'дом','home','self',noticeDay.today,null,PAPA,4]
+  const noticeTask = await one(createFamily,noticesTaskArgs)
+  const deviceCount = (await one('select count(*)::int as n from public.push_subscriptions s join public.members m on m.id=s.member_id where m.family_id=$1 and m.deleted_at is null',[FAMILY])).n
+  check('новое дело отправляет уведомление на каждое устройство своей семьи',
+    deviceCount >= 3 && (await one('select count(*)::int as n from public.family_push_outbox')).n === deviceCount)
+  await one(createFamily,noticesTaskArgs)
+  check('повтор сохранения дела не дублирует уведомления',
+    (await one('select count(*)::int as n from public.family_push_outbox')).n === deviceCount)
+  await one(updateDetails,[noticeTask.id,'Изменённое дело','Описание','магазин','shop',noticeDay.today,null,PAPA,4])
+  await one('select public.complete_assignment($1)',[noticeTask.id])
+  await one('select public.approve_assignment($1)',[noticeTask.id])
+  check('редактирование, отправка и одобрение создают сообщения',
+    (await one("select count(distinct body)::int as n from public.family_push_outbox where body like 'отредактировал%' or body like 'отправил на проверку%' or body like 'подтвердил выполнение%'")).n === 3)
+  const messagesBeforeReminder = (await one('select count(*)::int as n from public.family_push_outbox')).n
+  await one("select public.add_personal_reminder('Личное напоминание',current_date+3,'18:00')")
+  check('личное напоминание не рассылается семье',
+    (await one('select count(*)::int as n from public.family_push_outbox')).n === messagesBeforeReminder)
+  const likesBefore = (await one('select count(*)::int as n from public.family_push_outbox')).n
+  await one("select public.set_profile_like('alyosha',true)")
+  await one("select public.set_profile_like('alyosha',true)")
+  check('лайк порождает одно событие с доставкой всем устройствам',
+    (await one('select count(*)::int as n from public.family_push_outbox')).n === likesBefore+deviceCount)
+
+  await db.exec(`insert into net._http_response values(1,200,'{"sent":1,"errors":[]}',false)`)
+  await one('select public.dispatch_family_push()')
+  check('успешная отправка подтверждается результатом HTTP',
+    (await one("select count(*)::int as n from public.family_push_outbox where finished_at is null")).n === 0)
+  const sentBeforeRetry = (await one('select count(*)::int as n from net.mock_delivery')).n
+  await one('select public.dispatch_family_push()')
+  check('подтверждённые уведомления повторно не отправляются',
+    (await one('select count(*)::int as n from net.mock_delivery')).n === sentBeforeRetry)
+  await db.exec('delete from net._http_response')
+  await one("select public.send_profile_wish('alyosha','Проверка временной ошибки')")
+  await db.exec(`insert into net._http_response values(1,503,'{}',false)`)
+  await one('select public.dispatch_family_push()')
+  check('ошибка HTTP сохраняет событие для повторной отправки',
+    (await one("select count(*)::int as n from public.family_push_outbox where finished_at is null and outcome='retry' and request_id is null and attempts=1")).n === deviceCount)
+  await db.exec('delete from net._http_response; update public.family_push_outbox set next_attempt_at=now() where finished_at is null')
+  await one('select public.dispatch_family_push()')
+  check('повторная попытка использует ту же очередь',
+    (await one('select count(*)::int as n from public.family_push_outbox where attempts=2 and finished_at is null')).n === deviceCount)
+  await db.exec(`insert into net._http_response values(1,200,'{"sent":1,"errors":[]}',false)`)
+  await one('select public.dispatch_family_push()')
+  await db.exec(`create or replace function net.http_post(url text,body jsonb,headers jsonb,timeout_milliseconds integer)
+    returns bigint language plpgsql as $$ begin raise exception 'test delivery offline'; end; $$;`)
+  await one("select public.send_profile_wish('alyosha','Действие при недоступном отправителе')")
+  check('сбой отправителя не мешает игровому действию и сохраняет очередь',
+    (await one('select count(*)::int as n from public.family_push_outbox where attempts=0 and finished_at is null')).n === deviceCount)
+  await db.query('set role authenticated')
+  check('участник не читает очередь устройств и не вызывает служебную рассылку',
+    await denied('select * from public.family_push_outbox',[],'permission denied')
+    && await denied('select public.dispatch_family_push()',[],'permission denied'))
+  await db.query('reset role')
+
+  check('серверный отправитель может прочитать подписки и удалить истёкшие',
+    (await one("select has_table_privilege('service_role','public.push_subscriptions','SELECT') and has_table_privilege('service_role','public.push_subscriptions','DELETE') as allowed")).allowed)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
