@@ -355,6 +355,9 @@ function TaskCard({
               Личное дело · без монет и опыта{task.status === 'submitted' ? ' · ждёт проверки Папы' : ''}
             </p>
           )}
+          {task.personal_work_mode && task.weight > 0 && (
+            <p className="mt-2 text-sm text-accent">Оценка дела · {task.weight} 🪙</p>
+          )}
           {task.status === 'cancelled' && task.cancellation_reason && (
             <p className="mt-2 break-words text-sm text-mist-300">Причина отмены — {task.cancellation_reason}</p>
           )}

@@ -26,8 +26,12 @@ export type TaskRoute = {
 export type TaskAssignee = { id: string; name: string }
 export type TaskRouteUpdate = {
   id: string
+  title: string
+  category: string
+  image: TaskImage | null
+  weight: number
   description: string
-  date: string
+  date: string | null
   time: string | null
   assignee: string | null
 }

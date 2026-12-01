@@ -25,6 +25,7 @@ import AdminRewards from './AdminRewards'
 import AdminDailySchedule from './AdminDailySchedule'
 import { HelpHistory } from '../components/EconomyHelp'
 import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
+import { TaskRouting } from '../components/TaskRouting'
 import { IssuePassword } from '../components/PasswordSettings'
 
 const inputCls =
@@ -139,6 +140,7 @@ export default function Admin() {
                 <StatusBadge status={task.status} />
               </div>
 
+              <TaskRouting task={task} profile={me} />
               <div className="mt-3 flex gap-2">
                 <Button
                   className="flex-1"
@@ -327,6 +329,7 @@ function TaskRow({
   onWaive?: () => void
   waiving?: boolean
 }) {
+  const profile = useOutletContext<Profile>()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -364,6 +367,7 @@ function TaskRow({
         </div>
         <StatusBadge status={task.status} />
       </div>
+      <TaskRouting task={task} profile={profile} together={task.personal_work_mode === 'together'} />
       {((task.status === 'submitted' && onApprove) || (onCancel && task.status !== 'cancelled')) && (
         <div className="mt-2 flex gap-2">
           {task.status === 'submitted' && onApprove && (
@@ -447,7 +451,7 @@ function NewTaskForm({
   const planned = repeat === 'oneoff' && scheduledDate > today
 
   async function submit() {
-    if (!title.trim() || !assignee || busy || (repeat === 'oneoff' && scheduledDate < today)) return
+    if (!title.trim() || !assignee || !Number.isInteger(Number(weight)) || Number(weight) < 1 || Number(weight) > 200 || busy || (repeat === 'oneoff' && scheduledDate < today)) return
     setBusy(true)
     try {
       if (repeat === 'oneoff') {
@@ -538,7 +542,7 @@ function NewTaskForm({
             className={inputCls}
             type="number"
             inputMode="numeric"
-            min={0}
+            min={1}
             max={200}
             value={weight}
             onChange={(e) => setWeight(e.target.value)}

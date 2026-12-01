@@ -44,7 +44,7 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
   const [assignment, setAssignment] = useState<typeof assignments[number]['value']>('self')
   const [other, setOther] = useState('')
   const [firstParticipant, setFirstParticipant] = useState(profile.id)
-  const [weight, setWeight] = useState('0')
+  const [weight, setWeight] = useState('4')
   const [date, setDate] = useState(today)
   const [time, setTime] = useState('')
   const [error, setError] = useState('')
@@ -60,7 +60,7 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
     const mode = assignment === 'together' ? 'together' : 'self'
     const task: Omit<NewPersonalTask, 'id'> = {
       title: title.trim(), description: description.trim(), category, image, mode, date, time: time || null,
-      assignee, weight: mode === 'together' && canSetReward ? Number(weight) : 0,
+      assignee, weight: canSetReward ? Number(weight) : 4,
     }
     try {
       const key = JSON.stringify(task)
@@ -134,19 +134,19 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
             </div>
             <p className="mt-2 text-xs text-mist-300">
               {assignments.find(({ value }) => value === assignment)?.hint}
-              {assignment !== 'together' && ' За дело монеты не начисляются.'}
+              {assignment !== 'together' && ' Награда начисляется после подтверждения Папой.'}
             </p>
           </fieldset>
           {assignment === 'other' && <TaskAssigneeField value={other} setValue={setOther} memberId={profile.id} otherOnly />}
           {assignment === 'together' && (
             <TaskAssigneeField value={firstParticipant} setValue={setFirstParticipant} memberId={profile.id} together />
           )}
-          {assignment === 'together' && canSetReward && (
+          {canSetReward ? (
             <label className="block text-sm">
-              Монет каждому участнику
-              <input className={field} type="number" min={0} max={200} step={1} value={weight} onChange={(event) => setWeight(event.target.value)} />
+              {assignment === 'together' ? 'Монет каждому участнику' : 'Награда в монетах'}
+              <input className={field} type="number" required min={1} max={200} step={1} value={weight} onChange={(event) => setWeight(event.target.value)} />
             </label>
-          )}
+          ) : <p className="text-sm text-mist-300">Награда · 4 монеты. Папа может изменить оценку.</p>}
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={!canSubmit}>

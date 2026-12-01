@@ -67,6 +67,7 @@ async function applyAll() {
     await apply('0020_personal_reminders.sql')
     await apply('0021_team_achievements.sql')
     await apply('0022_family_comparison_categories.sql')
+    await apply('0023_priced_tasks_editing.sql')
     return
   }
 
@@ -181,7 +182,7 @@ try {
 
   // ── задача «долг» и проверка родителем ──────────────────────────────────
   const duty = await one(
-    `select public.create_oneoff_assignment('Своя посуда', $1, 0, 'кухня', null, 'auto') as id`,
+    `insert into public.assignments(family_id,assignee_id,title,kind,weight,source) values('11111111-1111-1111-1111-111111111111',$1,'Старое личное дело','duty',0,'manual') returning id`,
     [PAPA],
   )
   const dutyDone = await one(`select public.complete_assignment($1) as r`, [duty.id])
@@ -684,13 +685,16 @@ try {
   await db.query('set role authenticated')
   await asUser(ALYOSHA_USER)
   const initialCoins = (await one('select public.my_profile() as profile')).profile.coins
+  await db.query('reset role')
+  await db.query('update public.family_economy set starts_on=current_date+1 where family_id=$1',[FAMILY])
+  await db.query('set role authenticated')
   const own = await one(createPersonal, personalToday)
   const future = await one(createPersonal, personalPlan)
   const personalList = (await one('select public.my_today(null) as items')).items
   const ownEntry = personalList.find((task) => task.id === own.id)
-  check('Лёша сохраняет личное дело с иллюстрацией и без награды',
+  check('Лёша сохраняет личное дело с иллюстрацией и оценкой 4',
     ownEntry?.title === 'Полить цветы' && ownEntry.task_image === 'garden' && ownEntry.personal_work_mode === 'self'
-    && ownEntry.mine && !ownEntry.in_pool && ownEntry.weight === 0 && ownEntry.due_at === null)
+    && ownEntry.mine && !ownEntry.in_pool && ownEntry.weight === 4 && ownEntry.due_at === null)
   check('повтор отправки возвращает то же дело, подмена параметров отклоняется',
     (await one(createPersonal, personalToday)).id === own.id
     && await denied(createPersonal, [personalToday[0], 'Другое название', ...personalToday.slice(2)], 'personal_task_conflict'))
@@ -725,7 +729,10 @@ try {
     && !(await one('select public.admin_queue() as q')).q.submitted.some((task) => task.id === own.id))
   await asUser(PAPA_USER)
   const approvedPersonal = (await one('select public.approve_assignment($1) as done', [own.id])).done
-  check('Папа подтверждает личное дело без награды', approvedPersonal.status === 'approved' && approvedPersonal.coins === 0)
+  check('Папа подтверждает личное дело с наградой', approvedPersonal.status === 'approved' && approvedPersonal.coins === 4)
+  await db.query('reset role')
+  await db.query('update public.family_economy set starts_on=$1 where family_id=$2',[week.first,FAMILY])
+  await db.query('set role authenticated')
   const papaTask = await one(createPersonal, ['93000000-0000-4000-8000-000000000005', ...personalToday.slice(1)])
   const helpList = (await one('select public.admin_personal_help() as items')).items
   const request = helpList.find((task) => task.id === future.id)
@@ -751,8 +758,8 @@ try {
   const teamInput = ['93000000-0000-4000-8000-000000000011', 'Совместное дело', null, 'дом', 'home', 'together', week.today, null, ALYOSHA, 7]
   await db.query('set role authenticated')
   await asUser(ALYOSHA_USER)
-  check('участник не может назначить себе монеты', await denied(createFamily, teamInput, 'team_reward_owner_only'))
-  const handoff = await one(createFamily, ['93000000-0000-4000-8000-000000000012', 'Передать задание', null, 'дом', 'home', 'self', week.today, null, PAPA, 0])
+  check('участник не может назначить себе монеты', await denied(createFamily, teamInput, 'task_reward_owner_only'))
+  const handoff = await one(createFamily, ['93000000-0000-4000-8000-000000000012', 'Передать задание', null, 'дом', 'home', 'self', week.today, null, PAPA, 4])
   await asUser(PAPA_USER)
   check('назначенное дело видно выбранному исполнителю',
     (await one('select public.my_today(null) as list')).list.some((task) =>
@@ -945,8 +952,8 @@ try {
   check('сравнение скрывает чужую семью и удалённых участников',
     !(await one('select public.family_comparison() as r')).r.some((person) =>
       person.login === 'comparison_outsider' || person.id === badgeAssignee.id))
-  const yard = await one(createFamily,['93000000-0000-4000-8000-000000000022','Дело на участке',null,'участок','yard','self',week.today,null,PAPA,0])
-  const shop = await one(createFamily,['93000000-0000-4000-8000-000000000023','Дело в магазине',null,'магазин','shop','self',week.today,null,PAPA,0])
+  const yard = await one(createFamily,['93000000-0000-4000-8000-000000000022','Дело на участке',null,'участок','yard','self',week.today,null,PAPA,4])
+  const shop = await one(createFamily,['93000000-0000-4000-8000-000000000023','Дело в магазине',null,'магазин','shop','self',week.today,null,PAPA,4])
   const categoryTasks = (await one('select public.my_today(null) as r')).r
   check('Участок и Магазин сохраняются с новыми пиктограммами',
     categoryTasks.some((task) => task.id === yard.id && task.category === 'участок' && task.task_image === 'yard')
@@ -956,6 +963,37 @@ try {
   check('сравнение доступно только после входа',
     await denied('select public.family_comparison()',[],'permission denied'))
   await db.query('reset role')
+
+  await asUser(PAPA_USER)
+  await db.query('set role authenticated')
+  check('нельзя создать новое дело с нулевой оценкой',
+    await denied(createFamily,['93000000-0000-4000-8000-000000000024','Нулевое дело',null,'дом','home','self',week.today,null,PAPA,0],'invalid_personal_task'))
+  check('разовая задача в админке тоже требует положительную оценку',
+    await denied("select public.create_oneoff_assignment('Нулевое', $1, 0, 'дом', null, 'review')",[PAPA],'task_reward_required'))
+  await db.query('reset role')
+  const pricingTask = await one(
+    "insert into public.assignments(family_id,assignee_id,created_by,title,kind,weight,approval,personal_work_mode,status,due_date,submitted_at) values($1,$2,$2,'Дело для оценки','duty',0,'review','self','submitted',$3,now()) returning id",
+    [FAMILY,MAMA,week.today])
+  await asUser(PAPA_USER)
+  const updateDetails = 'select public.update_family_task_details($1,$2,$3,$4,$5,$6,$7,$8,$9)'
+  await one(updateDetails,[pricingTask.id,'Оценённое дело','Описание','магазин','shop',week.today,null,MAMA,4])
+  const details = (await one('select public.task_edit_details($1) as r',[pricingTask.id])).r
+  check('Папа редактирует чужое дело на проверке и ставит цену',
+    details.title === 'Оценённое дело' && details.category === 'магазин' && details.weight === 4 && details.kind === 'quest')
+  await asUser(mamaUser)
+  check('автор не меняет награду и не редактирует дело на проверке',
+    await denied(updateDetails,[pricingTask.id,'Оценённое дело','Описание','магазин','shop',week.today,null,MAMA,8],'not_pending'))
+  await asUser(PAPA_USER)
+  const priceApproval = (await one('select public.approve_assignment($1) as r',[pricingTask.id])).r
+  check('после оценки Папой личное дело начисляет монеты',priceApproval.coins > 0 && priceApproval.coins <= 4)
+  check('повтор одобрения не начисляет монеты повторно',
+    await denied('select public.approve_assignment($1)',[pricingTask.id],'not_awaiting'))
+  await one(updateDetails,[pricingTask.id,'Уточнённое название','Описание','магазин','shop',week.today,null,MAMA,4])
+  check('цену закрытого дела нельзя переписать',
+    await denied(updateDetails,[pricingTask.id,'Уточнённое название','Описание','магазин','shop',week.today,null,MAMA,8],'completed_task_reward_locked'))
+  await db.query('reset role')
+  check('оценка и одобрение дают одну запись журнала',
+    (await one("select count(*)::int as n from public.ledger where ref_id=$1 and kind='award'",[pricingTask.id])).n === 1)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

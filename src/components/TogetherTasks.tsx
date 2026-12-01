@@ -119,7 +119,7 @@ function TeamRewardForm({ task, onClose }: { task: TogetherTask; onClose: () => 
     <form className="space-y-2" onSubmit={(event) => void submit(event)}>
       <label className="block text-sm">
         Монет каждому участнику
-        <input className="ml-2 w-20 rounded-lg border border-white/20 bg-ink-950 px-2 py-1" type="number" required min={0} max={200} value={weight} onChange={(event) => setWeight(event.target.value)} />
+        <input className="ml-2 w-20 rounded-lg border border-white/20 bg-ink-950 px-2 py-1" type="number" required min={1} max={200} value={weight} onChange={(event) => setWeight(event.target.value)} />
       </label>
       {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
       <div className="flex gap-2">

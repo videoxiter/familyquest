@@ -34,6 +34,10 @@ import type {
 const LOGIN_DOMAIN = 'family.local'
 
 const ERROR_TEXT: [string, string][] = [
+  ['task_reward_required', 'Награда за дело должна быть не меньше 1 монеты'],
+  ['task_reward_owner_only', 'Награду за дело может менять только Папа'],
+  ['submitted_task_assignee_locked', 'Дело уже на проверке. Сначала верни его на доработку для смены исполнителя'],
+  ['completed_task_reward_locked', 'Дело уже закрыто. Можно изменить название, описание, категорию и картинку'],
   ['invalid_reminder_title', 'Напиши, о чём напомнить'],
   ['invalid_reminder_time', 'Выбери дату и время в будущем'],
   ['too_many_reminders', 'Сначала заверши или удали одно из 100 напоминаний'],
@@ -250,9 +254,10 @@ export async function createPersonalTask(task: NewPersonalTask): Promise<string>
   }
   return ensure(result) as string
 }
-export const editFamilyTask = (task: TaskRouteUpdate) => rpc<null>('edit_family_task', {
+export const editFamilyTask = (task: TaskRouteUpdate) => rpc<null>('update_family_task_details', {
+  p_title: task.title, p_category: task.category, p_image: task.image,
   p_id: task.id, p_description: task.description, p_date: task.date, p_time: task.time,
-  p_assignee: task.assignee, p_weight: null,
+  p_assignee: task.assignee, p_weight: task.weight,
 })
 export const changeTeamParticipation = (input: { id: string; action: 'join' | 'finish' | 'leave' }) =>
   rpc<CompleteResult>('change_team_participation', { p_id: input.id, p_action: input.action })
