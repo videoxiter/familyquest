@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { signOut } from '../lib/api'
 import { SoundSettings } from '../components/SoundSettings'
+import { ExpeditionFlag } from '../components/LevelStyle'
+import { frameStyle } from '../components/LevelEmblem'
 import {
   currentSubscription,
   disablePush,
@@ -10,13 +12,14 @@ import {
   pushSupported,
   sendTestPush,
 } from '../lib/push'
-import { useAchievements } from '../lib/queries'
+import { useAchievements, useLevelStyle } from '../lib/queries'
 import type { Profile } from '../lib/types'
 import { Avatar, Badge, Button, Card, ProgressBar, SectionTitle, Spinner } from '../components/ui'
 
 export default function Progress() {
   const me = useOutletContext<Profile>()
   const achievements = useAchievements(me.id)
+  const style = useLevelStyle(me.id)
 
   const [pushOn, setPushOn] = useState<boolean | null>(null)
   const [pushBusy, setPushBusy] = useState(false)
@@ -61,7 +64,7 @@ export default function Progress() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Мой прогресс</h1>
-      <Card>
+      <Card className={frameStyle(me.level.idx)} data-profile-frame={style.data?.selected.frame}>
         <div className="flex items-center gap-3">
           <Avatar emoji={me.emoji} color={me.color} src={me.avatar_url} size="lg" />
           <div className="min-w-0">
@@ -71,6 +74,7 @@ export default function Progress() {
               {me.age !== null ? ` · ${me.age} лет` : ''}
             </div>
           </div>
+          <ExpeditionFlag code={style.data?.selected.flag} />
         </div>
 
         <Link to="/levels" className="mt-4 block rounded-lg focus-visible:outline focus-visible:outline-accent">

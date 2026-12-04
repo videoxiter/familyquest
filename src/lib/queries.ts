@@ -25,6 +25,7 @@ import {
 } from './api'
 import type { Camp } from './types'
 import type { RouteBallot, RoutePostcard, RouteTheme } from './routeThemes'
+import type { LevelStyle, LevelStyleSelection, StyleKind } from './levelStyle'
 
 export function useProfile(enabled = true) {
   return useQuery({
@@ -142,6 +143,31 @@ export function useHelpBoard() {
 
 export function useLevels() {
   return useQuery({ queryKey: ['levels'], queryFn: levels, staleTime: Infinity })
+}
+
+export function useLevelStyle(memberId: string) {
+  return useQuery({ queryKey: ['level-style', memberId], queryFn: () => rpc<LevelStyle>('my_level_style') })
+}
+
+export function useSaveLevelStyle(memberId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ kind, code }: { kind: StyleKind; code: string | null }) =>
+      rpc<LevelStyleSelection>('set_my_level_style', { p_kind: kind, p_code: code }),
+    onSuccess: selected => {
+      client.setQueryData<LevelStyle>(['level-style', memberId], old => old ? { ...old, selected } : undefined)
+      void client.invalidateQueries({ queryKey: ['family-level-styles'] })
+    },
+    onError: () => { void client.invalidateQueries({ queryKey: ['level-style', memberId] }) },
+  })
+}
+
+export function useFamilyLevelStyles(memberId: string) {
+  return useQuery({
+    queryKey: ['family-level-styles', memberId],
+    queryFn: () => rpc<Record<string, LevelStyleSelection>>('family_level_styles'),
+    refetchInterval: 30_000,
+  })
 }
 
 export function useAchievements(memberId: string | null) {

@@ -51,6 +51,76 @@
 .camp-news-hero { overflow: hidden; border: 1px solid #8a653d; border-radius: 1rem; background: #182b44; }
 .camp-news-hero .camp-news-art { aspect-ratio: 2.4; border-radius: 0; }
 .camp-news-example { border-radius: 0.75rem; background: #182b44; padding: 0.8rem; }
+
+.expedition-flag {
+  display: inline-grid;
+  flex: none;
+  width: 1.65rem;
+  height: 2rem;
+  place-items: start center;
+  padding-top: 0.21rem;
+  color: #fff3cc;
+  background: linear-gradient(140deg, #446975, #213949);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 77%, 0 100%);
+  box-shadow: inset 0 0 0 2px #eac889b5;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+.expedition-flag[data-flag-style="flag_pine"] { background: linear-gradient(140deg, #37694f, #122e26); }
+.expedition-flag[data-flag-style="flag_compass"] { background: linear-gradient(140deg, #36529d, #223252); }
+.expedition-flag[data-flag-style="flag_captain"] { background: linear-gradient(140deg, #a7583b, #5d2528); }
+.camp-scene-flag { position: absolute; top: 0; right: 0.9rem; }
+.camp-scene-flag .expedition-flag { width: 2.8rem; height: 3.6rem; padding-top: 0.52rem; font-size: 1.5rem; transform-origin: top center; }
+
+[data-profile-frame="frame_copper"] { --profile-trim: #f3a978; --profile-shade: #a6553f; }
+[data-profile-frame="frame_jade"] { --profile-trim: #a4e0ae; --profile-shade: #45876d; }
+[data-profile-frame="frame_sapphire"] { --profile-trim: #9cceff; --profile-shade: #435cba; }
+[data-profile-frame="frame_silver"] { --profile-trim: #e4edff; --profile-shade: #818da8; }
+[data-profile-frame="frame_gold"] { --profile-trim: #ffe297; --profile-shade: #c28137; }
+[data-profile-frame] {
+  border-color: var(--profile-trim, #91a6bd);
+  box-shadow: inset 0 0 0 2px var(--profile-shade, #304969);
+}
+.level-style-sample {
+  position: relative;
+  display: inline-grid;
+  width: 2.55rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--profile-trim, #506887);
+  border-radius: 0.42rem;
+  background: #152841;
+}
+.level-style-frame-mark { color: var(--profile-trim, #91a6bd); }
+.camp-style-lights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.85;
+  mix-blend-mode: screen;
+}
+[data-camp-style="camp_lantern"] .camp-style-lights {
+  background: radial-gradient(ellipse at 18% 63%, #ffb84dae, transparent 28%),
+    radial-gradient(ellipse at 92% 61%, #ffd7839e, transparent 30%);
+}
+[data-camp-style="camp_aurora"] .camp-style-lights {
+  inset: 0 0 36%;
+  background: repeating-linear-gradient(110deg, transparent 0 20px, #43d6a64f 36px, #9cf0be77 47px, transparent 62px);
+  mask-image: radial-gradient(ellipse at 55% 22%, black, transparent 68%);
+}
+[data-camp-style="camp_stars"] .camp-style-lights {
+  background: radial-gradient(circle at 16% 18%, #fff2bd 1px, transparent 3px),
+    radial-gradient(circle at 70% 31%, #9ed5ff 1px, transparent 3px);
+  background-size: 57px 31px, 71px 47px;
+  mask-image: linear-gradient(black, transparent 62%);
+}
+@keyframes camp-flag-sway { 50% { transform: skewX(4deg); } }
+@keyframes camp-style-shimmer { 50% { opacity: 0.42; } }
+
 .push-mode-option {
   display: flex;
   align-items: flex-start;
@@ -225,6 +295,8 @@
 @keyframes route-starlight { 50% { opacity: 0.22; } }
 
 @media (prefers-reduced-motion: no-preference) {
+  .camp-scene-flag .expedition-flag { animation: camp-flag-sway 5s ease-in-out infinite; }
+  .camp-style-lights { animation: camp-style-shimmer 5.2s ease-in-out infinite; }
   .camp-news-glow { animation: camp-firelight 3.2s ease-in-out infinite; }
   .winter-camp-snow { animation: camp-snowfall 18s linear infinite; }
   .winter-camp-fire { animation: camp-firelight 2.3s ease-in-out infinite; }

@@ -1,13 +1,15 @@
 import { Link, useOutletContext } from 'react-router-dom'
 import { FrameProgress, LevelList } from '../components/LevelProgress'
+import { LevelWardrobe } from '../components/LevelStyle'
 import { Card } from '../components/ui'
-import { useAchievements, useLevels } from '../lib/queries'
+import { useAchievements, useLevels, useLevelStyle } from '../lib/queries'
 import type { Profile } from '../lib/types'
 
 export default function Levels() {
   const me = useOutletContext<Profile>()
   const catalog = useLevels()
   const achievements = useAchievements(me.id)
+  const style = useLevelStyle(me.id)
 
   return (
     <div className="space-y-4">
@@ -16,7 +18,10 @@ export default function Levels() {
       <Link to="/progress/history" className="inline-block text-sm text-accent underline">История прогресса</Link>
       {catalog.error && <p role="alert" className="text-sm text-amber-200">Не удалось загрузить уровни.</p>}
       {catalog.isLoading && <p role="status">Загрузка…</p>}
-      {catalog.data && <FrameProgress catalog={catalog.data} xp={me.xp_total} />}
+      {catalog.data && <FrameProgress catalog={catalog.data} xp={me.xp_total} frame={style.data?.selected.frame} />}
+      {style.isLoading && <p role="status" className="text-sm text-mist-300">Загружаем оформление…</p>}
+      {style.isError && <p role="alert" className="text-sm text-amber-200">Не удалось загрузить оформление. <button className="min-h-11 underline" onClick={() => void style.refetch()}>Повторить</button></p>}
+      {style.data && <LevelWardrobe profile={me} style={style.data} />}
       <Card>
         <details>
           <summary className="min-h-10 cursor-pointer py-2 font-semibold">Как получить значки</summary>
@@ -46,8 +51,8 @@ export default function Levels() {
         </details>
       </Card>
       {catalog.data && <>
-        <Card><p className="text-sm text-mist-300">За каждый уровень открывается знак. На 5, 10, 15, 20 и 25 уровнях появляется новая рамка в профиле.</p></Card>
-        <LevelList catalog={catalog.data} xp={me.xp_total} />
+        <h2 className="text-xl font-semibold">Карта уровней</h2>
+        <LevelList catalog={catalog.data} xp={me.xp_total} rewards={style.data?.catalog ?? []} />
       </>}
     </div>
   )

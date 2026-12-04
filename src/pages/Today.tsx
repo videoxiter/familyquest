@@ -10,7 +10,7 @@ import {
 import { categoryEmoji } from '../lib/categories'
 import { dayLabel, deadlineHint, timeOf } from '../lib/format'
 import { playFeedback, playSound } from '../lib/audio'
-import { useAction, useCamp, useCancelPermission, useHelpBoard, usePlannedTasks, useRewards, useRouteBallot, useToday } from '../lib/queries'
+import { useAction, useCamp, useCancelPermission, useHelpBoard, useLevelStyle, usePlannedTasks, useRewards, useRouteBallot, useToday } from '../lib/queries'
 import type { Profile, Task } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
@@ -31,6 +31,7 @@ export default function Today() {
   const today = useToday()
   const camp = useCamp(me.id)
   const ballot = useRouteBallot(me.id)
+  const style = useLevelStyle(me.id)
   const prizes = useRewards()
   const planned = usePlannedTasks()
   const canSetReward = useCancelPermission(me.role === 'admin').data === true
@@ -103,7 +104,7 @@ export default function Today() {
 
   return (
     <div className="camp-layout">
-      <div className="camp-scene-slot"><RouteArt hero theme={ballot.data?.current_theme ?? 'winter'} /></div>
+      <div className="camp-scene-slot"><RouteArt hero theme={ballot.data?.current_theme ?? 'winter'} style={style.data?.selected} /></div>
       <div className="camp-priority space-y-3">
         {canSetReward && <CampReview profile={me} />}
         <Card className="camp-panel space-y-3">
@@ -136,6 +137,7 @@ export default function Today() {
         {goal ? 'Сменить цель в призах' : camp.data?.goal_id && prizes.isSuccess ? 'Цель недоступна · выбрать другую' : 'Выбрать приз для накопления'}
       </Link>
       <RouteVote memberId={me.id} ballot={ballot.data} failed={ballot.isError} />
+      <Link to="/levels" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Моё оформление</Link>
       <Link to="/family" className="inline-block text-sm text-accent underline">Сравнение семьи</Link>
       <Card className="anim-fade-up anim-glow">
         <div className="mb-2 flex items-baseline justify-between">

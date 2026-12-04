@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { TaskArtwork } from '../components/TaskArtwork'
+import { LevelStyleArt } from '../components/LevelStyle'
 import { NewsArt } from '../components/WhatsNewBanner'
 import { Card } from '../components/ui'
 
@@ -11,34 +11,34 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Проверка дел теперь в Лагере, а уведомления можно настроить под себя.</p>
+          <p className="text-sm text-mist-300">Собирай оформление лагеря, флажки и рамки профиля, пока растёт твой опыт.</p>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="camp-panel space-y-3">
-          <h2 className="text-lg font-semibold">Проверка дел для Папы</h2>
+          <h2 className="text-lg font-semibold">Как открыть награду</h2>
           <ol className="list-decimal space-y-2 pl-5 text-sm text-mist-300">
-            <li>Открой «Сегодня» и найди «На проверку Папе».</li>
-            <li>Посмотри, кто сделал дело, кто помогал и сколько монет получит каждый. Если дел несколько, нажми «Показать все дела».</li>
-            <li>Нажми «Одобрить». Если нужно исправить дело, нажми «Вернуть» и напиши, что поправить.</li>
+            <li>Зайди в «Прогресс» и нажми «Карта уровней».</li>
+            <li>На карте посмотри, что открывается на каждом уровне и сколько опыта осталось.</li>
+            <li>Когда наберёшь нужный опыт, награда появится в списке «Моё оформление».</li>
           </ol>
           <figure className="camp-news-example flex items-start gap-3">
-            <TaskArtwork image="dishes" />
-            <figcaption className="text-sm"><strong className="block">Помыть посуду</strong>
-              <span className="text-mist-300">Исполнитель · 5 монет<br />Помощник · 3 монеты</span>
+            <LevelStyleArt reward={{ kind: 'flag', code: 'flag_first' }} />
+            <figcaption className="text-sm"><strong className="block">Флажок «Первая тропа»</strong>
+              <span className="text-mist-300">Открывается на 2 уровне.</span>
             </figcaption>
           </figure>
-          <Link to="/today" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть Лагерь</Link>
+          <Link to="/levels" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть карту уровней</Link>
         </Card>
         <Card className="camp-panel space-y-3">
-          <h2 className="text-lg font-semibold">Меньше уведомлений, если хочется</h2>
-          <p className="text-sm text-mist-300">Открой шестерёнку, найди «Уведомления семьи» и выбери, что получать. Выбор сохраняется сразу.</p>
+          <h2 className="text-lg font-semibold">Как выбрать оформление</h2>
+          <p className="text-sm text-mist-300">В «Моём оформлении» выбери открытый вариант. Он сохранится в аккаунте. Менять оформление можно сколько угодно, монеты не тратятся.</p>
           <dl className="space-y-2 text-sm text-mist-300">
-            <div><dt className="font-semibold text-mist-100">Все действия</dt><dd>Каждое игровое событие приходит сразу.</dd></div>
-            <div><dt className="font-semibold text-mist-100">Только важные</dt><dd>Назначения, проверка твоих дел, Красная кнопка и твои призы.</dd></div>
-            <div><dt className="font-semibold text-mist-100">Сводка за день</dt><dd>Одно сообщение около 20:00 по времени семьи, если были события.</dd></div>
+            <div><dt className="font-semibold text-mist-100">Оформление лагеря</dt><dd>Фонари, сияние или звёзды появятся поверх сцены, которую выбрала семья.</dd></div>
+            <div><dt className="font-semibold text-mist-100">Флажок</dt><dd>Виден в Лагере и на твоей странице.</dd></div>
+            <div><dt className="font-semibold text-mist-100">Рамка профиля</dt><dd>Оформляет карточку профиля, сохраняя твой аватар.</dd></div>
           </dl>
-          <Link to="/settings" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть настройки</Link>
+          <Link to="/today" className="inline-flex min-h-11 items-center text-accent hover:underline">Посмотреть Лагерь</Link>
         </Card>
       </div>
     </section>

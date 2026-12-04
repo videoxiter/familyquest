@@ -4,16 +4,20 @@ import { REWARD_PERIODS } from '../lib/rewardPeriods'
 import { ROUTE_THEMES, type RouteTheme } from '../lib/routeThemes'
 import type { Reward, RewardPeriodProgress } from '../lib/types'
 import { RewardArtwork } from './RewardArtwork'
+import { ExpeditionFlag } from './LevelStyle'
+import type { LevelStyleSelection } from '../lib/levelStyle'
 import { Card, ProgressBar } from './ui'
 
-export function RouteArt({ theme, hero = false }: { theme: RouteTheme; hero?: boolean }) {
+export function RouteArt({ theme, hero = false, style }: { theme: RouteTheme; hero?: boolean; style?: LevelStyleSelection }) {
   const art = ROUTE_THEMES[theme]
   const Frame = hero ? 'div' : 'span'
   return (
-    <Frame className={hero ? 'winter-camp-scene' : 'route-art'} data-route-theme={theme}>
+    <Frame className={hero ? 'winter-camp-scene' : 'route-art'} data-route-theme={theme} data-camp-style={style?.camp}>
       <img src={art.image} alt="" width="960" height="640" loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : 'auto'} />
       <span className="winter-camp-fire" aria-hidden="true" />
       <span className="winter-camp-snow" aria-hidden="true" />
+      {style?.camp && <span className="camp-style-lights" aria-hidden="true" />}
+      {style?.flag && <span className="camp-scene-flag"><ExpeditionFlag code={style.flag} /></span>}
       {hero && <div className="winter-camp-title">
         <p>Семейная экспедиция</p>
         <h1>{art.title}</h1>

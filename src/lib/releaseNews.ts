@@ -1,5 +1,5 @@
 export const RELEASE_NEWS = {
-  id: 'camp-review-push',
-  title: 'Проверка дел прямо из Лагеря и выбор семейных уведомлений.',
-  illustration: './art/expedition-news.webp',
+  id: 'level-style',
+  title: 'На карте уровней появились оформление лагеря, флажки и рамки профиля.',
+  illustration: './art/level-style-news.webp',
 } as const

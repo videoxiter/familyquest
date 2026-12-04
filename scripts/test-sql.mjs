@@ -76,6 +76,7 @@ async function applyAll() {
     await apply('0029_family_route_album.sql')
     await apply('0030_camp_quick_review.sql')
     await apply('0031_family_push_preferences.sql')
+    await apply('0032_level_style.sql')
     return
   }
 
@@ -1225,6 +1226,45 @@ try {
   check('участник не может отправить семейное объявление от имени сайта',
     await denied(announce,[FAMILY],'permission denied'))
   await db.query('reset role')
+
+  await asUser(PAPA_USER)
+  const styleThreshold = (await one('select xp_threshold from public.levels where idx=5')).xp_threshold
+  await db.query('update public.members set xp_total=$1 where id=$2',[styleThreshold - 1,PAPA])
+  const outsiderStyleId = (await one("select id from public.members where login='comparison_outsider'")).id
+  const styleBefore = await one('select coins,avatar_url from public.members where id=$1',[PAPA])
+  const styleSql = 'select public.set_my_level_style($1,$2) as selected'
+  await db.query('set role authenticated')
+  const levelStyle = (await one('select public.my_level_style() as style')).style
+  check('карта использует реальные пороги уровней для всех трёх видов оформления',
+    new Set(levelStyle.catalog.map(item=>item.kind)).size === 3
+    && levelStyle.catalog.some(item=>item.code==='frame_copper' && item.level===5 && item.xp_required===styleThreshold))
+  check('до порога и в чужой категории награду применить нельзя',
+    await denied(styleSql,['frame','frame_copper'],'ещё не открыто')
+    && await denied(styleSql,['frame','flag_first'],'ещё не открыто')
+    && await denied('select public.effective_level_style($1)',[PAPA],'permission denied'))
+  await db.query('reset role')
+  await db.query('update public.members set xp_total=$1 where id=$2',[styleThreshold,PAPA])
+  await db.query('set role authenticated')
+  await one(styleSql,['camp','camp_lantern'])
+  await one(styleSql,['flag','flag_first'])
+  const chosen = (await one(styleSql,['frame','frame_copper'])).selected
+  check('на точном пороге открывается рамка, три элемента сохраняются независимо',
+    chosen.frame==='frame_copper' && chosen.flag==='flag_first' && chosen.camp==='camp_lantern')
+  await asUser(ALYOSHA_USER)
+  const sharedStyles = (await one('select public.family_level_styles() as styles')).styles
+  check('семье видны флаг и рамка, но не личный лагерь и не участники другой семьи',
+    sharedStyles[PAPA]?.frame==='frame_copper' && sharedStyles[PAPA]?.flag==='flag_first'
+    && !Object.hasOwn(sharedStyles[PAPA],'camp') && !Object.hasOwn(sharedStyles,outsiderStyleId)
+    && (await one('select public.my_level_style() as style')).style.selected.frame===undefined)
+  check('таблица выбора закрыта для прямой записи',
+    await denied("insert into public.member_level_style(member_id,kind,code) values($1,'frame','frame_gold')",[PAPA],'permission denied'))
+  await asUser(PAPA_USER)
+  const resetStyle = (await one(styleSql,['flag',null])).selected
+  await db.query('reset role')
+  const styleAfter = await one('select coins,avatar_url from public.members where id=$1',[PAPA])
+  check('можно снять флажок без смены других наград, монет и аватара',
+    resetStyle.flag===undefined && resetStyle.frame==='frame_copper' && resetStyle.camp==='camp_lantern'
+    && styleBefore.coins===styleAfter.coins && styleBefore.avatar_url===styleAfter.avatar_url)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

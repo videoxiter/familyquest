@@ -3,9 +3,10 @@ import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { frameStyle, LevelEmblem } from '../components/LevelEmblem'
 import { FrameProgress } from '../components/LevelProgress'
+import { ExpeditionFlag } from '../components/LevelStyle'
 import { Avatar, Button, Card, Empty } from '../components/ui'
 import { prettyError, rpc } from '../lib/api'
-import { useLevels, useRewards } from '../lib/queries'
+import { useFamilyLevelStyles, useLevels, useRewards } from '../lib/queries'
 import type { Profile } from '../lib/types'
 
 type Member = {
@@ -33,6 +34,8 @@ type Action =
   | { kind: 'prize'; id: string }
 
 export default function Family() {
+  const me = useOutletContext<Profile>()
+  const styles = useFamilyLevelStyles(me.id)
   const directory = useQuery({
     queryKey: ['family-comparison'], queryFn: () => rpc<ComparisonMember[]>('family_comparison'),
     refetchInterval: 30_000,
@@ -57,13 +60,14 @@ export default function Family() {
       {directory.isLoading && <p role="status">Загрузка…</p>}
       {directory.isSuccess && people.length === 0 && <Empty>Участники семьи пока не найдены.</Empty>}
       {people.map((person) => (
-          <Card key={person.id} className={'space-y-3 ' + frameStyle(person.level)}>
+          <Card key={person.id} className={'space-y-3 ' + frameStyle(person.level)} data-profile-frame={styles.data?.[person.id]?.frame}>
             <Link className="flex items-center gap-3 rounded-lg focus-visible:outline focus-visible:outline-accent" to={'/family/' + encodeURIComponent(person.login)}>
               <Avatar emoji={person.emoji} color={person.color} src={person.avatar_url} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="break-words font-semibold text-accent underline">{person.display_name}</p>
                 <p className="text-xs text-mist-300">{person.level} уровень · {catalog.data?.find((level) => level.idx === person.level)?.name}</p>
               </div>
+              <ExpeditionFlag code={styles.data?.[person.id]?.flag} />
               <LevelEmblem level={person.level} />
             </Link>
             <dl className="grid grid-cols-3 gap-x-2 gap-y-3 text-center">
@@ -96,6 +100,7 @@ export function FamilyMember() {
 
 function MemberDetails({ login }: { login: string }) {
   const me = useOutletContext<Profile>()
+  const styles = useFamilyLevelStyles(me.id)
   const directoryEntry = useQuery({ queryKey: ['family-member', login], queryFn: () => rpc<MemberPage | null>('family_profile', { p_login: login }) })
   const catalog = useLevels()
   const rewards = useRewards()
@@ -144,11 +149,12 @@ function MemberDetails({ login }: { login: string }) {
       {directoryEntry.isLoading && <p role="status">Загрузка…</p>}
       {person === null && <Empty>Участник не найден.</Empty>}
       {person && <>
-        <div className="flex items-center gap-3">
+        <Card className={'flex items-center gap-3 ' + frameStyle(person.level)} data-profile-frame={styles.data?.[person.id]?.frame}>
           <Avatar emoji={person.emoji} color={person.color} src={person.avatar_url} />
           <h1 className="min-w-0 break-words text-2xl font-bold">{person.display_name}</h1>
-        </div>
-        {catalog.data && <FrameProgress catalog={catalog.data} xp={person.xp_total} />}
+          <ExpeditionFlag code={styles.data?.[person.id]?.flag} />
+        </Card>
+        {catalog.data && <FrameProgress catalog={catalog.data} xp={person.xp_total} frame={styles.data?.[person.id]?.frame} />}
         <Card className="space-y-3">
           <h2 className="font-semibold">Лайки и пожелания</h2>
           {person.id !== me.id ? <>
