@@ -1,8 +1,18 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { RELEASE_NEWS } from '../lib/releaseNews'
+import { RouteSceneMotion } from './RouteSceneMotion'
 
 export function NewsArt() {
+  if (RELEASE_NEWS.scene) return (
+    <span className="camp-news-art" data-route-theme={RELEASE_NEWS.scene}>
+      <span className="route-scene-panel">
+        <img src={RELEASE_NEWS.illustration} width="960" height="640" alt="" />
+        <RouteSceneMotion theme={RELEASE_NEWS.scene} />
+      </span>
+      <span className="route-atmosphere" aria-hidden="true" />
+    </span>
+  )
   return (
     <span className="camp-news-art">
       <img src={RELEASE_NEWS.illustration} width="840" height="560" alt="" />

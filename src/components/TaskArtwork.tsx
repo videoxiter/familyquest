@@ -27,12 +27,30 @@ export const TASK_ART = {
   shop: { label: 'Магазин', path: 'M2 3h3l3 13h11l3-9H6M9 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm11 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM10 10h8m-7 3h6' },
 } satisfies Record<TaskImage, { label: string; path: string }>
 
+const taskEffects: Record<TaskImage, { shape: string; motion: 'rise' | 'sweep' | 'spark' | 'spin' }> = {
+  home: { shape: 'M8 13h2v2H8zm6 0h2v2h-2z', motion: 'spark' },
+  dishes: { shape: 'M6 4h.01M10 2h.01M16 4h.01M13 5h.01', motion: 'rise' },
+  cooking: { shape: 'M7 7c-3-2 2-3-1-5m6 5c-3-2 2-3-1-5m6 5c-3-2 2-3-1-5', motion: 'rise' },
+  cleaning: { shape: 'M2 19h2m1 3h4m-7 0h.01', motion: 'sweep' },
+  laundry: { shape: 'M13 11.6l1.5 2.4L16 11.6m-2.5 4.8 1.5 2.4 1.4-2.4', motion: 'spin' },
+  trash: { shape: 'M18 5l2-2m-5 1V2m5 5h2', motion: 'spark' },
+  pet: { shape: 'M6 3h.01m6-2h.01m6 2h.01', motion: 'rise' },
+  book: { shape: 'M7 11h2m-2 2h2m6-2h2m-2 2h2', motion: 'sweep' },
+  garden: { shape: 'M6 4c1-1 2-1 3 0m7 1c1-1 2-1 3 0M12 2h.01', motion: 'spark' },
+  family: { shape: 'M12 4c-2-2-4 0 0 3 4-3 2-5 0-3z', motion: 'rise' },
+  paper: { shape: 'm9 15 2 2 4-4', motion: 'sweep' },
+  yard: { shape: 'M3 9c2-1 3-1 4 0m10-4c2-1 3-1 4 0', motion: 'sweep' },
+  shop: { shape: 'M10 5h2m1-3h4m1 3h2', motion: 'spark' },
+}
+
 export function TaskArtwork({ image }: { image: TaskImage }) {
   const art = TASK_ART[image] ?? TASK_ART.home
+  const effect = taskEffects[image] ?? taskEffects.home
   return (
-    <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-indigo-300/25 bg-[#182c48] text-amber-200">
+    <span className="task-illustration inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-indigo-300/25 bg-[#182c48] text-amber-200">
       <svg aria-hidden="true" viewBox="0 0 24 24" className="reward-art-mark size-7" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
         <path d={art.path} />
+        <path className="task-art-effect" data-effect={effect.motion} d={effect.shape} stroke="#bce9ff" />
       </svg>
     </span>
   )

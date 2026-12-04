@@ -13,7 +13,8 @@ export function AwardToast({
       role="status"
       aria-live="polite"
     >
-      <div className="anim-award flex items-center gap-2 rounded-2xl border border-accent/50 bg-ink-800/95 px-4 py-2.5 text-sm shadow-xl">
+      <div className="anim-award task-award-pop flex items-center gap-2 rounded-2xl border border-accent/50 bg-ink-800/95 px-4 py-2.5 text-sm shadow-xl">
+        {award.coins > 0 && <span className="task-award-sparks" aria-hidden="true"><i /><i /><i /></span>}
         <span className="font-semibold text-accent">
           {award.coins > 0 ? `+${award.coins} 🪙` : 'без баллов'}
         </span>

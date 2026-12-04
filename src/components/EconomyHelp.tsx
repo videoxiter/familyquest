@@ -27,6 +27,7 @@ export function RedHelpButton({ id, coins, vouchers }: { id: string; coins: numb
 
   if (!open) return (
     <Button type="button" variant="ghost" onClick={() => setOpen(true)} className="mt-2 w-full border-rose-400/50 text-rose-200">
+      <span className="red-help-beacon" aria-hidden="true" />
       Красная кнопка
     </Button>
   )

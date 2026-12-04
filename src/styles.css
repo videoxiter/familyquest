@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./camp.css";
+@import "./scene-motion.css";
+@import "./illustration-motion.css";
 
 @theme {
   --color-ink-950: #0b0f14;

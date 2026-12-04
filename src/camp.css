@@ -73,6 +73,7 @@
 }
 .camp-news-hero { overflow: hidden; border: 1px solid #8a653d; border-radius: 1rem; background: #182b44; }
 .camp-news-hero .camp-news-art { aspect-ratio: 2.4; border-radius: 0; }
+.camp-news-hero .camp-news-art[data-route-theme] { aspect-ratio: 1.65; }
 .camp-news-example { border-radius: 0.75rem; background: #182b44; padding: 0.8rem; }
 
 .expedition-flag {
@@ -187,29 +188,23 @@
   margin-top: 0.15rem;
 }
 
-.winter-camp-fire {
-  position: absolute;
-  left: 33.6%;
-  top: 76%;
-  width: 16%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: radial-gradient(circle, #ffbc65b3, #ffa14a00 72%);
-  mix-blend-mode: screen;
-  pointer-events: none;
+/* Подпись остаётся справа от очага, чтобы пламя было видно и на телефоне. */
+[data-route-theme="winter"] .winter-camp-title {
+  inset-inline-start: 46%;
+  padding: 1.55rem 0.75rem 0.75rem;
+  isolation: isolate;
+  background: none;
+  text-shadow: 0 1px 5px #07111f;
 }
-
-.winter-camp-snow {
+[data-route-theme="winter"] .winter-camp-title::before {
+  content: "";
   position: absolute;
-  inset: -35% 0 0;
-  pointer-events: none;
-  opacity: 0.5;
-  background-image:
-    radial-gradient(circle at 30% 29%, #edf7ff 1px, transparent 2px),
-    radial-gradient(circle at 68% 71%, #e0edff 1px, transparent 2px),
-    radial-gradient(circle at 83% 19%, #edf7ff 0.5px, transparent 1.5px);
-  background-size: 119px 103px, 157px 113px, 139px 197px;
+  z-index: -1;
+  inset: -0.75rem 0 0 -0.7rem;
+  background: linear-gradient(transparent, #07111f83 43%, #07111fec 95%);
+  mask-image: linear-gradient(to right, transparent, black 28%);
 }
+[data-route-theme="winter"] .winter-camp-title h1 { font-size: clamp(1.48rem, 3.4vw, 2.05rem); }
 
 .route-art {
   display: block;
@@ -218,33 +213,6 @@
   overflow: hidden;
   aspect-ratio: 1.65;
   background: #142945;
-}
-
-[data-route-theme="forest"] .winter-camp-fire {
-  left: 17%;
-  top: 76%;
-  width: 23%;
-  background: radial-gradient(circle, #ffca657d, transparent 70%);
-}
-
-[data-route-theme="space"] .winter-camp-fire {
-  left: 55%;
-  top: 70%;
-  width: 26%;
-}
-
-[data-route-theme="forest"] .winter-camp-snow {
-  inset: -10% 47% 0 0;
-  opacity: 0.62;
-  background-image:
-    radial-gradient(circle at 30% 29%, #ffd772 1px, transparent 3px),
-    radial-gradient(circle at 68% 71%, #ffb750 1px, transparent 3px);
-  mask-image: linear-gradient(transparent 25%, black 70%);
-}
-
-[data-route-theme="space"] .winter-camp-snow {
-  inset: 0 0 48%;
-  mask-image: linear-gradient(black, transparent 95%);
 }
 
 .route-vote-option {
@@ -300,6 +268,7 @@
 }
 
 @media (min-width: 760px) {
+  .camp-news-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; }
   .camp-layout {
     grid-template-columns: minmax(19rem, 0.85fr) minmax(0, 1.15fr);
     grid-template-rows: auto 1fr;
@@ -310,21 +279,14 @@
   .camp-tasks { grid-column: 2; grid-row: 2; }
 }
 
-@keyframes camp-snowfall { to { background-position: 14px 103px, -21px 113px, 11px 197px; } }
 @keyframes camp-firelight { 0%, 100% { opacity: 0.52; scale: 0.92; } 42% { opacity: 0.88; scale: 1.12; } 65% { opacity: 0.64; scale: 1; } }
 @keyframes camp-lantern { from { scale: 0.65; opacity: 0.35; } to { scale: 1; opacity: 1; } }
 @keyframes camp-goal-reveal { from { transform: translateY(3px) rotate(-8deg) scale(0.85); } to { transform: none; } }
-@keyframes route-fireflies { 50% { opacity: 0.3; transform: translate(3%, -4%); } }
-@keyframes route-starlight { 50% { opacity: 0.22; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .camp-scene-flag .expedition-flag { animation: camp-flag-sway 5s ease-in-out infinite; }
   .camp-style-lights { animation: camp-style-shimmer 5.2s ease-in-out infinite; }
   .camp-news-glow { animation: camp-firelight 3.2s ease-in-out infinite; }
-  .winter-camp-snow { animation: camp-snowfall 18s linear infinite; }
-  .winter-camp-fire { animation: camp-firelight 2.3s ease-in-out infinite; }
   .camp-route span[data-lit="true"] { animation: camp-lantern 420ms ease-out both; }
   .camp-goal-art { animation: camp-goal-reveal 440ms ease-out both; }
-  [data-route-theme="forest"] .winter-camp-snow { animation: route-fireflies 6s ease-in-out infinite; }
-  [data-route-theme="space"] .winter-camp-snow { animation: route-starlight 8s ease-in-out infinite; }
 }

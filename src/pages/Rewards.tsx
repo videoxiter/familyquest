@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { prettyError, redeemReward, rpc } from '../lib/api'
 import { playSound } from '../lib/audio'
@@ -33,6 +33,13 @@ export default function Rewards() {
   const redeem = useAction<string, { redemption_id: string; coins_spent: number }>(redeemReward)
   const [flash, setFlash] = useState<string | null>(null)
   const [selected, setSelected] = useState<Reward | null>(null)
+  const [prizeReveal, setPrizeReveal] = useState<{ id: string; title: string; coins: number } | null>(null)
+
+  useEffect(() => {
+    if (!prizeReveal) return
+    const timer = window.setTimeout(() => setPrizeReveal(null), 4200)
+    return () => window.clearTimeout(timer)
+  }, [prizeReveal])
 
   async function changeGoal(reward: Reward) {
     const removing = camp.data?.goal_id === reward.id
@@ -49,8 +56,8 @@ export default function Rewards() {
       const result = await redeem.mutateAsync(reward.id)
       void playSound('prize')
       setSelected(null)
-      setFlash(`«${reward.title}» — ожидает выдачи. Списано ${result.coins_spent} 🪙.`)
-      window.setTimeout(() => setFlash(null), 4000)
+      setFlash(null)
+      setPrizeReveal({ id: result.redemption_id, title: reward.title, coins: result.coins_spent })
     } catch (e) {
       setFlash(prettyError(e))
       window.setTimeout(() => setFlash(null), 4000)
@@ -79,11 +86,26 @@ export default function Rewards() {
       {goal && <SavingsGoal key={goal.id} reward={goal} coins={me.coins} period={periodProgress.find(item => item.period === goal.period_type)} />}
       {camp.isError && <p className="text-sm text-mist-300">Не удалось загрузить цель накопления.</p>}
 
-      <Art src="./art/rewards.webp" alt="" className="mx-auto h-32 w-auto object-contain" />
+      <div className="reward-header-art">
+        <Art src="./art/rewards.webp" alt="" className="size-full object-contain" />
+        <span className="reward-header-glints" aria-hidden="true"><i /><i /><i /></span>
+      </div>
 
       {flash && (
         <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">
           {flash}
+        </div>
+      )}
+      {prizeReveal && (
+        <div key={prizeReveal.id} className="prize-receipt" role="status">
+          <div className="prize-receipt-art">
+            <RewardArtwork illustration="chest" reveal />
+            <span className="task-award-sparks" aria-hidden="true"><i /><i /><i /></span>
+          </div>
+          <div className="min-w-0">
+            <p className="break-words font-semibold text-amber-100">«{prizeReveal.title}»</p>
+            <p className="text-sm text-mist-300">Ожидает выдачи · списано {prizeReveal.coins} 🪙</p>
+          </div>
         </div>
       )}
 

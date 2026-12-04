@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { RewardIllustration } from '../lib/types'
 
 const art: Record<RewardIllustration, { label: string; path: string; large?: boolean }> = {
-  chest: { label: 'Сундук', path: 'M4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10H4zM4 11h16M10 10h4v5h-4z' },
+  chest: { label: 'Сундук', path: 'M4 11h16v8H4zM10 11h4v4h-4z' },
   film: { label: 'Фильм', path: 'M4 6h16v11H4zM9 21h6m-3-4v4m-2-12 5 2.5-5 2.5z' },
   gamepad: { label: 'Игра', path: 'M8 7h8a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-2-2h-4l-2 2a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3zm0 3v4m-2-2h4m6-1h.01m2 2h.01' },
   plate: { label: 'Тарелка', path: 'M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-3 0a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM2 5v5m0 0v9M22 5v14' },
@@ -25,12 +25,17 @@ const art: Record<RewardIllustration, { label: string; path: string; large?: boo
   water_park: { label: 'Аквапарк и парк развлечений', path: 'M42 18a12 12 0 1 1-24 0 12 12 0 0 1 24 0zM30 6v24M18 18h24M22 10l16 16m0-16L22 26m8-8-6 20m6-20 6 20M4 32q4-4 8 0t8 0m-16 8q4-4 8 0t8 0 8 0 8 0 8 0', large: true },
 }
 
-export function RewardArtwork({ illustration }: { illustration?: RewardIllustration }) {
-  const image = art[illustration ?? 'chest'] ?? art.chest
+export function RewardArtwork({ illustration = 'chest', reveal = false }: { illustration?: RewardIllustration; reveal?: boolean }) {
+  const image = art[illustration] ?? art.chest
   return (
-    <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-indigo-300/25 bg-[#182c48] text-amber-200">
+    <span className="reward-illustration inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-indigo-300/25 bg-[#182c48] text-amber-200"
+      data-reveal={reveal || undefined}>
       <svg aria-hidden="true" viewBox={image.large ? '0 0 48 48' : '0 0 24 24'} className="reward-art-mark size-7" fill="none" stroke="currentColor" strokeWidth={image.large ? 2.8 : 1.55} strokeLinecap="round" strokeLinejoin="round">
         <path d={image.path} />
+        {image === art.chest && <>
+          <path className="reward-chest-lid" d="M4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2z" />
+          <path className="reward-chest-stars" d="M10 5V2m-1.5 1.5h3M16 7V4m-1.5 1.5h3" stroke="#fff4b5" />
+        </>}
       </svg>
     </span>
   )
