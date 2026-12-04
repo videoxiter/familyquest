@@ -11,6 +11,7 @@ import { LevelUp } from '../components/LevelUp'
 export default function Layout() {
   const profile = useProfile()
   const guide = useMatch('/how-to-play')
+  const camp = useMatch('/today')
   const queryClient = useQueryClient()
   const member = profile.data?.id
   const date = profile.data?.today
@@ -76,9 +77,9 @@ export default function Layout() {
   if (isAdmin) tabs.push({ to: '/admin', label: 'Админ', icon: '🛠' })
 
   return (
-    <div className="min-h-dvh">
+    <div className={clsx('min-h-dvh', camp && 'winter-camp-page')}>
       <header className="safe-top sticky top-0 z-10 border-b border-white/10 bg-ink-950/85 backdrop-blur">
-        <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3">
           <Avatar emoji={me.emoji} color={me.color} src={me.avatar_url} size="sm" />
           <div className="min-w-0 flex-1">
             <NavLink to="/progress" className="block truncate rounded text-sm font-semibold hover:underline" aria-label={`Мой прогресс · ${me.display_name}`}>
@@ -110,12 +111,12 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={clsx('mx-auto w-full px-4 pt-4 pb-28', guide ? 'max-w-5xl' : 'max-w-md')}>
+      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp ? 'max-w-6xl' : guide ? 'max-w-5xl' : 'max-w-md')}>
         <Outlet context={me} />
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-ink-950/95 backdrop-blur safe-bottom">
-        <div className="mx-auto flex max-w-md items-stretch">
+        <div className="safe-content mx-auto flex max-w-xl items-stretch">
           {tabs.map((tab) => (
             <NavLink
               key={tab.to}

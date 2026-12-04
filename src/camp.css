@@ -1,0 +1,130 @@
+.safe-content {
+  padding-inline-start: max(var(--spacing, 4px) * 4, env(safe-area-inset-left, 0px));
+  padding-inline-end: max(var(--spacing, 4px) * 4, env(safe-area-inset-right, 0px));
+}
+
+.winter-camp-page {
+  background: radial-gradient(ellipse at 35% 0, #142945 0, #0b1524 42rem, #0b0f14 74rem);
+}
+
+.camp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  grid-template-areas: "scene" "priority" "summary" "tasks";
+}
+
+.camp-scene-slot { grid-area: scene; }
+.camp-priority { grid-area: priority; }
+.camp-summary { grid-area: summary; }
+.camp-tasks { grid-area: tasks; min-width: 0; }
+.camp-summary > a { margin-inline-end: 1rem; }
+.camp-panel { background: #101e30; border-color: #293d57; }
+
+.winter-camp-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.65;
+  border: 1px solid #415976;
+  border-radius: 1.25rem;
+  background: #142945;
+}
+
+.winter-camp-scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+}
+
+.winter-camp-title {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2rem 1rem 0.9rem;
+  background: linear-gradient(transparent, #07111fee 85%);
+}
+
+.winter-camp-title p { color: #ffe1ad; font-size: 0.78rem; font-weight: 600; }
+.winter-camp-title h1 {
+  color: #f3f7ff;
+  font: 700 clamp(1.7rem, 3.8vw, 2.45rem)/1.12 Georgia, serif;
+  margin-top: 0.15rem;
+}
+
+.winter-camp-fire {
+  position: absolute;
+  left: 33.6%;
+  top: 76%;
+  width: 16%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(circle, #ffbc65b3, #ffa14a00 72%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.winter-camp-snow {
+  position: absolute;
+  inset: -35% 0 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image:
+    radial-gradient(circle at 30% 29%, #edf7ff 1px, transparent 2px),
+    radial-gradient(circle at 68% 71%, #e0edff 1px, transparent 2px),
+    radial-gradient(circle at 83% 19%, #edf7ff 0.5px, transparent 1.5px);
+  background-size: 119px 103px, 157px 113px, 139px 197px;
+}
+
+.camp-route {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.25rem 0.25rem;
+}
+
+.camp-route::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 2px dashed #5e738e;
+}
+
+.camp-route span {
+  z-index: 1;
+  width: 0.88rem;
+  height: 0.88rem;
+  border: 2px solid #8199b6;
+  border-radius: 50%;
+  background: #111e30;
+}
+
+.camp-route span[data-lit="true"] {
+  border-color: #ffe7b8;
+  background: #ffcc72;
+  box-shadow: 0 0 10px #ffc56566;
+}
+
+@media (min-width: 760px) {
+  .camp-layout {
+    grid-template-columns: minmax(19rem, 0.85fr) minmax(0, 1.15fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "scene priority" "summary tasks";
+    gap: 1rem 1.5rem;
+    align-items: start;
+  }
+  .camp-tasks { grid-column: 2; grid-row: 2; }
+}
+
+@keyframes camp-snowfall { to { background-position: 14px 103px, -21px 113px, 11px 197px; } }
+@keyframes camp-firelight { 0%, 100% { opacity: 0.52; scale: 0.92; } 42% { opacity: 0.88; scale: 1.12; } 65% { opacity: 0.64; scale: 1; } }
+@keyframes camp-lantern { from { scale: 0.65; opacity: 0.35; } to { scale: 1; opacity: 1; } }
+@keyframes camp-goal-reveal { from { transform: translateY(3px) rotate(-8deg) scale(0.85); } to { transform: none; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .winter-camp-snow { animation: camp-snowfall 18s linear infinite; }
+  .winter-camp-fire { animation: camp-firelight 2.3s ease-in-out infinite; }
+  .camp-route span[data-lit="true"] { animation: camp-lantern 420ms ease-out both; }
+  .camp-goal-art { animation: camp-goal-reveal 440ms ease-out both; }
+}

@@ -20,8 +20,10 @@ import {
   myToday,
   periodPrizeProposals,
   rewardsBundle,
+  rpc,
   taskCancellations,
 } from './api'
+import type { Camp } from './types'
 
 export function useProfile(enabled = true) {
   return useQuery({
@@ -82,6 +84,14 @@ export function useCancellationHistory(enabled: boolean) {
 
 export function useRewards() {
   return useQuery({ queryKey: ['rewards'], queryFn: rewardsBundle })
+}
+
+export function useCamp(memberId: string) {
+  return useQuery({
+    queryKey: ['camp', memberId],
+    queryFn: () => rpc<Camp>('my_camp'),
+    refetchInterval: 30_000,
+  })
 }
 
 export function useAdminRewards() {

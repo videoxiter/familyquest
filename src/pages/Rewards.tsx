@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { prettyError, redeemReward } from '../lib/api'
+import { prettyError, redeemReward, rpc } from '../lib/api'
 import { playSound } from '../lib/audio'
 import { dayLabel } from '../lib/format'
-import { useAction, useRewards } from '../lib/queries'
+import { useAction, useCamp, useRewards } from '../lib/queries'
 import { REWARD_PERIODS } from '../lib/rewardPeriods'
 import type { Profile, Reward, RewardPeriodProgress } from '../lib/types'
 import { Art } from '../components/Art'
+import { SavingsGoal } from '../components/Camp'
 import AchievementGifts from '../components/AchievementGifts'
 import PeriodPrizeProposals from '../components/PeriodPrizeProposals'
 import { RewardArtwork } from '../components/RewardArtwork'
@@ -27,9 +28,21 @@ const REDEMPTION_STATUS = {
 export default function Rewards() {
   const me = useOutletContext<Profile>()
   const bundle = useRewards()
+  const camp = useCamp(me.id)
+  const saveGoal = useAction((id: string | null) => rpc<null>('set_my_reward_goal', { p_reward: id }))
   const redeem = useAction<string, { redemption_id: string; coins_spent: number }>(redeemReward)
   const [flash, setFlash] = useState<string | null>(null)
   const [selected, setSelected] = useState<Reward | null>(null)
+
+  async function changeGoal(reward: Reward) {
+    const removing = camp.data?.goal_id === reward.id
+    try {
+      await saveGoal.mutateAsync(removing ? null : reward.id)
+      setFlash(removing ? 'Цель снята' : `Теперь копишь на «${reward.title}»`)
+    } catch (e) {
+      setFlash(prettyError(e))
+    }
+  }
 
   async function onRedeem(reward: Reward) {
     try {
@@ -47,6 +60,7 @@ export default function Rewards() {
   const items = bundle.data?.rewards ?? []
   const redemptions = bundle.data?.redemptions ?? []
   const periodProgress = bundle.data?.periods ?? []
+  const goal = items.find(item => item.id === camp.data?.goal_id)
   const newEconomy = Boolean(bundle.data?.starts_on && me.today >= bundle.data.starts_on)
   const groups = newEconomy ? REWARD_PERIODS : [{ key: null, label: 'Что можно обменять' }]
 
@@ -62,10 +76,13 @@ export default function Rewards() {
         </p>
       </Card>
 
+      {goal && <SavingsGoal key={goal.id} reward={goal} coins={me.coins} period={periodProgress.find(item => item.period === goal.period_type)} />}
+      {camp.isError && <p className="text-sm text-mist-300">Не удалось загрузить цель накопления.</p>}
+
       <Art src="./art/rewards.webp" alt="" className="mx-auto h-32 w-auto object-contain" />
 
       {flash && (
-        <div className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">
+        <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">
           {flash}
         </div>
       )}
@@ -116,6 +133,17 @@ export default function Rewards() {
                     ? (progress?.previous_period ? 'Условия периода не выполнены' : 'После первого полного периода')
                     : affordable ? (reward.period_type ? 'Выбрать приз' : 'Обменять') : `Не хватает ${reward.price_coins - me.coins} 🪙`}
                 </Button>
+                {camp.isSuccess && (
+                  <Button
+                    className="mt-1 w-full"
+                    variant="ghost"
+                    aria-label={camp.data?.goal_id === reward.id ? `Снять цель: ${reward.title}` : `Коплю на приз: ${reward.title}`}
+                    disabled={saveGoal.isPending || camp.isFetching}
+                    onClick={() => void changeGoal(reward)}
+                  >
+                    {camp.data?.goal_id === reward.id ? 'Снять цель' : 'Коплю на этот приз'}
+                  </Button>
+                )}
                 {reward.period_type && !progress?.eligible && !progress?.used && !affordable && (
                   <p className="mt-1.5 text-center text-xs text-mist-300">Также не хватает {reward.price_coins - me.coins} 🪙</p>
                 )}

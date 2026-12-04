@@ -72,6 +72,7 @@ async function applyAll() {
     await apply('0025_family_push_delivery.sql')
     await apply('0026_family_action_notifications.sql')
     await apply('0027_push_sender_permissions.sql')
+    await apply('0028_winter_camp.sql')
     return
   }
 
@@ -1068,6 +1069,30 @@ try {
 
   check('серверный отправитель может прочитать подписки и удалить истёкшие',
     (await one("select has_table_privilege('service_role','public.push_subscriptions','SELECT') and has_table_privilege('service_role','public.push_subscriptions','DELETE') as allowed")).allowed)
+
+  await db.query('set role authenticated')
+  await asUser(PAPA_USER)
+  const campStart = (await one('select public.my_camp() as camp')).camp
+  const priorWeek = (await one("select public.my_rewards()->'periods'->0 as period")).period
+  check('лагерь считает текущую неделю отдельно от закрытого призового периода',
+    campStart.week.start > priorWeek.end && campStart.week.ratio === 80 && !campStart.week.eligible)
+  const goalReward = (await one("select public.my_rewards()->'rewards'->0->>'id' as id")).id
+  const beforeGoal = (await one("select (public.my_profile()->>'coins')::int as coins")).coins
+  await one('select public.set_my_reward_goal($1)',[goalReward])
+  await one('select public.set_my_reward_goal($1)',[goalReward])
+  check('цель сохраняется без покупки и списания монет',
+    (await one('select public.my_camp() as camp')).camp.goal_id === goalReward
+    && (await one("select (public.my_profile()->>'coins')::int as coins")).coins === beforeGoal)
+  await asUser(ALYOSHA_USER)
+  check('цель другого участника недоступна, скрытый приз выбрать целью нельзя',
+    (await one('select public.my_camp() as camp')).camp.goal_id === null
+    && await denied('select * from public.member_reward_goals',[],'permission denied')
+    && await denied('select public.set_my_reward_goal($1)',['92000000-0000-4000-8000-000000000014'],'Этот приз недоступен'))
+  await asUser(PAPA_USER)
+  await one('select public.set_my_reward_goal(null)')
+  check('снятие цели очищает сохранённый выбор',
+    (await one('select public.my_camp() as camp')).camp.goal_id === null)
+  await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

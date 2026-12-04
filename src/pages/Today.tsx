@@ -10,10 +10,11 @@ import {
 import { categoryEmoji } from '../lib/categories'
 import { dayLabel, deadlineHint, timeOf } from '../lib/format'
 import { playFeedback, playSound } from '../lib/audio'
-import { useAction, useCancelPermission, useHelpBoard, usePlannedTasks, useToday } from '../lib/queries'
+import { useAction, useCamp, useCancelPermission, useHelpBoard, usePlannedTasks, useRewards, useToday } from '../lib/queries'
 import type { Profile, Task } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
+import { SavingsGoal, WeekRoute, WinterCamp } from '../components/Camp'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
 import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
@@ -26,6 +27,8 @@ type Award = { title: string; coins: number; xp: number; key: number }
 export default function Today() {
   const me = useOutletContext<Profile>()
   const today = useToday()
+  const camp = useCamp(me.id)
+  const prizes = useRewards()
   const planned = usePlannedTasks()
   const canSetReward = useCancelPermission(me.role === 'admin').data === true
   const help = useHelpBoard()
@@ -47,6 +50,8 @@ export default function Today() {
   const cancelled = tasks.filter((t) => t.status === 'cancelled')
   const requested = new Set(help.data?.requests.filter((item) => item.requester_id === me.id).map((item) => item.assignment_id))
   const daily = help.data?.enabled ? help.data.day : undefined
+  const goal = prizes.data?.rewards.find(reward => reward.id === camp.data?.goal_id)
+  const priority = [...needsFix, ...mineOpen.filter(task => task.status === 'pending'), ...pool][0]
 
   const nextThreshold = me.next_level?.threshold ?? me.level.threshold
   const span = Math.max(1, nextThreshold - me.level.threshold)
@@ -85,8 +90,47 @@ export default function Today() {
     })
   }
 
+  function take(task: Task) {
+    void run(async () => {
+      await claim.mutateAsync(task.id)
+      void playFeedback('claim', 'task_claimed', me.login)
+      say(`Взял «${task.title}»`)
+    })
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="camp-layout">
+      <div className="camp-scene-slot"><WinterCamp /></div>
+      <div className="camp-priority space-y-3">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Ближайшее дело</h2>
+          {priority ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="break-words font-medium">{priority.title}</p>
+                <p className="text-xs text-mist-300">{priority.status === 'rejected' ? 'Нужно исправить' : priority.in_pool ? 'Из общей очереди' : 'У тебя в работе'}</p>
+              </div>
+              <Button disabled={claim.isPending || complete.isPending} onClick={() => priority.in_pool ? take(priority) : submit(priority)}>
+                {priority.in_pool ? 'Взять дело' : 'Выполнил'}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-mist-300">{today.isError ? 'Не удалось загрузить дела.' : today.isLoading ? 'Загружаем дела…' : 'Можно отдохнуть или выбрать совместное дело ниже.'}</p>
+          )}
+        </Card>
+        {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
+      </div>
+      <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
+      {camp.data?.week ? <WeekRoute week={camp.data.week} /> : (
+        <Card className="camp-panel space-y-1">
+          <h2 className="font-semibold">Маршрут недели</h2>
+          <p className="text-sm text-mist-300">{camp.isError ? 'Не удалось загрузить маршрут.' : camp.isLoading ? 'Загружаем маршрут…' : 'Маршрут появится с первой полной игровой недели.'}</p>
+        </Card>
+      )}
+      {goal && <SavingsGoal key={goal.id} reward={goal} coins={me.coins} period={prizes.data?.periods?.find(item => item.period === goal.period_type)} />}
+      <Link to="/rewards" className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">
+        {goal ? 'Сменить цель в призах' : camp.data?.goal_id && prizes.isSuccess ? 'Цель недоступна · выбрать другую' : 'Выбрать приз для накопления'}
+      </Link>
       <Link to="/family" className="inline-block text-sm text-accent underline">Сравнение семьи</Link>
       <Card className="anim-fade-up anim-glow">
         <div className="mb-2 flex items-baseline justify-between">
@@ -115,13 +159,9 @@ export default function Today() {
           {daily.waiting > 0 && <p className="text-sm text-mist-300">На проверке: {daily.waiting}</p>}
         </Card>
       )}
+      </aside>
 
-      {flash && (
-        <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">
-          {flash}
-        </div>
-      )}
-
+      <div className="camp-tasks space-y-5">
       {creating ? (
         <PersonalTaskForm profile={me} canSetReward={canSetReward} onClose={() => setCreating(false)} onSaved={(date) => {
           const future = date > me.today
@@ -254,13 +294,7 @@ export default function Today() {
             >
               <TaskCard
                 task={task}
-                onClaim={() =>
-                  void run(async () => {
-                    await claim.mutateAsync(task.id)
-                    void playFeedback('claim', 'task_claimed', me.login)
-                    say(`Взял «${task.title}»`)
-                  })
-                }
+                onClaim={() => take(task)}
                 busy={claim.isPending}
               />
             </div>
@@ -287,6 +321,7 @@ export default function Today() {
       )}
 
       {help.data?.enabled && <HelpRequests profile={me} requests={help.data.requests} />}
+      </div>
       <AwardToast award={award} />
     </div>
   )
