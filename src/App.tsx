@@ -14,6 +14,7 @@ import Login from './pages/Login'
 import Progress from './pages/Progress'
 import ProgressHistory from './pages/ProgressHistory'
 import Rewards from './pages/Rewards'
+import RouteAlbum from './pages/RouteAlbum'
 import Settings from './pages/Settings'
 import Today from './pages/Today'
 
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/progress" element={<Progress />} />
         <Route path="/progress/history" element={<ProgressHistory />} />
         <Route path="/rewards" element={<Rewards />} />
+        <Route path="/album" element={<RouteAlbum />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/feed" element={<Feed />} />
         <Route path="/family" element={<Family />} />

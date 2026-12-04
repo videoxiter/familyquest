@@ -73,6 +73,7 @@ async function applyAll() {
     await apply('0026_family_action_notifications.sql')
     await apply('0027_push_sender_permissions.sql')
     await apply('0028_winter_camp.sql')
+    await apply('0029_family_route_album.sql')
     return
   }
 
@@ -548,6 +549,9 @@ try {
     from rows where rows.id = a.id and rows.slot <= case when a.due_date = $2::date then 7 else 8 end`,
     [FAMILY, week.first, PAPA])
   const beforeWeek = await one("select public.reward_period_progress($1,'week') as p", [PAPA])
+  const lastPostcard = async () => (await one('select public.my_route_album() as album')).album
+    .find(card => card.week_start === week.first)
+  check('при результате ниже 80% открытка не появляется', !(await lastPostcard()))
   const prizes = await db.query("select id from public.rewards where period_type='week' order by id")
   check('55 из 70 дел дают монеты, но не недельный выбор', beforeWeek.p.done === 55 && beforeWeek.p.planned === 70
     && !beforeWeek.p.eligible && await denied('select public.redeem_reward($1)', [prizes.rows[0].id], 'reward_period_locked'))
@@ -555,10 +559,28 @@ try {
   await db.query("update public.assignments set status='approved', assignee_id=$2, decided_at=due_at-interval '1 minute' where id=$1", [required.id,PAPA])
   const afterWeek = await one("select public.reward_period_progress($1,'week') as p", [PAPA])
   check('56 из 70 дел и личный вклад открывают недельный приз', afterWeek.p.done === 56 && afterWeek.p.eligible)
+  const postcard = await lastPostcard()
+  check('завершённый недельный маршрут даёт одну открытку с делами и днями участника',
+    postcard?.done === 56 && postcard.planned === 70
+    && postcard.members.some(member => member.tasks === 56 && member.days === 7))
+  await db.exec('begin')
+  const teamNames = await one('select a.display_name as finisher, p.display_name as pending from public.members a, public.members p where a.id=$1 and p.id=$2', [ALYOSHA,PAPA])
+  await db.query("update public.assignments set personal_work_mode='together' where id=$1", [required.id])
+  await db.query(
+    'insert into public.task_participants(assignment_id,member_id,finished_at) values ($1,$2,now()), ($1,$3,null) on conflict (assignment_id,member_id) do update set finished_at=excluded.finished_at',
+    [required.id,ALYOSHA,PAPA],
+  )
+  const teamPostcard = await lastPostcard()
+  await db.exec('rollback')
+  check('совместное дело считается один раз и идёт только в зачёт завершившему участнику',
+    teamPostcard?.done === postcard?.done
+    && teamPostcard?.members.some(member => member.name === teamNames.finisher && member.tasks === 1 && member.days === 1)
+    && teamPostcard?.members.some(member => member.name === teamNames.pending && member.tasks === 55 && member.days === 7))
   const waiting = await one("select id from public.assignments where economy_daily and due_date = $1 and status='pending' limit 1", [week.first])
   await db.query("update public.assignments set status='submitted', submitted_at=due_at-interval '1 minute' where id=$1", [waiting.id])
   const withReview = await one("select public.reward_period_progress($1,'week') as p", [PAPA])
   check('недельный приз ждёт своевременную проверку', withReview.p.done === 56 && withReview.p.waiting === 1 && !withReview.p.eligible)
+  check('открытка ждёт своевременные дела на проверке', !(await lastPostcard()))
   await db.query("update public.assignments set status='pending', submitted_at=null where id=$1", [waiting.id])
   const bonus = await one('select public.settle_my_economy_bonus() as n')
   const duplicateBonus = await one('select public.settle_my_economy_bonus() as n')
@@ -1093,6 +1115,31 @@ try {
   check('снятие цели очищает сохранённый выбор',
     (await one('select public.my_camp() as camp')).camp.goal_id === null)
   await db.query('reset role')
+
+  // Маршрут не начисляет монеты, а один участник может заменить свой голос.
+  await db.query('set role authenticated')
+  await asUser(PAPA_USER)
+  const ballot = (await one('select public.my_route_ballot() as ballot')).ballot
+  const [first, second] = ballot.options.map(option => option.theme)
+  const vote = 'select public.vote_family_route($1,$2) as ballot'
+  const coinsBeforeVote = (await one("select public.my_profile()->>'coins' as balance")).balance
+  const voteOne = (await one(vote,[ballot.week_start,first])).ballot
+  const voteTwo = (await one(vote,[ballot.week_start,second])).ballot
+  check('смена темы заменяет голос и не начисляет монеты',
+    voteOne.my_vote === first && voteOne.options[0].votes === 1
+    && voteTwo.my_vote === second && voteTwo.options[0].votes === 0 && voteTwo.options[1].votes === 1
+    && (await one("select public.my_profile()->>'coins' as balance")).balance === coinsBeforeVote)
+  check('прошлую неделю, тему вне списка и прямую запись голосов сервер блокирует',
+    await denied(vote,[week.first,first],'Голосование за эту неделю закрыто')
+    && await denied(vote,[ballot.week_start,'extra'],'Этой темы нет в голосовании')
+    && await denied('select * from public.family_route_votes',[],'permission denied'))
+  await asUser(ALYOSHA_USER)
+  const independentVote = (await one(vote,[ballot.week_start,first])).ballot
+  await db.query('reset role')
+  check('семейные голоса суммируются, при равном счёте побеждает первый вариант',
+    independentVote.my_vote === first && independentVote.options.every(option => option.votes === 1)
+    && (await one('select public.family_route_theme($1,$2) as theme',[FAMILY,ballot.week_start])).theme === first
+    && (await one("select public.family_route_theme((select family_id from public.members where login='comparison_outsider'),$1) as theme",[ballot.week_start])).theme === first)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

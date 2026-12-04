@@ -24,6 +24,7 @@ import {
   taskCancellations,
 } from './api'
 import type { Camp } from './types'
+import type { RouteBallot, RoutePostcard, RouteTheme } from './routeThemes'
 
 export function useProfile(enabled = true) {
   return useQuery({
@@ -91,6 +92,31 @@ export function useCamp(memberId: string) {
     queryKey: ['camp', memberId],
     queryFn: () => rpc<Camp>('my_camp'),
     refetchInterval: 30_000,
+  })
+}
+
+export function useRouteBallot(memberId: string) {
+  return useQuery({
+    queryKey: ['route-ballot', memberId],
+    queryFn: () => rpc<RouteBallot>('my_route_ballot'),
+    refetchInterval: 30_000,
+  })
+}
+
+export function useRouteVote(memberId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ week, theme }: { week: string; theme: RouteTheme }) =>
+      rpc<RouteBallot>('vote_family_route', { p_week: week, p_theme: theme }),
+    onSuccess: ballot => client.setQueryData(['route-ballot', memberId], ballot),
+    onSettled: async () => { await client.invalidateQueries({ queryKey: ['route-ballot', memberId] }) },
+  })
+}
+
+export function useRouteAlbum(memberId: string) {
+  return useQuery({
+    queryKey: ['route-album', memberId],
+    queryFn: () => rpc<RoutePostcard[]>('my_route_album'),
   })
 }
 

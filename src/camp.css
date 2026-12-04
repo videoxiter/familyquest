@@ -31,7 +31,8 @@
   background: #142945;
 }
 
-.winter-camp-scene img {
+.winter-camp-scene img,
+.route-art img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -75,6 +76,64 @@
     radial-gradient(circle at 83% 19%, #edf7ff 0.5px, transparent 1.5px);
   background-size: 119px 103px, 157px 113px, 139px 197px;
 }
+
+.route-art {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.65;
+  background: #142945;
+}
+
+[data-route-theme="forest"] .winter-camp-fire {
+  left: 17%;
+  top: 76%;
+  width: 23%;
+  background: radial-gradient(circle, #ffca657d, transparent 70%);
+}
+
+[data-route-theme="space"] .winter-camp-fire {
+  left: 55%;
+  top: 70%;
+  width: 26%;
+}
+
+[data-route-theme="forest"] .winter-camp-snow {
+  inset: -10% 47% 0 0;
+  opacity: 0.62;
+  background-image:
+    radial-gradient(circle at 30% 29%, #ffd772 1px, transparent 3px),
+    radial-gradient(circle at 68% 71%, #ffb750 1px, transparent 3px);
+  mask-image: linear-gradient(transparent 25%, black 70%);
+}
+
+[data-route-theme="space"] .winter-camp-snow {
+  inset: 0 0 48%;
+  mask-image: linear-gradient(black, transparent 95%);
+}
+
+.route-vote-option {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #526782;
+  border-radius: 0.75rem;
+  color: #eef4ff;
+  text-align: left;
+  background: #111b2b;
+}
+
+.route-vote-option .route-art { width: 100%; }
+.route-vote-option[aria-pressed="true"] { border-color: #ffce81; background: #253044; }
+.route-vote-option:focus-visible { outline: 2px solid #ffce81; outline-offset: 3px; }
+.route-vote-option:disabled { opacity: 0.75; }
+.route-vote-label { display: flex; flex-direction: column; padding: 0.55rem; font-size: 0.8rem; overflow-wrap: anywhere; }
+.route-vote-label span { color: #cad7e8; }
+.route-vote-option[aria-pressed="true"] strong::before { content: "✓ "; color: #ffce81; }
+.route-album-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.route-postcard { overflow: hidden; max-width: 36rem; border: 1px solid #415976; border-radius: 1rem; background: #101e30; }
 
 .camp-route {
   display: flex;
@@ -121,10 +180,14 @@
 @keyframes camp-firelight { 0%, 100% { opacity: 0.52; scale: 0.92; } 42% { opacity: 0.88; scale: 1.12; } 65% { opacity: 0.64; scale: 1; } }
 @keyframes camp-lantern { from { scale: 0.65; opacity: 0.35; } to { scale: 1; opacity: 1; } }
 @keyframes camp-goal-reveal { from { transform: translateY(3px) rotate(-8deg) scale(0.85); } to { transform: none; } }
+@keyframes route-fireflies { 50% { opacity: 0.3; transform: translate(3%, -4%); } }
+@keyframes route-starlight { 50% { opacity: 0.22; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .winter-camp-snow { animation: camp-snowfall 18s linear infinite; }
   .winter-camp-fire { animation: camp-firelight 2.3s ease-in-out infinite; }
   .camp-route span[data-lit="true"] { animation: camp-lantern 420ms ease-out both; }
   .camp-goal-art { animation: camp-goal-reveal 440ms ease-out both; }
+  [data-route-theme="forest"] .winter-camp-snow { animation: route-fireflies 6s ease-in-out infinite; }
+  [data-route-theme="space"] .winter-camp-snow { animation: route-starlight 8s ease-in-out infinite; }
 }

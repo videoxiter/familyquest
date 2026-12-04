@@ -1,21 +1,24 @@
 import { Link } from 'react-router-dom'
 import { dayLabel, plural } from '../lib/format'
 import { REWARD_PERIODS } from '../lib/rewardPeriods'
+import { ROUTE_THEMES, type RouteTheme } from '../lib/routeThemes'
 import type { Reward, RewardPeriodProgress } from '../lib/types'
 import { RewardArtwork } from './RewardArtwork'
 import { Card, ProgressBar } from './ui'
 
-export function WinterCamp() {
+export function RouteArt({ theme, hero = false }: { theme: RouteTheme; hero?: boolean }) {
+  const art = ROUTE_THEMES[theme]
+  const Frame = hero ? 'div' : 'span'
   return (
-    <header className="winter-camp-scene">
-      <img src="./art/winter-camp.webp" alt="" width="960" height="640" fetchPriority="high" />
-      <div className="winter-camp-fire" aria-hidden="true" />
-      <div className="winter-camp-snow" aria-hidden="true" />
-      <div className="winter-camp-title">
+    <Frame className={hero ? 'winter-camp-scene' : 'route-art'} data-route-theme={theme}>
+      <img src={art.image} alt="" width="960" height="640" loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : 'auto'} />
+      <span className="winter-camp-fire" aria-hidden="true" />
+      <span className="winter-camp-snow" aria-hidden="true" />
+      {hero && <div className="winter-camp-title">
         <p>Семейная экспедиция</p>
-        <h1>Зимний лагерь</h1>
-      </div>
-    </header>
+        <h1>{art.title}</h1>
+      </div>}
+    </Frame>
   )
 }
 
