@@ -55,3 +55,20 @@ export function TaskArtwork({ image }: { image: TaskImage }) {
     </span>
   )
 }
+
+const categoryImages: Record<string, TaskImage> = {
+  дом: 'home', кухня: 'cooking', мусор: 'trash', уборка: 'cleaning',
+  питомцы: 'pet', развитие: 'book', семья: 'family', бюрократия: 'paper',
+  участок: 'yard', магазин: 'shop',
+}
+
+export function TaskArtFor({ task }: { task: { title: string; category?: string; task_image?: TaskImage | null } }) {
+  if (task.task_image) return <TaskArtwork image={task.task_image} />
+  const title = task.title.toLocaleLowerCase('ru-RU')
+  const image = /посуд|чашк|тарелк/.test(title) ? 'dishes'
+    : /стирать|стирк/.test(title) ? 'laundry'
+    : /готовить|готовк/.test(title) ? 'cooking'
+    : /прибрать|убрать|уборк/.test(title) ? 'cleaning'
+    : categoryImages[task.category ?? ''] ?? 'home'
+  return <TaskArtwork image={image} />
+}

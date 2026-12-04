@@ -7,7 +7,6 @@ import {
   prettyError,
   type CompleteResult,
 } from '../lib/api'
-import { categoryEmoji } from '../lib/categories'
 import { chooseCampTasks, type TeamAction } from '../lib/campChoices'
 import { dayLabel, deadlineHint, timeOf } from '../lib/format'
 import { playFeedback, playSound } from '../lib/audio'
@@ -21,7 +20,7 @@ import { CampTaskChoices } from '../components/CampTaskChoices'
 import { RouteVote } from '../components/RouteVote'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
-import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
+import { TaskArtFor, WorkModeBadge } from '../components/TaskArtwork'
 import { TaskRouting } from '../components/TaskRouting'
 import { TaskReturnActions } from '../components/TaskReturnActions'
 import { TogetherTasks } from '../components/TogetherTasks'
@@ -254,7 +253,7 @@ export default function Today() {
           {planned.data?.map((task) => (
             <Card key={task.id}>
               <div className="flex items-start gap-3">
-                {task.task_image && <TaskArtwork image={task.task_image} />}
+                <TaskArtFor task={task} />
                 <div className="min-w-0 space-y-1">
                   <h3 className="break-words font-medium">{task.title}</h3>
                   <p className="text-xs text-mist-300">
@@ -374,7 +373,7 @@ function TaskCard({
   return (
     <Card className={task.status === 'pending' || task.status === 'rejected' ? 'p-3.5' : 'p-3.5 opacity-70'}>
       <div className="flex items-start gap-3">
-        {task.task_image ? <TaskArtwork image={task.task_image} /> : <span className="mt-0.5 text-xl">{categoryEmoji(task.category)}</span>}
+        <TaskArtFor task={task} />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">

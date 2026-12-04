@@ -5,7 +5,7 @@ import { playFeedback, playSound } from '../lib/audio'
 import { plural } from '../lib/format'
 import { useAction } from '../lib/queries'
 import type { Profile, TaskImage } from '../lib/types'
-import { TaskArtwork } from './TaskArtwork'
+import { TaskArtFor } from './TaskArtwork'
 import { TaskReturnActions } from './TaskReturnActions'
 import { Button, Card } from './ui'
 
@@ -63,7 +63,7 @@ export function CampReview({ profile }: { profile: Profile }) {
       {items.slice(0, expanded ? items.length : 1).map(item => (
         <article className="space-y-3 rounded-xl border border-white/10 bg-ink-950/40 p-3" key={item.id}>
           <div className="flex items-start gap-3">
-            <TaskArtwork image={item.task_image ?? 'paper'} />
+            <TaskArtFor task={item} />
             <div className="min-w-0">
               <h3 className="break-words font-medium">{item.title}</h3>
               {item.submitted_at && <p className="mt-1 text-xs text-mist-300">

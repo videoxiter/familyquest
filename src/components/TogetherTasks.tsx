@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { prettyError, rpc, setTogetherReward } from '../lib/api'
 import { playSound } from '../lib/audio'
-import { categoryEmoji } from '../lib/categories'
 import { dayLabel, timeOf } from '../lib/format'
 import { useAction, useTaskAssignees } from '../lib/queries'
 import type { TeamAction } from '../lib/campChoices'
 import type { Profile, TogetherTask } from '../lib/types'
-import { TaskArtwork, WorkModeBadge } from './TaskArtwork'
+import { TaskArtFor, WorkModeBadge } from './TaskArtwork'
 import { TaskRouting } from './TaskRouting'
 import { TaskReturnActions } from './TaskReturnActions'
 import { Badge, Button, Card, Empty, SectionTitle } from './ui'
@@ -49,7 +48,7 @@ function TogetherCard({ task, profile, canSetReward, busy, onAction }: {
   return (
     <Card className="space-y-2">
       <div className="flex items-start gap-3">
-        {task.task_image ? <TaskArtwork image={task.task_image} /> : <span className="text-xl">{categoryEmoji(task.category)}</span>}
+        <TaskArtFor task={task} />
         <div className="min-w-0 flex-1 space-y-1">
           <h3 className="break-words font-medium">{task.title}</h3>
           <div className="flex flex-wrap items-center gap-1.5">

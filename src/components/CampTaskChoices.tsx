@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { QUICK_TASK_WEIGHT } from '../lib/campChoices'
 import { timeOf } from '../lib/format'
 import type { Profile, Task, TaskImage, TogetherTask } from '../lib/types'
-import { TaskArtwork } from './TaskArtwork'
+import { TaskArtFor, TaskArtwork } from './TaskArtwork'
 import { Button, Card } from './ui'
 
 type LoadState = 'loading' | 'error' | 'ready'
@@ -21,7 +21,7 @@ export function CampTaskChoices({ quick, ordinary, together, soloState, teamStat
     const label = task?.in_pool ? 'Взять дело' : task?.status === 'rejected' ? 'Отправить повторно' : needsReview ? 'Сделал — на проверку' : 'Выполнил'
     return (
       <ChoiceCard title={title} tone={tone} state={soloState} empty={empty} onRetry={onRetrySolo} task={task}
-        image={task?.task_image ?? (tone === 'quick' ? 'dishes' : 'home')}
+        image={tone === 'quick' ? 'dishes' : 'home'}
         details={task && (task.status === 'rejected' ? 'Нужно исправить' : task.in_pool ? 'Из общей очереди' : 'У тебя в работе')}
         extra={task?.due_at && !task.overdue ? `До ${timeOf(task.due_at, profile.family.timezone)}` : undefined}>
         {task && <Button variant="soft" disabled={soloBusy} onClick={() => task.in_pool ? onTake(task) : onFinish(task)}>{label}</Button>}
@@ -41,7 +41,7 @@ export function CampTaskChoices({ quick, ordinary, together, soloState, teamStat
         {soloCard(quick, 'Быстрое', 'Подходящего быстрого дела сейчас нет.', 'quick')}
         {soloCard(ordinary, 'Обычное', 'Другого доступного дела сейчас нет.', 'ordinary')}
         <ChoiceCard title="Вместе" tone="together" state={teamState} task={teamTask}
-          image={teamTask?.task_image ?? 'family'} details={teamTask && teamDetail}
+          image="family" details={teamTask && teamDetail}
           empty="Открытого совместного дела сейчас нет." onRetry={onRetryTeam}>
           {together && <Button variant="soft" disabled={teamBusy} onClick={() => onTeam(together)}>
             {together.action === 'join' ? 'Присоединиться' : 'Моя часть готова'}
@@ -54,12 +54,12 @@ export function CampTaskChoices({ quick, ordinary, together, soloState, teamStat
 
 function ChoiceCard({ title, tone, state, task, image, details, extra, empty, onRetry, children }: {
   title: string; tone: 'quick' | 'ordinary' | 'together'; state: LoadState
-  task?: Pick<Task, 'title'>; image: TaskImage; details?: string; extra?: string
+  task?: Pick<Task, 'title' | 'category' | 'task_image'>; image: TaskImage; details?: string; extra?: string
   empty: string; onRetry: () => void; children: ReactNode
 }) {
   return (
     <section className="camp-choice" aria-label={title} data-choice={tone}>
-      <TaskArtwork image={image} />
+      {task ? <TaskArtFor task={task} /> : <TaskArtwork image={image} />}
       <div className="min-w-0">
         <h3 className="camp-choice-label">{title}</h3>
         {task ? <>

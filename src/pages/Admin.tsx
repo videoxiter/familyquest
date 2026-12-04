@@ -14,7 +14,7 @@ import {
   setBirthDate,
   type CompleteResult,
 } from '../lib/api'
-import { CATEGORIES, categoryEmoji } from '../lib/categories'
+import { CATEGORIES } from '../lib/categories'
 import { playFeedback, playSound } from '../lib/audio'
 import { dayLabel, timeOf } from '../lib/format'
 import { useAction, useAdminPersonalHelp, useAdminQueue, useAdminTasksOn, useCancellationHistory, useCancelPermission } from '../lib/queries'
@@ -24,7 +24,7 @@ import { StatusBadge } from './Progress'
 import AdminRewards from './AdminRewards'
 import AdminDailySchedule from './AdminDailySchedule'
 import { HelpHistory } from '../components/EconomyHelp'
-import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
+import { TaskArtFor, WorkModeBadge } from '../components/TaskArtwork'
 import { TaskRouting } from '../components/TaskRouting'
 import { TaskReturnActions } from '../components/TaskReturnActions'
 import { IssuePassword } from '../components/PasswordSettings'
@@ -352,10 +352,9 @@ function TaskRow({
     <div className="rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
-          {task.task_image && <TaskArtwork image={task.task_image} />}
+          <TaskArtFor task={task} />
           <div className="min-w-0 space-y-1">
             <div className="break-words text-sm">
-              {!task.task_image && <span className="mr-1">{categoryEmoji(task.category)}</span>}
               {task.title}
             </div>
             <div className="text-xs text-mist-500">
