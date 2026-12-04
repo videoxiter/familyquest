@@ -45,7 +45,7 @@ export function useLoginMembers() {
 }
 
 export function useToday() {
-  return useQuery({ queryKey: ['today'], queryFn: () => myToday(null) })
+  return useQuery({ queryKey: ['today'], queryFn: () => myToday(null), refetchInterval: 20_000 })
 }
 
 export function usePlannedTasks() {

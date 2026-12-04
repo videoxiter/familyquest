@@ -21,6 +21,29 @@
 .camp-summary > a { margin-inline-end: 1rem; }
 .camp-panel { background: #101e30; border-color: #293d57; }
 
+.camp-choices-list { display: grid; gap: 0.6rem; }
+.camp-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 0.7rem;
+  align-items: center;
+  border: 1px solid #3c526e;
+  border-inline-start: 3px solid var(--choice-accent);
+  border-radius: 0.8rem;
+  background: #111c2c;
+  padding: 0.65rem;
+}
+.camp-choice[data-choice="quick"] { --choice-accent: #ffd08b; }
+.camp-choice[data-choice="ordinary"] { --choice-accent: #b6d6ff; }
+.camp-choice[data-choice="together"] { --choice-accent: #a4e1c4; }
+.camp-choice-label { margin-bottom: 0.13rem; color: var(--choice-accent); font-size: 0.78rem; font-weight: 700; }
+.camp-choice-action { grid-column: 2; }
+
+@media (min-width: 1080px) {
+  .camp-choice { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .camp-choice-action { grid-column: 3; }
+}
+
 .camp-news {
   display: grid;
   grid-template-columns: clamp(3.2rem, 15vw, 6rem) minmax(0, 1fr) 2.75rem;

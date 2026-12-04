@@ -1,28 +1,34 @@
 import { useState, type FormEvent } from 'react'
-import { changeTeamParticipation, prettyError, rpc, setTogetherReward } from '../lib/api'
-import { playFeedback, playSound } from '../lib/audio'
+import { prettyError, rpc, setTogetherReward } from '../lib/api'
+import { playSound } from '../lib/audio'
 import { categoryEmoji } from '../lib/categories'
 import { dayLabel, timeOf } from '../lib/format'
-import { useAction, useTaskAssignees, useTogetherTasks } from '../lib/queries'
+import { useAction, useTaskAssignees } from '../lib/queries'
+import type { TeamAction } from '../lib/campChoices'
 import type { Profile, TogetherTask } from '../lib/types'
 import { TaskArtwork, WorkModeBadge } from './TaskArtwork'
 import { TaskRouting } from './TaskRouting'
+import { TaskReturnActions } from './TaskReturnActions'
 import { Badge, Button, Card, Empty, SectionTitle } from './ui'
 
-export function TogetherTasks({ profile, canSetReward }: { profile: Profile; canSetReward: boolean }) {
-  const tasks = useTogetherTasks()
-  if (!tasks.data?.length && !tasks.isError) return null
+type TeamActions = { busy: boolean; onAction: (task: TogetherTask, action: TeamAction) => Promise<void> }
+
+export function TogetherTasks({ profile, canSetReward, tasks, failed, busy, onAction }: {
+  profile: Profile; canSetReward: boolean; tasks: TogetherTask[]; failed: boolean
+} & TeamActions) {
+  if (!tasks.length && !failed) return null
   return (
     <section className="space-y-2">
       <SectionTitle>Совместные дела</SectionTitle>
-      {tasks.isError && <Empty>Не удалось загрузить совместные дела.</Empty>}
-      {tasks.data?.map((task) => <TogetherCard key={task.id} task={task} profile={profile} canSetReward={canSetReward} />)}
+      {failed && <Empty>Не удалось загрузить совместные дела.</Empty>}
+      {tasks.map(task => <TogetherCard key={task.id} task={task} profile={profile} canSetReward={canSetReward} busy={busy} onAction={onAction} />)}
     </section>
   )
 }
 
-function TogetherCard({ task, profile, canSetReward }: { task: TogetherTask; profile: Profile; canSetReward: boolean }) {
-  const change = useAction(changeTeamParticipation)
+function TogetherCard({ task, profile, canSetReward, busy, onAction }: {
+  task: TogetherTask; profile: Profile; canSetReward: boolean
+} & TeamActions) {
   const [error, setError] = useState('')
   const [editingReward, setEditingReward] = useState(false)
   const [recording, setRecording] = useState(false)
@@ -31,14 +37,10 @@ function TogetherCard({ task, profile, canSetReward }: { task: TogetherTask; pro
   const active = task.status === 'pending'
   const hasFinished = task.participants.some((participant) => participant.finished)
 
-  async function act(action: 'join' | 'finish' | 'leave') {
+  async function act(action: TeamAction) {
     setError('')
     try {
-      const result = await change.mutateAsync({ id: task.id, action })
-      if (action === 'join') void playFeedback('claim', 'task_claimed', profile.login)
-      else if (action === 'leave') void playSound('release')
-      else if (result.coins > 0) void playFeedback('award', 'task_done', profile.login)
-      else void playFeedback('save', 'task_done', profile.login)
+      await onAction(task, action)
     } catch (reason) {
       setError(prettyError(reason))
     }
@@ -78,17 +80,18 @@ function TogetherCard({ task, profile, canSetReward }: { task: TogetherTask; pro
       {task.cancellation_reason && <p className="break-words text-sm text-mist-300">Причина отмены — {task.cancellation_reason}</p>}
       {active && (
         <div className="flex flex-wrap gap-2">
-          {!current && <Button disabled={change.isPending} onClick={() => void act('join')}>Присоединиться</Button>}
+          {!current && <Button disabled={busy} onClick={() => void act('join')}>Присоединиться</Button>}
           {current && !current.finished && !future && (
-            <Button disabled={change.isPending} onClick={() => void act('finish')}>Моя часть готова</Button>
+            <Button disabled={busy} onClick={() => void act('finish')}>Моя часть готова</Button>
           )}
           {current && !current.finished && (
-            <Button variant="ghost" disabled={change.isPending} onClick={() => void act('leave')}>Выйти из дела</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => void act('leave')}>Выйти из дела</Button>
           )}
         </div>
       )}
       {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
       <TaskRouting task={task} profile={profile} together />
+      <TaskReturnActions task={task} profile={profile} />
       {canSetReward && !future && (active || task.status === 'approved') && (recording
         ? <TeamCompletionForm task={task} onClose={() => setRecording(false)} />
         : <Button variant="ghost" onClick={() => setRecording(true)}>Учесть вклад участника</Button>)}

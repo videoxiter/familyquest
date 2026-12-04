@@ -26,6 +26,7 @@ import AdminDailySchedule from './AdminDailySchedule'
 import { HelpHistory } from '../components/EconomyHelp'
 import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
 import { TaskRouting } from '../components/TaskRouting'
+import { TaskReturnActions } from '../components/TaskReturnActions'
 import { IssuePassword } from '../components/PasswordSettings'
 
 const inputCls =
@@ -141,6 +142,7 @@ export default function Admin() {
               </div>
 
               <TaskRouting task={task} profile={me} />
+              <TaskReturnActions task={task} profile={me} onReturned={say} />
               <div className="mt-3 flex gap-2">
                 <Button
                   className="flex-1"
@@ -368,6 +370,7 @@ function TaskRow({
         <StatusBadge status={task.status} />
       </div>
       <TaskRouting task={task} profile={profile} together={task.personal_work_mode === 'together'} />
+      <TaskReturnActions task={task} profile={profile} />
       {((task.status === 'submitted' && onApprove) || (onCancel && task.status !== 'cancelled')) && (
         <div className="mt-2 flex gap-2">
           {task.status === 'submitted' && onApprove && (

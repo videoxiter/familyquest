@@ -77,6 +77,7 @@ async function applyAll() {
     await apply('0030_camp_quick_review.sql')
     await apply('0031_family_push_preferences.sql')
     await apply('0032_level_style.sql')
+    await apply('0033_return_assignment.sql')
     return
   }
 
@@ -1265,6 +1266,38 @@ try {
   check('можно снять флажок без смены других наград, монет и аватара',
     resetStyle.flag===undefined && resetStyle.frame==='frame_copper' && resetStyle.camp==='camp_lantern'
     && styleBefore.coins===styleAfter.coins && styleBefore.avatar_url===styleAfter.avatar_url)
+
+  await asUser(PAPA_USER)
+  const tree = await one(createFamily,['93000000-0000-4000-8000-000000000035','Доукрасить тестовую ёлку',null,'дом','home','together',noticeDay.today,null,ALYOSHA,7])
+  const soloReturn = await one(createFamily,['93000000-0000-4000-8000-000000000036','Тест отмены отправки',null,'дом','home','self',noticeDay.today,null,ALYOSHA,4])
+  await db.query('set role authenticated')
+  const returnSql = 'select public.return_assignment($1,$2,$3) as r'
+  await asUser(ALYOSHA_USER)
+  await one('select public.complete_assignment($1)',[soloReturn.id])
+  check('исполнитель может отозвать дело с проверки в работу',
+    (await one(returnSql,[soloReturn.id,'work','submitted'])).r.status==='pending')
+  check('взятое личное дело можно вернуть в общий список без начислений',
+    (await one(returnSql,[soloReturn.id,'pool','pending'])).r.pool)
+  await one("select public.change_team_participation($1,'finish')",[tree.id])
+  check('закрытое совместное дело может вернуть только Папа',
+    await denied(returnSql,[tree.id,'pool','approved'],'forbidden'))
+  await asUser(PAPA_USER)
+  const back = (await one(returnSql,[tree.id,'pool','approved'])).r
+  check('возврат закрытого совместного дела списывает награду и повторный запрос не списывает снова',
+    back.pool && back.coins_reversed===7 && await denied(returnSql,[tree.id,'pool','approved'],'task_return_changed'))
+  await asUser(ALYOSHA_USER)
+  await one("select public.change_team_participation($1,'join')",[tree.id])
+  const reearned = (await one("select public.change_team_participation($1,'finish') as r",[tree.id])).r
+  check('за повторно выполненное дело монеты начисляются снова, а опыт не дублируется',
+    reearned.status==='approved' && reearned.coins===7 && reearned.xp===0)
+  await asUser(PAPA_USER)
+  const finalCancel = (await one("select public.cancel_assignment($1,'Тест отмены нового цикла') as r",[tree.id])).r
+  check('отмена после возврата списывает награду только нового цикла',
+    finalCancel.coins_awarded===7 && finalCancel.coins_reversed===7)
+  await db.query('reset role')
+  const journal = (await db.query("select kind,coins from public.ledger where ref_id=$1 and ref_type='team_task' order by id",[tree.id])).rows
+  check('журнал сохраняет начисления и обратные операции по обоим циклам',
+    journal.map(row=>`${row.kind}:${row.coins}`).join(',')==='award:7,adjust:-7,award:7,adjust:-7')
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

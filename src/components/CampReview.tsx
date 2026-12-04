@@ -6,6 +6,7 @@ import { plural } from '../lib/format'
 import { useAction } from '../lib/queries'
 import type { Profile, TaskImage } from '../lib/types'
 import { TaskArtwork } from './TaskArtwork'
+import { TaskReturnActions } from './TaskReturnActions'
 import { Button, Card } from './ui'
 
 type ReviewPerson = { member_id: string; name: string; role: 'assignee' | 'helper'; coins: number }
@@ -95,6 +96,8 @@ export function CampReview({ profile }: { profile: Profile }) {
             <Button disabled={review.isPending} onClick={() => void decide(item, null)}>Одобрить</Button>
             <Button variant="ghost" disabled={review.isPending} onClick={() => setReturning({ id: item.id, reason: '' })}>Вернуть</Button>
           </div>}
+          <TaskReturnActions task={{ ...item, status: 'submitted' }} profile={profile}
+            onReturned={text => setNotice({ text, error: false })} />
         </article>
       ))}
       {items.length > 1 && <Button variant="ghost" onClick={() => setExpanded(!expanded)}>

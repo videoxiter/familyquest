@@ -1,26 +1,29 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import {
+  changeTeamParticipation,
   claimTask,
   completeTask,
   prettyError,
-  releaseTask,
   type CompleteResult,
 } from '../lib/api'
 import { categoryEmoji } from '../lib/categories'
+import { chooseCampTasks, type TeamAction } from '../lib/campChoices'
 import { dayLabel, deadlineHint, timeOf } from '../lib/format'
 import { playFeedback, playSound } from '../lib/audio'
-import { useAction, useCamp, useCancelPermission, useHelpBoard, useLevelStyle, usePlannedTasks, useRewards, useRouteBallot, useToday } from '../lib/queries'
-import type { Profile, Task } from '../lib/types'
+import { useAction, useCamp, useCancelPermission, useHelpBoard, useLevelStyle, usePlannedTasks, useRewards, useRouteBallot, useToday, useTogetherTasks } from '../lib/queries'
+import type { Profile, Task, TogetherTask } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
 import { RouteArt, SavingsGoal, WeekRoute } from '../components/Camp'
 import { CampReview } from '../components/CampReview'
+import { CampTaskChoices } from '../components/CampTaskChoices'
 import { RouteVote } from '../components/RouteVote'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
 import { TaskArtwork, WorkModeBadge } from '../components/TaskArtwork'
 import { TaskRouting } from '../components/TaskRouting'
+import { TaskReturnActions } from '../components/TaskReturnActions'
 import { TogetherTasks } from '../components/TogetherTasks'
 import { Badge, Button, Card, Empty, ProgressBar, SectionTitle, Skeleton } from '../components/ui'
 
@@ -29,6 +32,7 @@ type Award = { title: string; coins: number; xp: number; key: number }
 export default function Today() {
   const me = useOutletContext<Profile>()
   const today = useToday()
+  const teams = useTogetherTasks()
   const camp = useCamp(me.id)
   const ballot = useRouteBallot(me.id)
   const style = useLevelStyle(me.id)
@@ -38,7 +42,7 @@ export default function Today() {
   const help = useHelpBoard()
   const complete = useAction<string, CompleteResult>(completeTask)
   const claim = useAction<string, { id: string; status: string; mine: boolean }>(claimTask)
-  const release = useAction<string, { id: string; status: string; pool: boolean }>(releaseTask)
+  const changeTeam = useAction(changeTeamParticipation)
   const [flash, setFlash] = useState<string | null>(null)
   const [award, setAward] = useState<Award | null>(null)
   const [creating, setCreating] = useState(false)
@@ -55,7 +59,8 @@ export default function Today() {
   const requested = new Set(help.data?.requests.filter((item) => item.requester_id === me.id).map((item) => item.assignment_id))
   const daily = help.data?.enabled ? help.data.day : undefined
   const goal = prizes.data?.rewards.find(reward => reward.id === camp.data?.goal_id)
-  const priority = [...needsFix, ...mineOpen.filter(task => task.status === 'pending'), ...pool][0]
+  const teamTasks = teams.data ?? []
+  const choices = chooseCampTasks(tasks, teamTasks, me.id, me.today)
 
   const nextThreshold = me.next_level?.threshold ?? me.level.threshold
   const span = Math.max(1, nextThreshold - me.level.threshold)
@@ -79,6 +84,7 @@ export default function Today() {
       if (ok) say(ok)
     } catch (e) {
       say(prettyError(e), 4500)
+      void today.refetch()
     }
   }
 
@@ -102,27 +108,36 @@ export default function Today() {
     })
   }
 
+  async function actOnTeam(task: TogetherTask, action: TeamAction) {
+    try {
+      const result = await changeTeam.mutateAsync({ id: task.id, action })
+      if (action === 'join') {
+        void playFeedback('claim', 'task_claimed', me.login)
+        say(`Ты в команде · «${task.title}»`)
+      } else if (action === 'leave') {
+        void playSound('release')
+      } else {
+        void playFeedback(result.coins > 0 ? 'award' : 'save', 'task_done', me.login)
+        say(result.status === 'approved' ? `Команда завершила «${task.title}»` : 'Твоя часть готова. Ждём остальных.')
+      }
+    } catch (error) {
+      void teams.refetch()
+      throw error
+    }
+  }
+
   return (
     <div className="camp-layout">
       <div className="camp-scene-slot"><RouteArt hero theme={ballot.data?.current_theme ?? 'winter'} style={style.data?.selected} /></div>
       <div className="camp-priority space-y-3">
         {canSetReward && <CampReview profile={me} />}
-        <Card className="camp-panel space-y-3">
-          <h2 className="font-semibold">Ближайшее дело</h2>
-          {priority ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="break-words font-medium">{priority.title}</p>
-                <p className="text-xs text-mist-300">{priority.status === 'rejected' ? 'Нужно исправить' : priority.in_pool ? 'Из общей очереди' : 'У тебя в работе'}</p>
-              </div>
-              <Button disabled={claim.isPending || complete.isPending} onClick={() => priority.in_pool ? take(priority) : submit(priority)}>
-                {priority.in_pool ? 'Взять дело' : 'Выполнил'}
-              </Button>
-            </div>
-          ) : (
-            <p className="text-sm text-mist-300">{today.isError ? 'Не удалось загрузить дела.' : today.isLoading ? 'Загружаем дела…' : 'Можно отдохнуть или выбрать совместное дело ниже.'}</p>
-          )}
-        </Card>
+        <CampTaskChoices {...choices} profile={me}
+          soloState={today.isError ? 'error' : today.isLoading ? 'loading' : 'ready'}
+          teamState={teams.isError ? 'error' : teams.isLoading ? 'loading' : 'ready'}
+          soloBusy={claim.isPending || complete.isPending}
+          teamBusy={changeTeam.isPending} onTake={take} onFinish={submit}
+          onTeam={({ task, action }) => void run(() => actOnTeam(task, action))}
+          onRetrySolo={() => void today.refetch()} onRetryTeam={() => void teams.refetch()} />
         {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
       </div>
       <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
@@ -180,7 +195,8 @@ export default function Today() {
         <Button className="w-full" onClick={() => setCreating(true)}>Добавить дело</Button>
       )}
 
-      <TogetherTasks profile={me} canSetReward={canSetReward} />
+      <TogetherTasks profile={me} canSetReward={canSetReward} tasks={teamTasks} failed={teams.isError}
+        busy={changeTeam.isPending} onAction={actOnTeam} />
 
       <section>
         <SectionTitle action={<span className="text-xs text-mist-500">{mineOpen.length} у тебя</span>}>
@@ -221,11 +237,7 @@ export default function Today() {
               <TaskCard
                 task={task}
                 onComplete={() => submit(task)}
-                onRelease={task.personal_work_mode ? undefined : () => void run(async () => {
-                  await release.mutateAsync(task.id)
-                  void playSound('release')
-                }, `«${task.title}» вернулась в общую очередь`)}
-                busy={complete.isPending || release.isPending}
+                busy={complete.isPending}
               />
               {help.data?.enabled && task.mine && task.status === 'pending' && !requested.has(task.id) && (
                 <RedHelpButton id={task.id} coins={me.coins} vouchers={help.data.vouchers} />
@@ -257,6 +269,7 @@ export default function Today() {
                 </div>
               </div>
               <TaskRouting task={task} profile={me} />
+              <TaskReturnActions task={task} profile={me} onReturned={say} />
             </Card>
           ))}
         </section>
@@ -347,13 +360,11 @@ function TaskCard({
   task,
   onComplete,
   onClaim,
-  onRelease,
   busy,
 }: {
   task: Task
   onComplete?: () => void
   onClaim?: () => void
-  onRelease?: () => void
   busy: boolean
 }) {
   const isDuty = task.kind === 'duty' || task.weight === 0
@@ -423,20 +434,12 @@ function TaskCard({
               >
                 {task.status === 'rejected' ? 'Отправить повторно' : task.approval === 'review' ? 'Сделал — на проверку' : 'Выполнил'}
               </Button>
-              {task.status === 'pending' && onRelease && (
-                <button
-                  type="button"
-                  onClick={onRelease}
-                  className="mt-1.5 w-full text-center text-xs text-mist-500 hover:text-mist-300"
-                >
-                  Отказаться и вернуть в очередь
-                </button>
-              )}
             </>
           )}
         </div>
       </div>
       <TaskRouting task={task} profile={profile} />
+      <TaskReturnActions task={task} profile={profile} />
     </Card>
   )
 }

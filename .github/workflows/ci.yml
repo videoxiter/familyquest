@@ -24,6 +24,9 @@ jobs:
       - name: Сборка
         run: npm run build
 
+      - name: Подбор дел для Лагеря
+        run: npm run test:choices
+
       - name: SQL-файл в репозитории актуален
         run: |
           npm run sql:bundle
