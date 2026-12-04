@@ -1,5 +1,6 @@
 import { Link, useOutletContext } from 'react-router-dom'
 import { PasswordSettings } from '../components/PasswordSettings'
+import { FamilyPushSettings } from '../components/FamilyPushSettings'
 import { MotionSettings, SoundSettings } from '../components/SoundSettings'
 import type { Profile } from '../lib/types'
 
@@ -9,9 +10,10 @@ export default function Settings() {
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">Настройки</h1>
       <SoundSettings login={profile.login} />
-      <Link to="/push-help" className="block text-sm text-accent underline">Как включить уведомления</Link>
+      <FamilyPushSettings memberId={profile.id} />
       <MotionSettings />
       <PasswordSettings />
+      <Link to="/whats-new" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Что нового</Link>
     </div>
   )
 }

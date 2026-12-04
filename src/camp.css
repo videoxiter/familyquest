@@ -21,6 +21,47 @@
 .camp-summary > a { margin-inline-end: 1rem; }
 .camp-panel { background: #101e30; border-color: #293d57; }
 
+.camp-news {
+  display: grid;
+  grid-template-columns: clamp(3.2rem, 15vw, 6rem) minmax(0, 1fr) 2.75rem;
+  gap: 0.65rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0.65rem;
+  border: 1px solid #8a653d;
+  border-radius: 1rem;
+  background: linear-gradient(110deg, #182b44, #302820);
+}
+.camp-news-art {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.5;
+  border-radius: 0.6rem;
+}
+.camp-news-art img { width: 100%; height: 100%; object-fit: cover; }
+.camp-news-glow {
+  position: absolute;
+  inset: 20% 0 0 69%;
+  background: radial-gradient(ellipse, #ffd37780, transparent 70%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.camp-news-hero { overflow: hidden; border: 1px solid #8a653d; border-radius: 1rem; background: #182b44; }
+.camp-news-hero .camp-news-art { aspect-ratio: 2.4; border-radius: 0; }
+.camp-news-example { border-radius: 0.75rem; background: #182b44; padding: 0.8rem; }
+.push-mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  border: 1px solid #445a76;
+  border-radius: 0.75rem;
+  padding: 0.7rem;
+  cursor: pointer;
+}
+.push-mode-option:has(input:checked) { border-color: #ffd08b; background: #243248; }
+
 .winter-camp-scene {
   position: relative;
   isolation: isolate;
@@ -184,6 +225,7 @@
 @keyframes route-starlight { 50% { opacity: 0.22; } }
 
 @media (prefers-reduced-motion: no-preference) {
+  .camp-news-glow { animation: camp-firelight 3.2s ease-in-out infinite; }
   .winter-camp-snow { animation: camp-snowfall 18s linear infinite; }
   .winter-camp-fire { animation: camp-firelight 2.3s ease-in-out infinite; }
   .camp-route span[data-lit="true"] { animation: camp-lantern 420ms ease-out both; }

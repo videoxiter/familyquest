@@ -15,6 +15,7 @@ import type { Profile, Task } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
 import { RouteArt, SavingsGoal, WeekRoute } from '../components/Camp'
+import { CampReview } from '../components/CampReview'
 import { RouteVote } from '../components/RouteVote'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
@@ -104,6 +105,7 @@ export default function Today() {
     <div className="camp-layout">
       <div className="camp-scene-slot"><RouteArt hero theme={ballot.data?.current_theme ?? 'winter'} /></div>
       <div className="camp-priority space-y-3">
+        {canSetReward && <CampReview profile={me} />}
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Ближайшее дело</h2>
           {priority ? (

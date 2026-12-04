@@ -17,6 +17,7 @@ import Rewards from './pages/Rewards'
 import RouteAlbum from './pages/RouteAlbum'
 import Settings from './pages/Settings'
 import Today from './pages/Today'
+import WhatsNew from './pages/WhatsNew'
 
 export default function App() {
   const { session, loading } = useSession()
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/push-help" element={<PushHelp />} />
         <Route path="/how-to-play" element={<HowToPlay />} />
+        <Route path="/whats-new" element={<WhatsNew />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>

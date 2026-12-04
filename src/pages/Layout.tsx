@@ -7,12 +7,14 @@ import { playFeedback, scopeAudioSettings } from '../lib/audio'
 import { useProfile } from '../lib/queries'
 import { Avatar, Button, Spinner } from '../components/ui'
 import { LevelUp } from '../components/LevelUp'
+import { WhatsNewBanner } from '../components/WhatsNewBanner'
 
 export default function Layout() {
   const profile = useProfile()
   const guide = useMatch('/how-to-play')
   const camp = useMatch('/today')
   const album = useMatch('/album')
+  const news = useMatch('/whats-new')
   const queryClient = useQueryClient()
   const member = profile.data?.id
   const date = profile.data?.today
@@ -112,7 +114,8 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp ? 'max-w-6xl' : guide || album ? 'max-w-5xl' : 'max-w-md')}>
+      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp ? 'max-w-6xl' : guide || album || news ? 'max-w-5xl' : 'max-w-md')}>
+        {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
         <Outlet context={me} />
       </main>
 

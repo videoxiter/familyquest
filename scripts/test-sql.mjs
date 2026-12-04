@@ -74,6 +74,8 @@ async function applyAll() {
     await apply('0027_push_sender_permissions.sql')
     await apply('0028_winter_camp.sql')
     await apply('0029_family_route_album.sql')
+    await apply('0030_camp_quick_review.sql')
+    await apply('0031_family_push_preferences.sql')
     return
   }
 
@@ -1140,6 +1142,89 @@ try {
     independentVote.my_vote === first && independentVote.options.every(option => option.votes === 1)
     && (await one('select public.family_route_theme($1,$2) as theme',[FAMILY,ballot.week_start])).theme === first
     && (await one("select public.family_route_theme((select family_id from public.members where login='comparison_outsider'),$1) as theme",[ballot.week_start])).theme === first)
+
+  await asUser(PAPA_USER)
+  const quick = await one(createFamily,['93000000-0000-4000-8000-000000000033','Быстрая проверка',null,'дом','home','self',noticeDay.today,null,ALYOSHA,8])
+  await db.query("update public.assignments set economy_daily=true, due_at=now()+interval '1 hour' where id=$1",[quick.id])
+  await db.query("insert into public.economy_help(assignment_id,family_id,requester_id,helper_id,reason,status) values($1,$2,$3,$4,'Нужна помощь','accepted')",[quick.id,FAMILY,ALYOSHA,MAMA])
+  await db.query('set role authenticated')
+  await asUser(ALYOSHA_USER)
+  await one('select public.complete_assignment($1)',[quick.id])
+  check('Лёша не видит быструю проверку и не может одобрить дело',
+    await denied('select public.camp_review_queue()',[],'forbidden')
+    && await denied('select public.camp_review_assignment($1,null,null)',[quick.id],'forbidden'))
+  await asUser(PAPA_USER)
+  const quickQueue = async id => (await one('select public.camp_review_queue() as queue')).queue.find(item => item.id === id)
+  const preview = await quickQueue(quick.id)
+  const campReviewSql = 'select public.camp_review_assignment($1,$2,$3,$4) as result'
+  check('предпросмотр показывает исполнителя и помощника с их долями',
+    preview.people.length === 2 && preview.people[0].member_id === ALYOSHA && preview.people[0].coins === 5
+    && preview.people[1].member_id === MAMA && preview.people[1].coins === 3)
+  const stalePeople = preview.people.map(person => ({...person, coins: 0}))
+  check('устаревший расчёт не позволяет одобрить дело',
+    await denied(campReviewSql,[quick.id,preview.submitted_at,JSON.stringify(stalePeople),null],'Расчёт награды изменился'))
+  const checked = (await one(campReviewSql,[quick.id,preview.submitted_at,JSON.stringify(preview.people),null])).result
+  check('одобрение из Лагеря начисляет показанные монеты только один раз',
+    checked.status === 'approved' && checked.coins === 5 && checked.people[1].coins === 3
+    && await denied(campReviewSql,[quick.id,preview.submitted_at,JSON.stringify(preview.people),null],'Дело уже изменилось'))
+  await db.query('reset role')
+  const credits = await db.query("select coins from public.ledger where ref_id=$1 and kind='award' order by coins",[quick.id])
+  check('обе доли записаны в журнал', credits.rows.map(row => row.coins).join(',') === '3,5')
+  const rework = await one(createFamily,['93000000-0000-4000-8000-000000000034','Нужна доработка',null,'дом','home','self',noticeDay.today,null,ALYOSHA,4])
+  await db.query('set role authenticated')
+  await asUser(ALYOSHA_USER)
+  await one('select public.complete_assignment($1)',[rework.id])
+  await asUser(PAPA_USER)
+  const returnPreview = await quickQueue(rework.id)
+  check('возврат из Лагеря сохраняет причину',
+    (await one(campReviewSql,[rework.id,returnPreview.submitted_at,JSON.stringify(returnPreview.people),'Убери ещё со стола'])).result.status === 'rejected')
+  check('существующий участник по умолчанию получает все действия',
+    (await one('select public.my_family_push_mode() as mode')).mode === 'all')
+  check('неизвестный режим пушей отклоняется',
+    await denied("select public.set_my_family_push_mode('off')",[],'Выбери один из трёх'))
+  await one("select public.set_my_family_push_mode('important')")
+  await asUser(mamaUser)
+  await one("select public.set_my_family_push_mode('digest')")
+  check('режим хранится отдельно у каждого участника',
+    (await one('select public.my_family_push_mode() as mode')).mode === 'digest')
+  await asUser(ALYOSHA_USER)
+  check('режим другого участника не меняется и таблицы закрыты',
+    (await one('select public.my_family_push_mode() as mode')).mode === 'all'
+    && await denied('select * from public.member_family_push_preferences',[],'permission denied')
+    && await denied('select public.enqueue_family_push_digests()',[],'permission denied'))
+  await db.query('reset role')
+  await db.exec('delete from public.family_push_outbox; delete from public.family_push_digest_events;')
+  const pushModeProbe = "select public.queue_family_action($1,$2,$3,$4,'./#/today','task',$5::uuid[])"
+  await one(pushModeProbe,[FAMILY,ALYOSHA,'probe-ordinary','Тестовое обычное событие',[]])
+  await one(pushModeProbe,[FAMILY,ALYOSHA,'probe-important','Тестовое важное событие',[PAPA]])
+  const instant = (await db.query("select member_id,body from public.family_push_outbox order by member_id,body")).rows
+  check('все действия, важные и сводка разделяют получателей',
+    instant.some(row => row.member_id === PAPA && row.body === 'Тестовое важное событие')
+    && !instant.some(row => row.member_id === PAPA && row.body === 'Тестовое обычное событие')
+    && instant.filter(row => row.member_id === ALYOSHA).length === 2
+    && !instant.some(row => row.member_id === MAMA))
+  const digest = await one('select min(send_after) as due, count(*)::int as items from public.family_push_digest_events where member_id=$1',[MAMA])
+  const deviceTotal = (await one('select count(*)::int as n from public.push_subscriptions where member_id=$1',[MAMA])).n
+  check('сводка о двух событиях уходит только после 20:00 и по одному сообщению на устройство',
+    digest.items === 2 && deviceTotal > 0
+    && (await one("select public.enqueue_family_push_digests($1::timestamptz-interval '1 minute') as n",[digest.due])).n === 0
+    && (await one("select public.enqueue_family_push_digests($1) as n",[digest.due])).n === deviceTotal
+    && (await one("select public.enqueue_family_push_digests($1) as n",[digest.due])).n === 0
+    && (await one("select count(*)::int as n from public.family_push_outbox where member_id=$1 and digest and body='Событий: 2 · Дела: 2'",[MAMA])).n === deviceTotal)
+  check('вечерняя граница сводки учитывает часовой пояс семьи',
+    (await one("select public.family_push_digest_time('2026-12-04 17:00+00','Europe/Moscow') = '2026-12-05 17:00+00'::timestamptz as ok")).ok)
+  const announce = "select public.announce_family_release($1,'test-release','Что нового') as n"
+  check('пуш об обновлении поступает во всех режимах и ведёт в подробности',
+    (await one(announce,[FAMILY])).n === deviceCount
+    && (await one("select count(*)::int as n from public.family_push_outbox where release_notice and url='./#/whats-new'")).n === deviceCount
+    && (await one("select count(*)::int as n from public.family_push_outbox where release_notice and member_id=$1",[MAMA])).n === deviceTotal)
+  await db.query("delete from public.family_push_outbox where release_notice")
+  check('повторная публикация уведомления уже объявленной версии пропускается даже после очистки очереди',
+    (await one(announce,[FAMILY])).n === 0)
+  await db.query('set role authenticated')
+  check('участник не может отправить семейное объявление от имени сайта',
+    await denied(announce,[FAMILY],'permission denied'))
+  await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
