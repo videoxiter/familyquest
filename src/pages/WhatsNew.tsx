@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { RouteArt } from '../components/Camp'
 import { RewardArtwork } from '../components/RewardArtwork'
 import { TaskArtwork } from '../components/TaskArtwork'
+import { LevelStyleArt } from '../components/LevelStyle'
 import { NewsArt } from '../components/WhatsNewBanner'
 import { Card } from '../components/ui'
 
@@ -13,35 +13,31 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Лагерь ожил. Посмотри, как идёт дым из трубы, горит костёр и поднимаются искры.</p>
+          <p className="text-sm text-mist-300">30 минут активной работы стоят 4 монеты. Дела можно расположить по длительности, а призы — по цене.</p>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="camp-panel space-y-3">
-          <h2 className="text-lg font-semibold">Лесная тропа</h2>
-          <RouteArt theme="forest" />
-          <p className="text-sm text-mist-300">По ручью бегут блики, а над папоротником мерцают светлячки.</p>
+          <div className="flex items-center gap-3"><TaskArtwork image="cooking" /><h2 className="text-lg font-semibold">Время дела</h2></div>
+          <p className="text-sm text-mist-300">В «Добавить дело» укажи длительность. В списках выбери «Сначала самые лёгкие» или «Сначала самые трудоёмкие». В ежедневном плане длительность меняется в настройках расписания.</p>
+          <Link to="/today" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть дела</Link>
         </Card>
         <Card className="camp-panel space-y-3">
-          <h2 className="text-lg font-semibold">Космическая станция</h2>
-          <RouteArt theme="space" />
-          <p className="text-sm text-mist-300">Посадочные огни вспыхивают вдоль дорожки, а в небе иногда пролетает звезда.</p>
+          <div className="flex items-center gap-3"><RewardArtwork illustration="chest" /><h2 className="text-lg font-semibold">Призы за монеты</h2></div>
+          <p className="text-sm text-mist-300">Обычные призы доступны по балансу. В «Призах» можно выбрать цель, расположить каталог по цене и обменять накопленные монеты.</p>
+          <Link to="/rewards" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть призы</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <div className="flex items-center gap-3"><LevelStyleArt reward={{ kind: 'camp', code: 'camp_lantern' }} /><h2 className="text-lg font-semibold">Оформление за опыт</h2></div>
+          <p className="text-sm text-mist-300">Флажки, фонари и рамки открываются, когда набирается указанный опыт. Посмотри доступные варианты в «Моём оформлении».</p>
+          <Link to="/levels" className="inline-flex min-h-11 items-center text-accent hover:underline">Выбрать оформление</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <div className="flex items-center gap-3"><TaskArtwork image="book" /><h2 className="text-lg font-semibold">Оценки Алёши</h2></div>
+          <p className="text-sm text-mist-300">Открой «Сравнение семьи» → «Записать оценку Алёше». За пятёрку начисляется 10 монет и 12 опыта, за четвёрку — 5 монет и 6 опыта.</p>
+          <Link to="/family" className="inline-flex min-h-11 items-center text-accent hover:underline">Записать оценку</Link>
         </Card>
       </div>
-      <Card className="camp-panel space-y-3">
-        <h2 className="text-lg font-semibold">Где ещё смотреть</h2>
-        <div className="flex items-start gap-3">
-          <TaskArtwork image="cooking" />
-          <p className="text-sm text-mist-300">На картинках дел появились маленькие эффекты: пар над кастрюлей, пузырьки у посуды и вращение барабана стиральной машины.</p>
-        </div>
-        <div className="flex items-start gap-3">
-          <RewardArtwork illustration="chest" reveal />
-          <p className="text-sm text-mist-300">При подтверждении приза открывается сундук. После выполнения дела с наградой вспыхивают золотые искры.</p>
-        </div>
-        <Link to="/album" className="inline-flex min-h-11 items-center text-accent hover:underline">Посмотреть открытки</Link>
-        <p className="text-sm text-mist-300">Движение можно отключить в «Настройки → Оформление → Анимация».</p>
-        <Link to="/settings" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть настройки</Link>
-      </Card>
     </section>
   )
 }

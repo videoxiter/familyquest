@@ -9,7 +9,6 @@ export type LevelStyleReward = {
   code: string
   kind: StyleKind
   title: string
-  level: number
   xp_required: number
 }
 export type LevelStyleSelection = Partial<Record<StyleKind, string>>

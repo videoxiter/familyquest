@@ -52,7 +52,7 @@ export default function Levels() {
       </Card>
       {catalog.data && <>
         <h2 className="text-xl font-semibold">Карта уровней</h2>
-        <LevelList catalog={catalog.data} xp={me.xp_total} rewards={style.data?.catalog ?? []} />
+        <LevelList catalog={catalog.data} xp={me.xp_total} />
       </>}
     </div>
   )

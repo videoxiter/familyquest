@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { prettyError, rpc, setTogetherReward } from '../lib/api'
+import { TaskDurationField } from './TaskDurationField'
+import { prettyError, rpc, setTogetherDuration } from '../lib/api'
 import { playSound } from '../lib/audio'
 import { dayLabel, timeOf } from '../lib/format'
 import { useAction, useTaskAssignees } from '../lib/queries'
@@ -53,6 +54,7 @@ function TogetherCard({ task, profile, canSetReward, busy, onAction }: {
           <h3 className="break-words font-medium">{task.title}</h3>
           <div className="flex flex-wrap items-center gap-1.5">
             <WorkModeBadge mode="together" />
+            {task.duration_minutes != null && <Badge tone="muted">{task.duration_minutes} мин</Badge>}
             {task.weight > 0 && <Badge tone="accent">{task.weight} 🪙 каждому</Badge>}
             {task.status === 'approved' && <Badge tone="success">Завершено</Badge>}
             {task.status === 'cancelled' && <Badge tone="muted">Отменено</Badge>}
@@ -96,20 +98,20 @@ function TogetherCard({ task, profile, canSetReward, busy, onAction }: {
         : <Button variant="ghost" onClick={() => setRecording(true)}>Учесть вклад участника</Button>)}
       {active && canSetReward && !hasFinished && (editingReward
         ? <TeamRewardForm task={task} onClose={() => setEditingReward(false)} />
-        : <Button variant="ghost" onClick={() => setEditingReward(true)}>Задать стоимость</Button>)}
+        : <Button variant="ghost" onClick={() => setEditingReward(true)}>Изменить длительность</Button>)}
     </Card>
   )
 }
 
 function TeamRewardForm({ task, onClose }: { task: TogetherTask; onClose: () => void }) {
-  const [weight, setWeight] = useState(String(task.weight))
+  const [duration, setDuration] = useState(String(task.duration_minutes ?? 30))
   const [error, setError] = useState('')
-  const save = useAction(setTogetherReward)
+  const save = useAction(setTogetherDuration)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     try {
-      await save.mutateAsync({ id: task.id, weight: Number(weight) })
+      await save.mutateAsync({ id: task.id, duration: Number(duration) })
       void playSound('save')
       onClose()
     } catch (reason) {
@@ -119,13 +121,11 @@ function TeamRewardForm({ task, onClose }: { task: TogetherTask; onClose: () => 
 
   return (
     <form className="space-y-2" onSubmit={(event) => void submit(event)}>
-      <label className="block text-sm">
-        Монет каждому участнику
-        <input className="ml-2 w-20 rounded-lg border border-white/20 bg-ink-950 px-2 py-1" type="number" required min={1} max={200} value={weight} onChange={(event) => setWeight(event.target.value)} />
-      </label>
+      <TaskDurationField fieldClass="ml-2 w-20 rounded-lg border border-white/20 bg-ink-950 px-2 py-1"
+        value={duration} onChange={setDuration} together />
       {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
       <div className="flex gap-2">
-        <Button type="submit" disabled={save.isPending}>Сохранить стоимость</Button>
+        <Button type="submit" disabled={save.isPending}>Сохранить длительность</Button>
         <Button variant="ghost" type="button" disabled={save.isPending} onClick={onClose}>Закрыть</Button>
       </div>
     </form>

@@ -4,6 +4,7 @@ import { CATEGORIES } from '../lib/categories'
 import { useAction } from '../lib/queries'
 import type { NewPersonalTask, Profile, TaskImage } from '../lib/types'
 import { TASK_ART, TaskArtwork } from './TaskArtwork'
+import { TaskDurationField } from './TaskDurationField'
 import { TaskAssigneeField } from './TaskRouting'
 import { Button, Card } from './ui'
 
@@ -30,9 +31,8 @@ function lastCategory(): Category {
   }
 }
 
-export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
+export function PersonalTaskForm({ profile, onClose, onSaved }: {
   profile: Profile
-  canSetReward: boolean
   onClose: () => void
   onSaved: (date: string) => void
 }) {
@@ -44,7 +44,7 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
   const [assignment, setAssignment] = useState<typeof assignments[number]['value']>('self')
   const [other, setOther] = useState('')
   const [firstParticipant, setFirstParticipant] = useState(profile.id)
-  const [weight, setWeight] = useState('4')
+  const [duration, setDuration] = useState('30')
   const [date, setDate] = useState(today)
   const [time, setTime] = useState('')
   const [error, setError] = useState('')
@@ -60,7 +60,7 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
     const mode = assignment === 'together' ? 'together' : 'self'
     const task: Omit<NewPersonalTask, 'id'> = {
       title: title.trim(), description: description.trim(), category, image, mode, date, time: time || null,
-      assignee, weight: canSetReward ? Number(weight) : 4,
+      assignee, duration: Number(duration),
     }
     try {
       const key = JSON.stringify(task)
@@ -141,12 +141,7 @@ export function PersonalTaskForm({ profile, canSetReward, onClose, onSaved }: {
           {assignment === 'together' && (
             <TaskAssigneeField value={firstParticipant} setValue={setFirstParticipant} memberId={profile.id} together />
           )}
-          {canSetReward ? (
-            <label className="block text-sm">
-              {assignment === 'together' ? 'Монет каждому участнику' : 'Награда в монетах'}
-              <input className={field} type="number" required min={1} max={200} step={1} value={weight} onChange={(event) => setWeight(event.target.value)} />
-            </label>
-          ) : <p className="text-sm text-mist-300">Награда · 4 монеты. Папа может изменить оценку.</p>}
+          <TaskDurationField fieldClass={field} value={duration} onChange={setDuration} together={assignment === 'together'} />
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={!canSubmit}>

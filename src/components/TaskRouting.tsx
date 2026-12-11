@@ -5,6 +5,7 @@ import { CATEGORIES } from '../lib/categories'
 import { playSound } from '../lib/audio'
 import { useAction, useCancelPermission, useTaskAssignees } from '../lib/queries'
 import type { Profile, TaskImage, TaskRoute, TaskStatus } from '../lib/types'
+import { TaskDurationField } from './TaskDurationField'
 import { TASK_ART } from './TaskArtwork'
 import { Button } from './ui'
 
@@ -77,7 +78,7 @@ function TaskRoutingForm({ task, profile, together, owner, onClose }: {
   const [title, setTitle] = useState(task.title)
   const [category, setCategory] = useState(task.category)
   const [image, setImage] = useState<TaskImage | null>(task.task_image)
-  const [weight, setWeight] = useState(String(task.weight))
+  const [duration, setDuration] = useState(String(task.duration_minutes ?? ''))
   const [description, setDescription] = useState(task.description ?? '')
   const [date, setDate] = useState(task.due_date ?? profile.today)
   const [time, setTime] = useState(() => task.due_at
@@ -97,7 +98,7 @@ function TaskRoutingForm({ task, profile, together, owner, onClose }: {
     setError('')
     try {
       await save.mutateAsync({ id: task.id, title, description, category, image,
-        weight: Number(weight), date: closed ? task.due_date : date, time: time || null, assignee: assignee || null })
+        duration: duration ? Number(duration) : null, date: closed ? task.due_date : date, time: time || null, assignee: assignee || null })
       void playSound(date !== task.due_date ? 'plan' : 'save')
       onClose()
     } catch (reason) {
@@ -142,9 +143,7 @@ function TaskRoutingForm({ task, profile, together, owner, onClose }: {
         <fieldset disabled={closed || task.status === 'submitted'}>
           <TaskAssigneeField value={assignee} setValue={setAssignee} memberId={profile.id} together={together} />
         </fieldset>
-        {owner && <label className="block text-sm">{together ? 'Монет каждому участнику' : 'Награда в монетах'}
-          <input className={field} type="number" required min={1} max={200} disabled={closed} value={weight} onChange={(event) => setWeight(event.target.value)} />
-        </label>}
+        {owner && !closed && <TaskDurationField fieldClass={field} value={duration} onChange={setDuration} together={together} required={task.duration_minutes != null} />}
         {closed && <p className="text-xs text-mist-300">Дело закрыто. Доступны название, описание, категория и картинка.</p>}
         {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
         <div className="flex flex-wrap gap-2">

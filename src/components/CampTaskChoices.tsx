@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { QUICK_TASK_WEIGHT } from '../lib/campChoices'
+import { QUICK_TASK_MINUTES } from '../lib/campChoices'
 import { timeOf } from '../lib/format'
 import type { Profile, Task, TaskImage, TogetherTask } from '../lib/types'
 import { TaskArtFor, TaskArtwork } from './TaskArtwork'
@@ -35,7 +35,7 @@ export function CampTaskChoices({ quick, ordinary, together, soloState, teamStat
     <Card className="camp-panel space-y-3" role="region" aria-labelledby="camp-choices-title">
       <div>
         <h2 id="camp-choices-title" className="font-semibold">Три дела на выбор</h2>
-        <p className="mt-1 text-xs text-mist-300">«Быстрое» подбирается по оценке до {QUICK_TASK_WEIGHT} монет.</p>
+        <p className="mt-1 text-xs text-mist-300">«Быстрое» подбирается по длительности до {QUICK_TASK_MINUTES} минут.</p>
       </div>
       <div className="camp-choices-list">
         {soloCard(quick, 'Быстрое', 'Подходящего быстрого дела сейчас нет.', 'quick')}
@@ -54,7 +54,7 @@ export function CampTaskChoices({ quick, ordinary, together, soloState, teamStat
 
 function ChoiceCard({ title, tone, state, task, image, details, extra, empty, onRetry, children }: {
   title: string; tone: 'quick' | 'ordinary' | 'together'; state: LoadState
-  task?: Pick<Task, 'title' | 'category' | 'task_image'>; image: TaskImage; details?: string; extra?: string
+  task?: Pick<Task, 'title' | 'category' | 'task_image' | 'duration_minutes'>; image: TaskImage; details?: string; extra?: string
   empty: string; onRetry: () => void; children: ReactNode
 }) {
   return (
@@ -64,7 +64,7 @@ function ChoiceCard({ title, tone, state, task, image, details, extra, empty, on
         <h3 className="camp-choice-label">{title}</h3>
         {task ? <>
           <p className="break-words font-medium">{task.title}</p>
-          <p className="text-xs text-mist-300">{[details, extra].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-mist-300">{[task.duration_minutes == null ? null : task.duration_minutes + ' мин', details, extra].filter(Boolean).join(' · ')}</p>
           {state === 'error' && <p className="text-xs text-amber-200">Список может быть устаревшим.</p>}
         </> : <p className="text-sm text-mist-300">
           {state === 'loading' ? 'Ищем открытые дела…' : state === 'error' ? 'Не удалось загрузить дела.' : empty}

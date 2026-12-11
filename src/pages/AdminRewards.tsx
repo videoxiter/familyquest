@@ -10,7 +10,7 @@ import { REWARD_PERIODS } from '../lib/rewardPeriods'
 import type { AdminMember, Profile, RewardEditor, RewardPeriod, RewardSpecial } from '../lib/types'
 
 const emptyReward: RewardEditor = {
-  id: '', title: '', description: '', tier: 'micro', price_coins: 65, stock: null, illustration: 'chest', active: true, period_type: 'week',
+  id: '', title: '', description: '', tier: 'micro', price_coins: 65, stock: null, illustration: 'chest', active: true, period_type: null,
 }
 const field = 'mt-1 w-full rounded-xl border border-white/20 bg-ink-950 px-3 py-2.5 text-base'
 
@@ -124,14 +124,18 @@ function RewardForm({
           Период
           <select className={field} value={reward.period_type ?? ''} onChange={(event) => {
             const period = REWARD_PERIODS.find((item) => item.key === (event.target.value as RewardPeriod))
-            if (!period) return
+            if (!period) {
+              setReward({ ...reward, period_type: null,
+                special: reward.special === 'waiver' || reward.special === 'help' ? null : reward.special })
+              return
+            }
             setReward({
               ...reward, period_type: period.key, price_coins: period.price,
               tier: period.key === 'week' ? 'micro' : period.key === 'month' ? 'medium' : 'global',
               special: period.key !== 'month' && (reward.special === 'waiver' || reward.special === 'help') ? null : reward.special,
             })
           }}>
-            {!reward.period_type && <option value="">Прежний каталог</option>}
+            <option value="">За монеты без периода</option>
             {REWARD_PERIODS.map((period) => <option key={period.key} value={period.key}>{period.label}</option>)}
           </select>
         </label>

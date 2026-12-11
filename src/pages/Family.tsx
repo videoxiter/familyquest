@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { frameStyle, LevelEmblem } from '../components/LevelEmblem'
 import { FrameProgress } from '../components/LevelProgress'
+import { SchoolGradeForm } from '../components/SchoolGradeForm'
 import { ExpeditionFlag } from '../components/LevelStyle'
 import { Avatar, Button, Card, Empty } from '../components/ui'
 import { prettyError, rpc } from '../lib/api'
@@ -49,6 +50,7 @@ export default function Family() {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-bold">Сравнение семьи</h1>
+      {people.some(person => person.login === 'alyosha') && <SchoolGradeForm today={me.today} />}
       <p className="text-sm text-mist-300">Показатели за всё время игры. Совместное дело учитывается каждому, кто завершил свою часть.</p>
       <label className="block text-sm">Сначала больше
         <select className="mt-1 block w-full rounded-lg border border-white/15 bg-ink-950 p-2" value={sort}

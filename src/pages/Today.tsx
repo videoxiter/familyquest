@@ -19,6 +19,7 @@ import { CampReview } from '../components/CampReview'
 import { CampTaskChoices } from '../components/CampTaskChoices'
 import { RouteVote } from '../components/RouteVote'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
+import { orderByDuration, type TaskOrder } from '../lib/taskDuration'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
 import { TaskArtFor, WorkModeBadge } from '../components/TaskArtwork'
 import { TaskRouting } from '../components/TaskRouting'
@@ -46,7 +47,8 @@ export default function Today() {
   const [award, setAward] = useState<Award | null>(null)
   const [creating, setCreating] = useState(false)
 
-  const tasks = today.data ?? []
+  const [taskOrder, setTaskOrder] = useState<TaskOrder>('default')
+  const tasks = orderByDuration(today.data ?? [], taskOrder)
   const mineOpen = tasks.filter(
     (t) => t.mine && (t.status === 'pending' || t.status === 'submitted'),
   )
@@ -58,7 +60,7 @@ export default function Today() {
   const requested = new Set(help.data?.requests.filter((item) => item.requester_id === me.id).map((item) => item.assignment_id))
   const daily = help.data?.enabled ? help.data.day : undefined
   const goal = prizes.data?.rewards.find(reward => reward.id === camp.data?.goal_id)
-  const teamTasks = teams.data ?? []
+  const teamTasks = orderByDuration(teams.data ?? [], taskOrder)
   const choices = chooseCampTasks(tasks, teamTasks, me.id, me.today)
 
   const nextThreshold = me.next_level?.threshold ?? me.level.threshold
@@ -184,7 +186,7 @@ export default function Today() {
 
       <div className="camp-tasks space-y-5">
       {creating ? (
-        <PersonalTaskForm profile={me} canSetReward={canSetReward} onClose={() => setCreating(false)} onSaved={(date) => {
+        <PersonalTaskForm profile={me} onClose={() => setCreating(false)} onSaved={(date) => {
           const future = date > me.today
           setCreating(false)
           void playSound(future ? 'plan' : 'add')
@@ -193,6 +195,16 @@ export default function Today() {
       ) : (
         <Button className="w-full" onClick={() => setCreating(true)}>Добавить дело</Button>
       )}
+
+      <label className="block text-sm">
+        Порядок дел в списках
+        <select className="mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-ink-950 px-2" value={taskOrder}
+          onChange={(event) => setTaskOrder(event.target.value as TaskOrder)}>
+          <option value="default">По умолчанию</option>
+          <option value="shortest">Сначала самые лёгкие</option>
+          <option value="longest">Сначала самые трудоёмкие</option>
+        </select>
+      </label>
 
       <TogetherTasks profile={me} canSetReward={canSetReward} tasks={teamTasks} failed={teams.isError}
         busy={changeTeam.isPending} onAction={actOnTeam} />
@@ -250,14 +262,14 @@ export default function Today() {
         <section className="space-y-2">
           <SectionTitle>Запланировано</SectionTitle>
           {planned.isError && <Empty>Не удалось загрузить запланированные дела.</Empty>}
-          {planned.data?.map((task) => (
+          {orderByDuration(planned.data ?? [], taskOrder).map((task) => (
             <Card key={task.id}>
               <div className="flex items-start gap-3">
                 <TaskArtFor task={task} />
                 <div className="min-w-0 space-y-1">
                   <h3 className="break-words font-medium">{task.title}</h3>
                   <p className="text-xs text-mist-300">
-                    {dayLabel(task.due_date)}{task.due_at && ` · до ${timeOf(task.due_at, me.family.timezone)}`}
+                    {task.duration_minutes != null && String(task.duration_minutes) + ' мин · '}{dayLabel(task.due_date)}{task.due_at && ` · до ${timeOf(task.due_at, me.family.timezone)}`}
                     {task.assignee_name && task.assignee_id !== me.id && ` · ${task.assignee_name}`}
                   </p>
                   {task.description && <p className="whitespace-pre-wrap break-words text-sm text-mist-300">{task.description}</p>}
@@ -389,6 +401,7 @@ function TaskCard({
 
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-500">
             <span>{task.category}</span>
+            {task.duration_minutes != null && <span>· {task.duration_minutes} мин</span>}
             {task.due_at && <span>· {task.keep_all_day ? 'ориентир' : 'до'} {timeOf(task.due_at, profile.family.timezone)}</span>}
             {task.keep_all_day && task.status === 'pending' && <span>· доступно весь день</span>}
             {!task.mine && task.assignee_name && <span>· {task.assignee_name}</span>}

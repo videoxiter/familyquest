@@ -1,3 +1,5 @@
+import { TaskDurationField } from '../components/TaskDurationField'
+import { MAX_TASK_MINUTES } from '../lib/taskDuration'
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
@@ -18,7 +20,7 @@ import { CATEGORIES } from '../lib/categories'
 import { playFeedback, playSound } from '../lib/audio'
 import { dayLabel, timeOf } from '../lib/format'
 import { useAction, useAdminPersonalHelp, useAdminQueue, useAdminTasksOn, useCancellationHistory, useCancelPermission } from '../lib/queries'
-import type { AdminMember, AdminTaskRow, NewTemplate, Profile, TaskCancellation } from '../lib/types'
+import type { AdminMember, AdminTaskRow, Profile, TaskCancellation } from '../lib/types'
 import { Button, Card, Empty, SectionTitle, Spinner } from '../components/ui'
 import { StatusBadge } from './Progress'
 import AdminRewards from './AdminRewards'
@@ -134,7 +136,7 @@ export default function Admin() {
                     <span className="truncate font-medium">{task.title}</span>
                   </div>
                   <div className="mt-1 text-xs text-mist-500">
-                    {task.assignee_name ?? 'исполнитель'} · {task.category} · {task.weight} 🪙
+                    {task.duration_minutes != null && task.duration_minutes + ' мин' + ' · '}{task.assignee_name ?? 'исполнитель'} · {task.category} · {task.weight} 🪙
                     {task.due_at ? ` · срок ${timeOf(task.due_at)}` : ''}
                   </div>
                 </div>
@@ -259,7 +261,6 @@ export default function Admin() {
             members={data.members}
             today={data.date}
             timezone={me.family.timezone}
-            familyId={me.family.id}
             onDone={say}
             onMaterialize={() => materialize.mutateAsync()}
           />
@@ -359,6 +360,7 @@ function TaskRow({
             </div>
             <div className="text-xs text-mist-500">
               {task.in_pool ? '📥 в общей очереди' : `${task.assignee_emoji} ${task.assignee_name ?? ''}`}
+              {task.duration_minutes != null && ' · ' + task.duration_minutes + ' мин'}
               {task.personal_work_mode && task.due_date ? ` · ${dayLabel(task.due_date)}` : ` · ${task.weight} 🪙`}
               {task.due_at ? ` · до ${timeOf(task.due_at, task.personal_work_mode ? timezone : undefined)}` : ''}
             </div>
@@ -422,27 +424,25 @@ function NewTaskForm({
   members,
   today,
   timezone,
-  familyId,
   onDone,
   onMaterialize,
 }: {
   members: AdminMember[]
   today: string
   timezone: string
-  familyId: string
   onDone: (text: string) => void
   onMaterialize: () => Promise<number>
 }) {
-  const add = useAction<NewTemplate, void>((template) => addTemplate(template, familyId))
+  const add = useAction(addTemplate)
   const oneoff = useAction<
-    { title: string; assigneeId: string; weight: number; category: string; dueAt: string | null; approval: 'auto' | 'review' },
+    { title: string; assigneeId: string; duration: number; category: string; dueAt: string | null; approval: 'auto' | 'review' },
     string
   >(createOneoffAssignment)
 
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [assignee, setAssignee] = useState(members[0]?.id ?? '')
-  const [weight, setWeight] = useState('10')
+  const [duration, setDuration] = useState('30')
   const [category, setCategory] = useState<string>(CATEGORIES[0])
   const [time, setTime] = useState('20:00')
   const [dueDate, setDueDate] = useState('')
@@ -453,7 +453,7 @@ function NewTaskForm({
   const planned = repeat === 'oneoff' && scheduledDate > today
 
   async function submit() {
-    if (!title.trim() || !assignee || !Number.isInteger(Number(weight)) || Number(weight) < 1 || Number(weight) > 200 || busy || (repeat === 'oneoff' && scheduledDate < today)) return
+    if (!title.trim() || !assignee || !Number.isInteger(Number(duration)) || Number(duration) < 1 || Number(duration) > MAX_TASK_MINUTES || busy || (repeat === 'oneoff' && scheduledDate < today)) return
     setBusy(true)
     try {
       if (repeat === 'oneoff') {
@@ -462,7 +462,7 @@ function NewTaskForm({
         await oneoff.mutateAsync({
           title: title.trim(),
           assigneeId: assignee,
-          weight: Number(weight) || 0,
+          duration: Number(duration),
           category,
           dueAt,
           approval,
@@ -473,8 +473,7 @@ function NewTaskForm({
         await add.mutateAsync({
           title: title.trim(),
           category,
-          kind: Number(weight) > 0 ? 'quest' : 'duty',
-          base_weight: Number(weight) || 0,
+          duration_minutes: Number(duration),
           recurrence: repeat,
           weekdays: repeat === 'weekly' ? [new Date().getDay() === 0 ? 7 : new Date().getDay()] : null,
           due_time: time || null,
@@ -538,18 +537,7 @@ function NewTaskForm({
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <label className="block">
-          <span className="mb-1 block text-xs text-mist-500">Монеты</span>
-          <input
-            className={inputCls}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={200}
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-          />
-        </label>
+        <TaskDurationField fieldClass={inputCls} value={duration} onChange={setDuration} />
         <label className="block">
           <span className="mb-1 block text-xs text-mist-500">Время</span>
           <input className={inputCls} type="time" value={time} onChange={(e) => setTime(e.target.value)} />

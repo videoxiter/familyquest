@@ -1,10 +1,11 @@
 import type { Task, TogetherTask } from './types'
 
 export type TeamAction = 'join' | 'finish' | 'leave'
-export const QUICK_TASK_WEIGHT = 4
+const QUICK_TASK_WEIGHT = 4
+export const QUICK_TASK_MINUTES = 30
 
 type ChoiceTask = Pick<Task, 'id' | 'status' | 'mine' | 'in_pool' | 'due_date' | 'due_at' |
-  'personal_work_mode' | 'overdue' | 'keep_all_day' | 'weight'>
+  'personal_work_mode' | 'overdue' | 'keep_all_day' | 'weight' | 'duration_minutes'>
 type ChoiceTeamTask = Pick<TogetherTask, 'id' | 'status' | 'due_date' | 'due_at' | 'participants'>
 
 function openByDay(dueDate: string | null, today: string) {
@@ -34,8 +35,10 @@ export function chooseCampTasks<Solo extends ChoiceTask, Team extends ChoiceTeam
 ) {
   const available = tasks.filter(task => isSoloAvailable(task, today))
   const quick = available
-    .filter(task => task.weight > 0 && task.weight <= QUICK_TASK_WEIGHT)
-    .sort((a, b) => a.weight - b.weight || actionRank(a) - actionRank(b) || byDeadline(a, b))[0]
+    .filter(task => task.weight > 0 && (task.duration_minutes == null
+      ? task.weight <= QUICK_TASK_WEIGHT : task.duration_minutes <= QUICK_TASK_MINUTES))
+    .sort((a, b) => (a.duration_minutes ?? a.weight * 7.5) - (b.duration_minutes ?? b.weight * 7.5)
+      || actionRank(a) - actionRank(b) || byDeadline(a, b))[0]
   const ordinary = available
     .filter(task => task.id !== quick?.id)
     .sort((a, b) => actionRank(a) - actionRank(b) || byDeadline(a, b))[0]

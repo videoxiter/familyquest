@@ -32,6 +32,7 @@ export default function Rewards() {
   const saveGoal = useAction((id: string | null) => rpc<null>('set_my_reward_goal', { p_reward: id }))
   const redeem = useAction<string, { redemption_id: string; coins_spent: number }>(redeemReward)
   const [flash, setFlash] = useState<string | null>(null)
+  const [priceOrder, setPriceOrder] = useState<'asc' | 'desc'>('asc')
   const [selected, setSelected] = useState<Reward | null>(null)
   const [prizeReveal, setPrizeReveal] = useState<{ id: string; title: string; coins: number } | null>(null)
 
@@ -68,8 +69,8 @@ export default function Rewards() {
   const redemptions = bundle.data?.redemptions ?? []
   const periodProgress = bundle.data?.periods ?? []
   const goal = items.find(item => item.id === camp.data?.goal_id)
-  const newEconomy = Boolean(bundle.data?.starts_on && me.today >= bundle.data.starts_on)
-  const groups = newEconomy ? REWARD_PERIODS : [{ key: null, label: 'Что можно обменять' }]
+  const periodGroups = REWARD_PERIODS.filter(group => items.some(item => item.period_type === group.key))
+  const groups = [{ key: null, label: 'Призы за монеты' }, ...periodGroups]
 
   return (
     <div className="space-y-5">
@@ -110,7 +111,13 @@ export default function Rewards() {
       )}
 
       <section className="space-y-4">
-        {newEconomy && <p className="text-sm text-mist-300">Один выбор за каждый закрытый период. Все призы оплачиваются из одного кошелька.</p>}
+        <label className="block text-sm">Порядок по цене
+          <select className="mt-1 block min-h-11 w-full rounded-lg border border-white/15 bg-ink-950 px-2" value={priceOrder}
+            onChange={event => setPriceOrder(event.target.value as typeof priceOrder)}>
+            <option value="asc">Сначала дешевле</option>
+            <option value="desc">Сначала дороже</option>
+          </select>
+        </label>
         {bundle.isLoading && (
           <div className="flex justify-center py-8">
             <Spinner />
@@ -120,6 +127,8 @@ export default function Rewards() {
         {groups.map((group) => {
           const progress = periodProgress.find((period) => period.period === group.key)
           const rewards = items.filter((reward) => (reward.period_type ?? null) === group.key)
+            .sort((a, b) => (priceOrder === 'asc' ? a.price_coins - b.price_coins : b.price_coins - a.price_coins)
+              || a.title.localeCompare(b.title, 'ru'))
           return (
             <section key={group.key ?? 'legacy'} className="space-y-2">
               <SectionTitle>{group.label}</SectionTitle>

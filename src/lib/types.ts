@@ -17,6 +17,7 @@ export type TaskRoute = {
   description?: string | null
   due_date: string | null
   due_at: string | null
+  duration_minutes?: number | null
   assignee_id?: string | null
   assignee_name?: string | null
   can_edit?: boolean
@@ -29,7 +30,7 @@ export type TaskRouteUpdate = {
   title: string
   category: string
   image: TaskImage | null
-  weight: number
+  duration: number | null
   description: string
   date: string | null
   time: string | null
@@ -46,7 +47,7 @@ export type NewPersonalTask = {
   date: string
   time: string | null
   assignee: string | null
-  weight: number
+  duration: number
 }
 
 export type PlannedTask = PersonalTaskDetails & TaskRoute & {
@@ -259,8 +260,10 @@ export type HelpBoard = {
 export type EconomyDailyRule = {
   id: string
   title: string
-  due_time: string
+  due_time: string | null
+  economy_daily: boolean
   base_weight: number
+  duration_minutes: number | null
   approval: 'auto' | 'review'
   assignee_id: string | null
   active: boolean
@@ -309,6 +312,7 @@ export type AdminMember = {
 }
 
 export type AdminTaskRow = PersonalTaskDetails & {
+  duration_minutes?: number | null
   id: string
   title: string
   category: string
@@ -347,8 +351,7 @@ export type TaskCancellation = {
 export type NewTemplate = {
   title: string
   category: string
-  kind: 'duty' | 'quest'
-  base_weight: number
+  duration_minutes: number
   recurrence: 'none' | 'daily' | 'weekly' | 'monthly'
   weekdays: number[] | null
   due_time: string | null

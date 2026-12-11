@@ -34,6 +34,9 @@ import type {
 const LOGIN_DOMAIN = 'family.local'
 
 const ERROR_TEXT: [string, string][] = [
+  ['invalid_task_duration', 'Укажи длительность от 1 до 480 минут'],
+  ['invalid_school_grade', 'Проверь оценку, предмет и дату'],
+  ['grade_recipient_not_found', 'Профиль Алёши в семье не найден'],
   ['task_reward_required', 'Награда за дело должна быть не меньше 1 монеты'],
   ['task_reward_owner_only', 'Награду за дело может менять только Папа'],
   ['submitted_task_assignee_locked', 'Дело уже на проверке. Сначала верни его на доработку для смены исполнителя'],
@@ -246,25 +249,29 @@ export async function createPersonalTask(task: NewPersonalTask): Promise<string>
     p_date: task.date,
     p_time: task.time,
     p_assignee: task.assignee,
-    p_weight: task.weight,
+    p_duration: task.duration,
   }
-  const first = await supabase.rpc('create_family_task', args)
+  const first = await supabase.rpc('create_timed_family_task', args)
   // При потере ответа сервер мог уже сохранить дело. Повтор с тем же p_id вернёт его ID.
-  const result = first.status === 0 ? await supabase.rpc('create_family_task', args) : first
+  const result = first.status === 0 ? await supabase.rpc('create_timed_family_task', args) : first
   if (result.status === 0) {
     throw new Error('Сохранение не подтверждено. Проверь связь и нажми кнопку ещё раз.')
   }
   return ensure(result) as string
 }
-export const editFamilyTask = (task: TaskRouteUpdate) => rpc<null>('update_family_task_details', {
+export const editFamilyTask = (task: TaskRouteUpdate) => rpc<null>('update_timed_task_details', {
   p_title: task.title, p_category: task.category, p_image: task.image,
   p_id: task.id, p_description: task.description, p_date: task.date, p_time: task.time,
-  p_assignee: task.assignee, p_weight: task.weight,
+  p_assignee: task.assignee, p_duration: task.duration,
 })
 export const changeTeamParticipation = (input: { id: string; action: 'join' | 'finish' | 'leave' }) =>
   rpc<CompleteResult>('change_team_participation', { p_id: input.id, p_action: input.action })
-export const setTogetherReward = (input: { id: string; weight: number }) =>
-  rpc<null>('set_together_reward', { p_id: input.id, p_weight: input.weight })
+export const setTogetherDuration = (input: { id: string; duration: number }) =>
+  rpc<null>('set_together_duration', { p_id: input.id, p_duration: input.duration })
+export const recordAlyoshaGrade = (grade: { value: number; day: string; subject: string; work: string }) =>
+  rpc<{ recorded: boolean; coins: number; xp: number }>('record_alyosha_grade', {
+    p_grade: grade.value, p_day: grade.day, p_subject: grade.subject, p_work: grade.work,
+  })
 export const familyFeed = (limit = 40) => rpc<FeedItem[]>('family_feed', { p_limit: limit })
 export const adminQueue = () => rpc<AdminQueue>('admin_queue')
 export const adminTasksOn = (date: string | null) =>
@@ -294,8 +301,8 @@ export const proposePeriodPrize = (proposal: PeriodPrizeProposal) => rpc<string>
 export const decidePeriodPrize = (input: { id: string; approve: boolean }) =>
   rpc<string | null>('decide_period_reward', { p_id: input.id, p_approve: input.approve })
 export const getEconomySchedule = () => rpc<EconomySchedule>('admin_daily_economy')
-export const saveEconomyRule = (item: EconomyDailyRule) => rpc<null>('save_economy_daily_rule', {
-  p_id: item.id, p_title: item.title, p_due: item.due_time, p_weight: item.base_weight,
+export const saveEconomyRule = (item: EconomyDailyRule) => rpc<null>('save_timed_daily_rule', {
+  p_id: item.id, p_title: item.title, p_due: item.due_time || null, p_duration: item.duration_minutes,
   p_approval: item.approval, p_assignee: item.assignee_id, p_active: item.active,
 })
 export const getHelpBoard = () => rpc<HelpBoard>('economy_help_board')
@@ -384,22 +391,11 @@ export const ledgerFor = async (memberId: string, limit = 25): Promise<LedgerRow
       .limit(limit),
   ) as LedgerRow[]
 
-export const addTemplate = async (template: NewTemplate, familyId: string): Promise<void> => {
-  ensure(
-    await supabase.from('task_templates').insert({
-      family_id: familyId,
-      assignee_id: template.assignee_id,
-      title: template.title,
-      category: template.category,
-      kind: template.kind,
-      base_weight: template.base_weight,
-      recurrence: template.recurrence,
-      weekdays: template.weekdays,
-      due_time: template.due_time,
-      approval: template.approval,
-    }),
-  )
-}
+export const addTemplate = (template: NewTemplate) => rpc<null>('create_timed_template', {
+  p_title: template.title, p_category: template.category, p_recurrence: template.recurrence,
+  p_weekdays: template.weekdays, p_due: template.due_time, p_approval: template.approval,
+  p_assignee: template.assignee_id, p_duration: template.duration_minutes,
+})
 
 export const setBirthDate = async (memberId: string, birthDate: string | null): Promise<void> => {
   ensure(await supabase.from('members').update({ birth_date: birthDate }).eq('id', memberId))
@@ -423,15 +419,15 @@ export const removeReaction = async (feedId: number, memberId: string, emoji: st
 export const createOneoffAssignment = (input: {
   title: string
   assigneeId: string
-  weight: number
+  duration: number
   category: string
   dueAt: string | null
   approval: 'auto' | 'review'
 }) =>
-  rpc<string>('create_oneoff_assignment', {
+  rpc<string>('create_timed_assignment', {
     p_title: input.title,
     p_assignee: input.assigneeId,
-    p_weight: input.weight,
+    p_duration: input.duration,
     p_category: input.category,
     p_due_at: input.dueAt,
     p_approval: input.approval,

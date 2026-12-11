@@ -4,6 +4,7 @@ import { prettyError, saveEconomyRule } from '../lib/api'
 import { dayLabel } from '../lib/format'
 import { useAction, useEconomySchedule } from '../lib/queries'
 import type { AdminMember, EconomyDailyRule } from '../lib/types'
+import { TaskDurationField } from '../components/TaskDurationField'
 import { Badge, Button, Card, Empty, SectionTitle, Spinner } from '../components/ui'
 
 const field = 'mt-1 w-full rounded-xl border border-white/20 bg-ink-950 px-3 py-2.5 text-base'
@@ -51,7 +52,7 @@ export default function AdminDailySchedule({ members }: { members: AdminMember[]
             {draft?.id !== rule.id && <Button variant="ghost" onClick={() => { setError(''); setDraft(rule) }}>Изменить</Button>}
           </div>
           <p className="text-sm text-mist-300">
-            До {rule.due_time.slice(0, 5)} · {rule.base_weight} монет · {members.find((member) => member.id === rule.assignee_id)?.display_name ?? 'Общая очередь'}
+            До {rule.due_time?.slice(0, 5) ?? 'конца дня'} · {rule.duration_minutes ?? '—'} мин · {rule.base_weight} 🪙 · {members.find((member) => member.id === rule.assignee_id)?.display_name ?? 'Общая очередь'}
           </p>
           {draft?.id === rule.id && (
             <form className="space-y-3" onSubmit={(event) => void submit(event)}>
@@ -60,11 +61,10 @@ export default function AdminDailySchedule({ members }: { members: AdminMember[]
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="block text-sm">До какого времени
-                  <input required type="time" className={field} value={draft.due_time.slice(0, 5)} onChange={(event) => setDraft({ ...draft, due_time: event.target.value })} />
+                  <input required={draft.economy_daily} type="time" className={field} value={draft.due_time?.slice(0, 5) ?? ''} onChange={(event) => setDraft({ ...draft, due_time: event.target.value })} />
                 </label>
-                <label className="block text-sm">Монеты
-                  <input required type="number" min={1} max={50} className={field} value={draft.base_weight} onChange={(event) => setDraft({ ...draft, base_weight: Number(event.target.value) })} />
-                </label>
+                <TaskDurationField fieldClass={field} value={String(draft.duration_minutes ?? '')}
+                  onChange={(value) => setDraft({ ...draft, duration_minutes: value === '' ? null : Number(value) })} />
               </div>
               <label className="block text-sm">Исполнитель
                 <select className={field} value={draft.assignee_id ?? ''} onChange={(event) => setDraft({ ...draft, assignee_id: event.target.value || null })}>

@@ -78,6 +78,7 @@ async function applyAll() {
     await apply('0031_family_push_preferences.sql')
     await apply('0032_level_style.sql')
     await apply('0033_return_assignment.sql')
+    await apply('0034_task_time_and_rewards.sql')
     return
   }
 
@@ -532,8 +533,30 @@ try {
     (now() at time zone 'Europe/Moscow')::date::text as today`)
   await db.query('update public.family_economy set starts_on = $1 where family_id = $2', [week.first, FAMILY])
   const plan = await one('select public.admin_daily_economy() as p')
-  check('десять ежедневных окон дают 62 монеты', plan.p.rules.length === 10
-    && plan.p.rules.reduce((sum,rule) => sum + rule.base_weight,0) === 62)
+  const sharedDaily = plan.p.rules.filter(rule => rule.economy_daily)
+  check('исходные цены ежедневных дел ждут оценки длительности', sharedDaily.length === 10
+    && sharedDaily.reduce((sum,rule) => sum + rule.base_weight,0) === 62
+    && sharedDaily.every(rule => rule.duration_minutes === null))
+  await db.exec('begin')
+  const timedRule = sharedDaily.find(rule => rule.title === 'Вынести мусор')
+  await one('select public.save_timed_daily_rule($1,$2,$3,30,$4,$5,true)',
+    [timedRule.id,timedRule.title,timedRule.due_time,timedRule.approval,timedRule.assignee_id])
+  const timedDay = await one('select ($1::date + 41)::text as day', [week.today])
+  await one('select public.materialize_daily($1,$2) as n', [FAMILY,timedDay.day])
+  const timedDailyTask = await one('select duration_minutes,weight from public.assignments where template_id=$1 and due_date=$2',
+    [timedRule.id,timedDay.day])
+  check('ежедневный шаблон переносит в задачу 30 минут и 4 монеты',
+    timedDailyTask.duration_minutes === 30 && timedDailyTask.weight === 4)
+  await db.exec('rollback')
+  const retail = (await one('select public.my_rewards() as b')).b.rewards
+  check('обычные призы доступны за монеты, изменена цена только аквапарка',
+    retail.some(r => r.title === 'Выбор фильма на вечер' && r.period_type === null && r.price_coins === 40)
+    && retail.some(r => r.illustration === 'kazan' && r.period_type === null && r.price_coins === 430)
+    && retail.some(r => r.illustration === 'water_park' && r.period_type === null && r.price_coins === 500))
+  await db.query("insert into public.rewards(family_id,title,tier,price_coins,period_type) values "
+    + "($1,'Недельный тестовый приз 1','micro',65,'week'),($1,'Недельный тестовый приз 2','micro',65,'week'),"
+    + "($1,'Месячный тестовый приз','medium',180,'month'),($1,'Квартальный тестовый приз','global',430,'quarter'),"
+    + "($1,'Годовой тестовый приз','global',950,'year')",[FAMILY])
   const verificationDay = await one('select ($1::date + 40)::text as day', [week.today])
   const generated = await one('select public.materialize_daily($1,$2) as n', [FAMILY, verificationDay.day])
   const again = await one('select public.materialize_daily($1,$2) as n', [FAMILY, verificationDay.day])
@@ -1229,16 +1252,16 @@ try {
   await db.query('reset role')
 
   await asUser(PAPA_USER)
-  const styleThreshold = (await one('select xp_threshold from public.levels where idx=5')).xp_threshold
+  const styleThreshold = (await one("select xp_required from public.level_style_catalog where code='frame_copper'")).xp_required
   await db.query('update public.members set xp_total=$1 where id=$2',[styleThreshold - 1,PAPA])
   const outsiderStyleId = (await one("select id from public.members where login='comparison_outsider'")).id
   const styleBefore = await one('select coins,avatar_url from public.members where id=$1',[PAPA])
   const styleSql = 'select public.set_my_level_style($1,$2) as selected'
   await db.query('set role authenticated')
   const levelStyle = (await one('select public.my_level_style() as style')).style
-  check('карта использует реальные пороги уровней для всех трёх видов оформления',
+  check('оформление открывается по самостоятельным порогам опыта',
     new Set(levelStyle.catalog.map(item=>item.kind)).size === 3
-    && levelStyle.catalog.some(item=>item.code==='frame_copper' && item.level===5 && item.xp_required===styleThreshold))
+    && levelStyle.catalog.some(item=>item.code==='frame_copper' && item.xp_required===100 && !Object.hasOwn(item,'level')))
   check('до порога и в чужой категории награду применить нельзя',
     await denied(styleSql,['frame','frame_copper'],'ещё не открыто')
     && await denied(styleSql,['frame','flag_first'],'ещё не открыто')
@@ -1298,6 +1321,36 @@ try {
   const journal = (await db.query("select kind,coins from public.ledger where ref_id=$1 and ref_type='team_task' order by id",[tree.id])).rows
   check('журнал сохраняет начисления и обратные операции по обоим циклам',
     journal.map(row=>`${row.kind}:${row.coins}`).join(',')==='award:7,adjust:-7,award:7,adjust:-7')
+
+  await asUser(ALYOSHA_USER)
+  await db.query('set role authenticated')
+  const grade = "select public.record_alyosha_grade($1,$2,$3,$4) as r"
+  const gradeFive = (await one(grade,[5,week.today,'Математика','Контрольная'])).r
+  await asUser(PAPA_USER)
+  const repeatedGrade = (await one(grade,[5,week.today,'  математика ','контрольная'])).r
+  await asUser(mamaUser)
+  const gradeFour = (await one(grade,[4,week.today,'Математика','Устный ответ'])).r
+  check('любой участник может внести оценку Алёше, повтор не начисляет монеты',
+    gradeFive.recorded && gradeFive.coins===10 && gradeFive.xp===12
+    && !repeatedGrade.recorded && gradeFour.recorded && gradeFour.coins===5 && gradeFour.xp===6)
+  check('начисляются только оценки 4 и 5',
+    await denied(grade,[3,week.today,'Математика','Другая работа'],'invalid_school_grade'))
+  await asUser(ALYOSHA_USER)
+  const timedCreate = "select public.create_timed_family_task($1,$2,null,'дом','home','self',$3,null,$4,$5) as id"
+  const timedArgs = ['93000000-0000-4000-8000-000000000037','Проверка дела на полчаса',week.today,ALYOSHA,30]
+  const timed = await one(timedCreate,timedArgs)
+  check('семейное дело хранит выбранное время, 30 минут стоят четыре монеты',
+    (await one(timedCreate,timedArgs)).id===timed.id
+    && (await one('select public.my_today(null) as tasks')).tasks.some(t => t.id===timed.id && t.duration_minutes===30 && t.weight===4)
+    && await denied(timedCreate,[...timedArgs.slice(0,-1),45],'personal_task_conflict'))
+  await one('select public.complete_assignment($1)',[timed.id])
+  await asUser(PAPA_USER)
+  await one('select public.approve_assignment($1)',[timed.id])
+  await db.query('reset role')
+  const timedAward = await one('select coins_awarded from public.assignments where id=$1',[timed.id])
+  const gradeJournal = await one("select sum(coins)::int as coins,sum(xp)::int as xp,count(*)::int as n from public.ledger where member_id=$1 and ref_type='school_grade'",[ALYOSHA])
+  check('дело на полчаса приносит четыре монеты, школьные оценки хранятся отдельно',
+    timedAward.coins_awarded===4 && gradeJournal.coins===15 && gradeJournal.xp===18 && gradeJournal.n===2)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
