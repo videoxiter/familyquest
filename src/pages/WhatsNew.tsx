@@ -14,7 +14,8 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Награды за 10 выполненных разовых дел пересчитаны. С 1-го числа можно голосовать за лагерь следующего месяца.</p>
+          <p className="text-sm text-mist-300">Нажми на свою аватарку в левом верхнем углу. Откроется «Мой прогресс», где видны опыт, монеты и значки.</p>
+          <Link to="/progress" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть мой прогресс</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">

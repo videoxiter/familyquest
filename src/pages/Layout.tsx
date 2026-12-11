@@ -84,7 +84,13 @@ export default function Layout() {
     <div className={clsx('min-h-dvh', camp && 'winter-camp-page')}>
       <header className="safe-top sticky top-0 z-10 border-b border-white/10 bg-ink-950/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3">
-          <Avatar emoji={me.emoji} color={me.color} src={me.avatar_url} size="sm" />
+          <NavLink
+            to="/progress"
+            aria-label="Открыть мой прогресс"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Avatar emoji={me.emoji} color={me.color} src={me.avatar_url} size="sm" />
+          </NavLink>
           <div className="min-w-0 flex-1">
             <NavLink to="/progress" className="block truncate rounded text-sm font-semibold hover:underline" aria-label={`Мой прогресс · ${me.display_name}`}>
               {me.display_name}
