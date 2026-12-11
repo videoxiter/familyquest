@@ -81,6 +81,7 @@ async function applyAll() {
     await apply('0034_task_time_and_rewards.sql')
     await apply('0035_task_price_corrections.sql')
     await apply('0036_monthly_camp.sql')
+    await apply('0037_legacy_task_price_corrections.sql')
     return
   }
 
@@ -1383,6 +1384,18 @@ try {
   const fixedApproved = await one("update public.assignments set fixed_coin_reward=true, duration_minutes=null,weight=15 where id=$1 returning id",[timed.id])
   const quote = await one('select q.assignee_coins from public.assignments a cross join lateral public.assignment_reward_quote(a,false,null) q where a.id=$1',[fixedApproved.id])
   check('явно указанная цена разового дела не ограничивается прежним недельным лимитом', quote.assignee_coins===15)
+  await db.exec('rollback')
+
+  await db.exec('begin')
+  const legacy = await one("insert into public.assignments(family_id,assignee_id,title,status,weight,coins_awarded) "
+    + "values($1,$2,'Тест прежней доплаты','approved',5,5) returning id",[FAMILY,PAPA])
+  const legacyAward = await one("insert into public.ledger(family_id,member_id,coins,xp,kind,ref_type,ref_id,idempotency_key) "
+    + "values($1,$2,0,0,'award','assignment',$3,$4) returning id",[FAMILY,PAPA,legacy.id,'assign:'+legacy.id])
+  await db.query("insert into public.ledger(family_id,member_id,coins,xp,kind,ref_type,ref_id,idempotency_key) "
+    + "values($1,$2,4,0,'adjust','assignment',$3,$4),($1,$2,1,0,'adjust','task_price',$3,$5)",
+    [FAMILY,PAPA,legacy.id,'papa-price-correction:'+legacy.id+':4','task-price:test-legacy:'+legacyAward.id])
+  const legacyReturn = (await one("select public.return_assignment($1,'work','approved') as r",[legacy.id])).r
+  check('возврат учитывает доплату к нулевому начислению и последующий пересчёт',legacyReturn.coins_reversed===5)
   await db.exec('rollback')
 
   // ── итог ────────────────────────────────────────────────────────────────
