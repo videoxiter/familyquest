@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { prettyError, redeemReward, rpc } from '../lib/api'
 import { playSound } from '../lib/audio'
 import { dayLabel } from '../lib/format'
@@ -8,6 +8,7 @@ import { REWARD_PERIODS } from '../lib/rewardPeriods'
 import type { Profile, Reward, RewardPeriodProgress } from '../lib/types'
 import { Art } from '../components/Art'
 import { SavingsGoal } from '../components/Camp'
+import { CampDecorShop } from '../components/CampDecorShop'
 import AchievementGifts from '../components/AchievementGifts'
 import PeriodPrizeProposals from '../components/PeriodPrizeProposals'
 import { RewardArtwork } from '../components/RewardArtwork'
@@ -27,6 +28,7 @@ const REDEMPTION_STATUS = {
 
 export default function Rewards() {
   const me = useOutletContext<Profile>()
+  const [params] = useSearchParams()
   const bundle = useRewards()
   const camp = useCamp(me.id)
   const saveGoal = useAction((id: string | null) => rpc<null>('set_my_reward_goal', { p_reward: id }))
@@ -83,6 +85,8 @@ export default function Rewards() {
           Монеты нельзя увести в минус: тратишь только то, что заработал.
         </p>
       </Card>
+
+      <CampDecorShop profile={me} expanded={params.has('camp')} />
 
       {goal && <SavingsGoal key={goal.id} reward={goal} coins={me.coins} period={periodProgress.find(item => item.period === goal.period_type)} />}
       {camp.isError && <p className="text-sm text-mist-300">Не удалось загрузить цель накопления.</p>}

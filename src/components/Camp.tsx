@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { dayLabel, plural } from '../lib/format'
 import { REWARD_PERIODS } from '../lib/rewardPeriods'
@@ -9,8 +10,8 @@ import { RouteSceneMotion } from './RouteSceneMotion'
 import type { LevelStyleSelection } from '../lib/levelStyle'
 import { Card, ProgressBar } from './ui'
 
-export function RouteArt({ theme, hero = false, entrance = false, style }: {
-  theme: RouteTheme; hero?: boolean; entrance?: boolean; style?: LevelStyleSelection
+export function RouteArt({ theme, hero = false, entrance = false, showTitle = true, style, children }: {
+  theme: RouteTheme; hero?: boolean; entrance?: boolean; showTitle?: boolean; style?: LevelStyleSelection; children?: ReactNode
 }) {
   const art = ROUTE_THEMES[theme]
   const Frame = hero ? 'div' : 'span'
@@ -23,13 +24,14 @@ export function RouteArt({ theme, hero = false, entrance = false, style }: {
       <span className="route-atmosphere" aria-hidden="true" />
       {style?.camp && <span className="camp-style-lights" aria-hidden="true" />}
       {style?.flag && <span className="camp-scene-flag"><ExpeditionFlag code={style.flag} /></span>}
-      {hero && <div className="winter-camp-title">
+      {hero && showTitle && <div className="winter-camp-title">
         <p>Семейная экспедиция</p>
         <h1>{art.title}</h1>
         {entrance && <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-amber-100 group-hover:underline">
           Войти в экспедицию <span aria-hidden="true">→</span>
         </span>}
       </div>}
+      {children}
     </Frame>
   )
 }

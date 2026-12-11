@@ -14,8 +14,8 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">На экране «Сегодня» нажми на картинку лагеря или на «Войти в экспедицию». Внутри можно взять дело, отметить свою часть в команде и проголосовать за следующий лагерь.</p>
-          <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent hover:underline">Войти в экспедицию</Link>
+          <p className="text-sm text-mist-300">Войди в экспедицию, нажми «Поставить бесплатный флажок» и выбери место с плюсом. Остальные предметы находятся в «Призах». Семья увидит предмет и твою аватарку на картинке.</p>
+          <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent hover:underline">Обустроить лагерь</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">

@@ -82,6 +82,7 @@ async function applyAll() {
     await apply('0035_task_price_corrections.sql')
     await apply('0036_monthly_camp.sql')
     await apply('0037_legacy_task_price_corrections.sql')
+    await apply('0038_camp_decor.sql')
     return
   }
 
@@ -1397,6 +1398,49 @@ try {
   const legacyReturn = (await one("select public.return_assignment($1,'work','approved') as r",[legacy.id])).r
   check('возврат учитывает доплату к нулевому начислению и последующий пересчёт',legacyReturn.coins_reversed===5)
   await db.exec('rollback')
+
+  await db.query('update public.members set coins=20,xp_total=77 where id=$1',[ALYOSHA])
+  await db.query('update public.family_economy set starts_on=current_date+1 where family_id=$1',[FAMILY])
+  await asUser(ALYOSHA_USER)
+  await db.query('set role authenticated')
+  const boardSql = 'select public.my_camp_decor($1) as b'
+  const claimDecor = 'select public.claim_camp_decor($1) as id'
+  const putDecor = 'select public.place_camp_decor($1,$2,$3)'
+  const flag = await one(claimDecor,['pennant'])
+  const lantern = await one(claimDecor,['lantern'])
+  check('бесплатный флажок и покупка фонаря выдаются один раз',
+    (await one(claimDecor,['pennant'])).id===flag.id && (await one(claimDecor,['lantern'])).id===lantern.id
+    && await denied(claimDecor,['tent'],'not_enough_coins')
+    && await denied(claimDecor,['fire'],'camp_decor_not_enough_xp'))
+  await one(putDecor,[flag.id,'forest',1])
+  await one(putDecor,[lantern.id,'forest',2])
+  await one(putDecor,[flag.id,'winter',1])
+  await one(putDecor,[flag.id,'forest',3])
+  check('размещение и перемещение хранятся отдельно в каждой теме',
+    (await one(boardSql,['forest'])).b.placements.some(p=>p.item_id===flag.id && p.slot===3 && p.owner_id===ALYOSHA)
+    && (await one(boardSql,['winter'])).b.placements.some(p=>p.item_id===flag.id && p.slot===1))
+  await asUser(mamaUser)
+  const mamaFlag = await one(claimDecor,['pennant'])
+  check('семья видит предмет с владельцем, но может двигать только свой и только на свободное место',
+    (await one(boardSql,['forest'])).b.placements.some(p=>p.item_id===lantern.id && p.owner_id===ALYOSHA && Boolean(p.owner_name))
+    && await denied(putDecor,[flag.id,'forest',4],'camp_decor_not_owned')
+    && await denied(putDecor,[mamaFlag.id,'forest',3],'camp_decor_spot_taken')
+    && await denied('select * from public.camp_decor_owned',[],'permission denied'))
+  await one(putDecor,[mamaFlag.id,'forest',4])
+  await asUser(ALYOSHA_USER)
+  await one(putDecor,[flag.id,'forest',null])
+  check('снятый предмет остаётся в рюкзаке',
+    !(await one(boardSql,['forest'])).b.placements.some(p=>p.item_id===flag.id)
+    && (await one(boardSql,['forest'])).b.catalog.some(c=>c.item_id===flag.id))
+  await db.query('reset role')
+  await db.query('update public.members set xp_total=100 where id=$1',[ALYOSHA])
+  await db.query('set role authenticated')
+  const fire = await one(claimDecor,['fire'])
+  await db.query('reset role')
+  const decorBalance = await one('select coins,xp_total from public.members where id=$1',[ALYOSHA])
+  check('за монетный предмет списание один раз, предмет за опыт не тратит опыт',
+    Boolean(fire.id) && decorBalance.coins===8 && decorBalance.xp_total===100
+    && (await one("select count(*)::int as n from public.ledger where member_id=$1 and ref_type='camp_decor'",[ALYOSHA])).n===1)
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

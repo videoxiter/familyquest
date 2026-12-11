@@ -15,6 +15,7 @@ import type { Profile, Task, TogetherTask } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
 import { RouteArt, SavingsGoal, MonthRoute } from '../components/Camp'
+import { CampDecorPreview, CampDecorScene } from '../components/CampDecorScene'
 import { CampReview } from '../components/CampReview'
 import { CampTaskChoices } from '../components/CampTaskChoices'
 import { RouteVote } from '../components/RouteVote'
@@ -136,11 +137,13 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
       <div className="camp-scene-slot">
         {expedition ? <>
           <Link to="/today" className="mb-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться на «Сегодня»</Link>
-          <RouteArt hero theme={theme} style={style.data?.selected} />
+          <CampDecorScene key={theme} profile={me} theme={theme} style={style.data?.selected} />
         </> : (
           <Link to="/expedition" aria-label={`${ROUTE_THEMES[theme].title} · Войти в экспедицию`}
             className="group block rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200">
-            <RouteArt hero entrance theme={theme} style={style.data?.selected} />
+            <RouteArt hero entrance theme={theme} style={style.data?.selected}>
+              <CampDecorPreview memberId={me.id} theme={theme} />
+            </RouteArt>
           </Link>
         )}
       </div>
