@@ -37,7 +37,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/today" element={<Today />} />
+        <Route path="/today" element={<Today key="today" />} />
+        <Route path="/expedition" element={<Today key="expedition" expedition />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/progress/history" element={<ProgressHistory />} />
         <Route path="/rewards" element={<Rewards />} />

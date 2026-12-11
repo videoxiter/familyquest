@@ -20,6 +20,7 @@ import { CampTaskChoices } from '../components/CampTaskChoices'
 import { RouteVote } from '../components/RouteVote'
 import { HelpRequests, RedHelpButton } from '../components/EconomyHelp'
 import { orderByDuration, type TaskOrder } from '../lib/taskDuration'
+import { ROUTE_THEMES } from '../lib/routeThemes'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
 import { TaskArtFor, WorkModeBadge } from '../components/TaskArtwork'
 import { TaskRouting } from '../components/TaskRouting'
@@ -29,12 +30,13 @@ import { Badge, Button, Card, Empty, ProgressBar, SectionTitle, Skeleton } from 
 
 type Award = { title: string; coins: number; xp: number; key: number }
 
-export default function Today() {
+export default function Today({ expedition = false }: { expedition?: boolean }) {
   const me = useOutletContext<Profile>()
   const today = useToday()
   const teams = useTogetherTasks()
   const camp = useCamp(me.id)
   const ballot = useRouteBallot(me.id)
+  const theme = ballot.data?.current_theme ?? 'winter'
   const style = useLevelStyle(me.id)
   const nextCampStyle = style.data?.catalog.find(reward => reward.kind === 'camp' && reward.xp_required > me.xp_total)
   const prizes = useRewards()
@@ -62,6 +64,7 @@ export default function Today() {
   const daily = help.data?.enabled ? help.data.day : undefined
   const goal = prizes.data?.rewards.find(reward => reward.id === camp.data?.goal_id)
   const teamTasks = orderByDuration(teams.data ?? [], taskOrder)
+  const expeditionTeams = teamTasks.filter(task => task.status === 'pending' && (!task.due_date || task.due_date <= me.today))
   const choices = chooseCampTasks(tasks, teamTasks, me.id, me.today)
 
   const nextThreshold = me.next_level?.threshold ?? me.level.threshold
@@ -130,7 +133,17 @@ export default function Today() {
 
   return (
     <div className="camp-layout">
-      <div className="camp-scene-slot"><RouteArt hero theme={ballot.data?.current_theme ?? 'winter'} style={style.data?.selected} /></div>
+      <div className="camp-scene-slot">
+        {expedition ? <>
+          <Link to="/today" className="mb-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться на «Сегодня»</Link>
+          <RouteArt hero theme={theme} style={style.data?.selected} />
+        </> : (
+          <Link to="/expedition" aria-label={`${ROUTE_THEMES[theme].title} · Войти в экспедицию`}
+            className="group block rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200">
+            <RouteArt hero entrance theme={theme} style={style.data?.selected} />
+          </Link>
+        )}
+      </div>
       <div className="camp-priority space-y-3">
         {canSetReward && <CampReview profile={me} />}
         <CampTaskChoices {...choices} profile={me}
@@ -149,10 +162,10 @@ export default function Today() {
           <p className="text-sm text-mist-300">{camp.isError ? 'Не удалось загрузить маршрут.' : camp.isLoading ? 'Загружаем маршрут…' : 'Готовим маршрут месяца…'}</p>
         </Card>
       )}
-      {goal && <SavingsGoal key={goal.id} reward={goal} coins={me.coins} period={prizes.data?.periods?.find(item => item.period === goal.period_type)} />}
-      <Link to="/rewards" className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">
+      {!expedition && goal && <SavingsGoal key={goal.id} reward={goal} coins={me.coins} period={prizes.data?.periods?.find(item => item.period === goal.period_type)} />}
+      {!expedition && <Link to="/rewards" className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">
         {goal ? 'Сменить цель в призах' : camp.data?.goal_id && prizes.isSuccess ? 'Цель недоступна · выбрать другую' : 'Выбрать приз для накопления'}
-      </Link>
+      </Link>}
       <RouteVote memberId={me.id} ballot={ballot.data} failed={ballot.isError} />
       <div className="space-y-1">
         <Link to="/levels" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Моё оформление</Link>
@@ -189,7 +202,7 @@ export default function Today() {
       </aside>
 
       <div className="camp-tasks space-y-5">
-      {creating ? (
+      {expedition ? <SectionTitle>Дела экспедиции</SectionTitle> : creating ? (
         <PersonalTaskForm profile={me} onClose={() => setCreating(false)} onSaved={(date) => {
           const future = date > me.today
           setCreating(false)
@@ -210,7 +223,7 @@ export default function Today() {
         </select>
       </label>
 
-      <TogetherTasks profile={me} canSetReward={canSetReward} tasks={teamTasks} failed={teams.isError}
+      <TogetherTasks profile={me} canSetReward={canSetReward} tasks={expedition ? expeditionTeams : teamTasks} failed={teams.isError}
         busy={changeTeam.isPending} onAction={actOnTeam} />
 
       <section>
@@ -234,7 +247,7 @@ export default function Today() {
             />
             <p className="text-center text-sm text-mist-500">
               {tasks.length === 0
-                ? 'На сегодня задач нет. Нажми «Добавить дело», чтобы создать своё.'
+                ? (expedition ? 'На сегодня доступных дел нет.' : 'На сегодня задач нет. Нажми «Добавить дело», чтобы создать своё.')
                 : pool.length > 0
                   ? 'Пока ничего не взято. Выбери задачу из общей очереди ниже — кто первый взял, тот и выполняет.'
                   : 'Все дела на сегодня сделаны.'}
@@ -262,7 +275,7 @@ export default function Today() {
         </div>
       </section>
 
-      {((planned.data?.length ?? 0) > 0 || planned.isError) && (
+      {!expedition && ((planned.data?.length ?? 0) > 0 || planned.isError) && (
         <section className="space-y-2">
           <SectionTitle>Запланировано</SectionTitle>
           {planned.isError && <Empty>Не удалось загрузить запланированные дела.</Empty>}
@@ -290,7 +303,7 @@ export default function Today() {
         </section>
       )}
 
-      {delegated.length > 0 && (
+      {!expedition && delegated.length > 0 && (
         <section className="space-y-2">
           <SectionTitle>Назначенные другим</SectionTitle>
           {delegated.map((task) => <TaskCard key={task.id} task={task} busy={false} />)}
@@ -348,7 +361,7 @@ export default function Today() {
         </section>
       )}
 
-      {cancelled.length > 0 && (
+      {!expedition && cancelled.length > 0 && (
         <section className="space-y-2">
           <SectionTitle>Отменённые</SectionTitle>
           {cancelled.map((task) => <TaskCard key={task.id} task={task} busy={false} />)}

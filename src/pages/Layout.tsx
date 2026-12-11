@@ -13,6 +13,7 @@ export default function Layout() {
   const profile = useProfile()
   const guide = useMatch('/how-to-play')
   const camp = useMatch('/today')
+  const expedition = useMatch('/expedition')
   const album = useMatch('/album')
   const news = useMatch('/whats-new')
   const levelMap = useMatch('/levels')
@@ -81,7 +82,7 @@ export default function Layout() {
   if (isAdmin) tabs.push({ to: '/admin', label: 'Админ', icon: '🛠' })
 
   return (
-    <div className={clsx('min-h-dvh', camp && 'winter-camp-page')}>
+    <div className={clsx('min-h-dvh', (camp || expedition) && 'winter-camp-page')}>
       <header className="safe-top sticky top-0 z-10 border-b border-white/10 bg-ink-950/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3">
           <NavLink
@@ -121,7 +122,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp ? 'max-w-6xl' : guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
+      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
         {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
         <Outlet context={me} />
       </main>
@@ -135,7 +136,7 @@ export default function Layout() {
               className={({ isActive }) =>
                 clsx(
                   'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] min-[370px]:text-[11px] transition-colors',
-                  isActive ? 'text-accent' : 'text-mist-500 hover:text-mist-300',
+                  isActive || (expedition && tab.to === '/today') ? 'text-accent' : 'text-mist-500 hover:text-mist-300',
                 )
               }
             >

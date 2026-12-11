@@ -9,7 +9,9 @@ import { RouteSceneMotion } from './RouteSceneMotion'
 import type { LevelStyleSelection } from '../lib/levelStyle'
 import { Card, ProgressBar } from './ui'
 
-export function RouteArt({ theme, hero = false, style }: { theme: RouteTheme; hero?: boolean; style?: LevelStyleSelection }) {
+export function RouteArt({ theme, hero = false, entrance = false, style }: {
+  theme: RouteTheme; hero?: boolean; entrance?: boolean; style?: LevelStyleSelection
+}) {
   const art = ROUTE_THEMES[theme]
   const Frame = hero ? 'div' : 'span'
   return (
@@ -24,6 +26,9 @@ export function RouteArt({ theme, hero = false, style }: { theme: RouteTheme; he
       {hero && <div className="winter-camp-title">
         <p>Семейная экспедиция</p>
         <h1>{art.title}</h1>
+        {entrance && <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-amber-100 group-hover:underline">
+          Войти в экспедицию <span aria-hidden="true">→</span>
+        </span>}
       </div>}
     </Frame>
   )
