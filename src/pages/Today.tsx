@@ -14,7 +14,7 @@ import { useAction, useCamp, useCancelPermission, useHelpBoard, useLevelStyle, u
 import type { Profile, Task, TogetherTask } from '../lib/types'
 import { Art } from '../components/Art'
 import { AwardToast } from '../components/AwardToast'
-import { RouteArt, SavingsGoal, WeekRoute } from '../components/Camp'
+import { RouteArt, SavingsGoal, MonthRoute } from '../components/Camp'
 import { CampReview } from '../components/CampReview'
 import { CampTaskChoices } from '../components/CampTaskChoices'
 import { RouteVote } from '../components/RouteVote'
@@ -36,6 +36,7 @@ export default function Today() {
   const camp = useCamp(me.id)
   const ballot = useRouteBallot(me.id)
   const style = useLevelStyle(me.id)
+  const nextCampStyle = style.data?.catalog.find(reward => reward.kind === 'camp' && reward.xp_required > me.xp_total)
   const prizes = useRewards()
   const planned = usePlannedTasks()
   const canSetReward = useCancelPermission(me.role === 'admin').data === true
@@ -142,10 +143,10 @@ export default function Today() {
         {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
       </div>
       <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
-      {camp.data?.week ? <WeekRoute week={camp.data.week} /> : (
+      {camp.data?.month ? <MonthRoute month={camp.data.month} /> : (
         <Card className="camp-panel space-y-1">
-          <h2 className="font-semibold">Маршрут недели</h2>
-          <p className="text-sm text-mist-300">{camp.isError ? 'Не удалось загрузить маршрут.' : camp.isLoading ? 'Загружаем маршрут…' : 'Маршрут появится с первой полной игровой недели.'}</p>
+          <h2 className="font-semibold">Маршрут месяца</h2>
+          <p className="text-sm text-mist-300">{camp.isError ? 'Не удалось загрузить маршрут.' : camp.isLoading ? 'Загружаем маршрут…' : 'Готовим маршрут месяца…'}</p>
         </Card>
       )}
       {goal && <SavingsGoal key={goal.id} reward={goal} coins={me.coins} period={prizes.data?.periods?.find(item => item.period === goal.period_type)} />}
@@ -153,7 +154,10 @@ export default function Today() {
         {goal ? 'Сменить цель в призах' : camp.data?.goal_id && prizes.isSuccess ? 'Цель недоступна · выбрать другую' : 'Выбрать приз для накопления'}
       </Link>
       <RouteVote memberId={me.id} ballot={ballot.data} failed={ballot.isError} />
-      <Link to="/levels" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Моё оформление</Link>
+      <div className="space-y-1">
+        <Link to="/levels" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Моё оформление</Link>
+        {nextCampStyle && <p className="text-xs text-mist-300">До «{nextCampStyle.title}» ещё {nextCampStyle.xp_required - me.xp_total} опыта.</p>}
+      </div>
       <Link to="/family" className="inline-block text-sm text-accent underline">Сравнение семьи</Link>
       <Card className="anim-fade-up anim-glow">
         <div className="mb-2 flex items-baseline justify-between">

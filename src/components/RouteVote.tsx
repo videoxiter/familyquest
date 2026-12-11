@@ -13,17 +13,17 @@ export function RouteVote({ memberId, ballot, failed }: {
 
   return (
     <Card className="camp-panel space-y-3">
-      <h2 className="font-semibold">Куда отправимся дальше?</h2>
+      <h2 className="font-semibold">Лагерь на следующий месяц</h2>
       {ballot ? (
         <>
-          <p className="text-sm text-mist-300">Новая тема с {dayLabel(ballot.week_start)}. У каждого один голос, его можно изменить до начала недели.</p>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Темы маршрута">
+          <p className="text-sm text-mist-300">Новый лагерь откроется {dayLabel(ballot.month_start)}. Голосование за следующий месяц открывается с 1-го числа. Твой голос можно изменить до смены лагеря.</p>
+          <div className="grid grid-cols-2 gap-2 min-[450px]:grid-cols-3" role="group" aria-label="Темы лагеря">
             {ballot.options.map(({ theme, votes }) => {
               const picked = ballot.my_vote === theme
               return (
                 <button key={theme} type="button" className="route-vote-option" aria-pressed={picked}
                   disabled={vote.isPending} onClick={() => {
-                    if (!picked) vote.mutate({ week: ballot.week_start, theme })
+                    if (!picked) vote.mutate({ month: ballot.month_start, theme })
                   }}>
                   <RouteArt theme={theme} />
                   <span className="route-vote-label">

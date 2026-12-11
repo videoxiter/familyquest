@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { RewardArtwork } from '../components/RewardArtwork'
+import { RouteArt } from '../components/Camp'
 import { TaskArtwork } from '../components/TaskArtwork'
 import { LevelStyleArt } from '../components/LevelStyle'
 import { NewsArt } from '../components/WhatsNewBanner'
@@ -13,13 +14,25 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">30 минут активной работы стоят 4 монеты. Дела можно расположить по длительности, а призы — по цене.</p>
+          <p className="text-sm text-mist-300">Лагерь теперь выбираем на месяц. С 1-го числа можно голосовать за тему следующего месяца.</p>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="camp-panel space-y-3">
-          <div className="flex items-center gap-3"><TaskArtwork image="cooking" /><h2 className="text-lg font-semibold">Время дела</h2></div>
-          <p className="text-sm text-mist-300">В «Добавить дело» укажи длительность. В списках выбери «Сначала самые лёгкие» или «Сначала самые трудоёмкие». В ежедневном плане длительность меняется в настройках расписания.</p>
+          <h2 className="text-lg font-semibold">Лагерь месяца</h2>
+          <RouteArt theme="forest" />
+          <p className="text-sm text-mist-300">В разделе «Лагерь на следующий месяц» выбери одну из трёх тем. Победившая тема включится 1-го числа. До этой даты голос можно изменить.</p>
+          <Link to="/today" className="inline-flex min-h-11 items-center text-accent hover:underline">Проголосовать за лагерь</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <h2 className="text-lg font-semibold">Месячная открытка</h2>
+          <RouteArt theme="space" />
+          <p className="text-sm text-mist-300">Закройте вместе 45 ежедневных дел вовремя за месяц. После окончания месяца открытка появится в альбоме. В лагере видны семейный счётчик и личная цель в 8 дней участия.</p>
+          <Link to="/album" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть альбом</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <div className="flex items-center gap-3"><TaskArtwork image="cooking" /><h2 className="text-lg font-semibold">Награды за дела</h2></div>
+          <p className="text-sm text-mist-300">Начисления за выбранные дела обновлены. Разницу по выполненным делам можно посмотреть в «Прогресс → История прогресса».</p>
           <Link to="/today" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть дела</Link>
         </Card>
         <Card className="camp-panel space-y-3">

@@ -91,7 +91,7 @@ export function useRewards() {
 export function useCamp(memberId: string) {
   return useQuery({
     queryKey: ['camp', memberId],
-    queryFn: () => rpc<Camp>('my_camp'),
+    queryFn: () => rpc<Camp>('my_monthly_camp'),
     refetchInterval: 30_000,
   })
 }
@@ -99,7 +99,7 @@ export function useCamp(memberId: string) {
 export function useRouteBallot(memberId: string) {
   return useQuery({
     queryKey: ['route-ballot', memberId],
-    queryFn: () => rpc<RouteBallot>('my_route_ballot'),
+    queryFn: () => rpc<RouteBallot>('my_camp_ballot'),
     refetchInterval: 30_000,
   })
 }
@@ -107,8 +107,8 @@ export function useRouteBallot(memberId: string) {
 export function useRouteVote(memberId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ week, theme }: { week: string; theme: RouteTheme }) =>
-      rpc<RouteBallot>('vote_family_route', { p_week: week, p_theme: theme }),
+    mutationFn: ({ month, theme }: { month: string; theme: RouteTheme }) =>
+      rpc<RouteBallot>('vote_family_camp', { p_month: month, p_theme: theme }),
     onSuccess: ballot => client.setQueryData(['route-ballot', memberId], ballot),
     onSettled: async () => { await client.invalidateQueries({ queryKey: ['route-ballot', memberId] }) },
   })
@@ -117,7 +117,7 @@ export function useRouteVote(memberId: string) {
 export function useRouteAlbum(memberId: string) {
   return useQuery({
     queryKey: ['route-album', memberId],
-    queryFn: () => rpc<RoutePostcard[]>('my_route_album'),
+    queryFn: () => rpc<RoutePostcard[]>('my_camp_album'),
   })
 }
 

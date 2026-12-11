@@ -169,7 +169,16 @@ export type RewardPeriodProgress = {
   used: boolean
   eligible: boolean
 }
-export type Camp = { goal_id: string | null; week: RewardPeriodProgress | null }
+export type CampMonth = {
+  start: string
+  end: string
+  done: number
+  waiting: number
+  target: number
+  personal_days: number
+  personal_target: number
+}
+export type Camp = { goal_id: string | null; month: CampMonth }
 export type PeriodPrizeProposal = {
   title: string
   description: string | null

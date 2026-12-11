@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { dayLabel, plural } from '../lib/format'
 import { REWARD_PERIODS } from '../lib/rewardPeriods'
 import { ROUTE_THEMES, type RouteTheme } from '../lib/routeThemes'
-import type { Reward, RewardPeriodProgress } from '../lib/types'
+import type { CampMonth, Reward, RewardPeriodProgress } from '../lib/types'
 import { RewardArtwork } from './RewardArtwork'
 import { ExpeditionFlag } from './LevelStyle'
 import { RouteSceneMotion } from './RouteSceneMotion'
@@ -29,28 +29,24 @@ export function RouteArt({ theme, hero = false, style }: { theme: RouteTheme; he
   )
 }
 
-export function WeekRoute({ week }: { week: RewardPeriodProgress }) {
-  const target = Math.ceil(week.planned * week.ratio / 100)
-  const remaining = Math.max(0, target - week.done)
+export function MonthRoute({ month }: { month: CampMonth }) {
+  const remaining = Math.max(0, month.target - month.done)
   return (
     <Card className="camp-panel space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="font-semibold">Маршрут недели</h2>
-        <span className="text-xs text-mist-300">{dayLabel(week.start)} — {dayLabel(week.end)}</span>
+        <h2 className="font-semibold">Маршрут месяца</h2>
+        <span className="text-xs text-mist-300">{dayLabel(month.start)} — {dayLabel(month.end)}</span>
       </div>
-      <div className="camp-route" aria-hidden="true">
-        {Array.from({ length: 5 }, (_, i) => <span key={i} data-lit={i < week.half_days} />)}
+      <div role="progressbar" aria-label="Семейные дела для открытки" aria-valuenow={Math.min(month.done, month.target)} aria-valuemax={month.target}>
+        <ProgressBar value={month.done} max={month.target} />
       </div>
-      <p className="text-sm text-mist-100">Семья закрыла в срок {week.done} из {week.planned} ежедневных дел. Цель недели — {week.ratio}%.</p>
-      {week.planned > 0 && (
-        <p className="text-sm text-mist-300">{remaining > 0 ? `До цели по текущему плану — ещё ${remaining} ${plural(remaining, 'дело', 'дела', 'дел')}.` : 'Порог по текущему плану достигнут.'}</p>
-      )}
-      <dl className="grid grid-cols-2 gap-3 text-xs text-mist-300">
-        <div><dt>Твой вклад</dt><dd className="text-base font-semibold text-mist-100">{week.personal_days} / {week.required_days} дней</dd></div>
-        <div><dt>Дни с половиной плана</dt><dd className="text-base font-semibold text-mist-100">{week.half_days} / 5 дней</dd></div>
-      </dl>
-      {week.waiting > 0 && <p className="text-xs text-amber-200">На проверке: {week.waiting}</p>}
-      <Link to="/rewards" className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">Условия призов</Link>
+      <p className="text-sm text-mist-100">К открытке · {month.done} из {month.target} ежедневных дел.</p>
+      <p className="text-sm text-mist-300">{remaining > 0
+        ? `Осталось ${remaining} ${plural(remaining, 'дело', 'дела', 'дел')}. Открытка появится после окончания месяца.`
+        : 'Цель достигнута. Открытка появится после окончания месяца.'}</p>
+      <p className="text-sm text-mist-300">Личная цель · {month.personal_days} из {month.personal_target} дней участия</p>
+      {month.waiting > 0 && <p className="text-xs text-amber-200">На проверке {month.waiting}</p>}
+      <Link to="/album" className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">Открыть альбом</Link>
     </Card>
   )
 }

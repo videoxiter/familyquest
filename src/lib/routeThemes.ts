@@ -8,14 +8,15 @@ export type RouteTheme = keyof typeof ROUTE_THEMES
 
 export type RouteBallot = {
   current_theme: RouteTheme
-  week_start: string
+  month_start: string
   my_vote: RouteTheme | null
   options: { theme: RouteTheme; votes: number }[]
 }
 
 export type RoutePostcard = {
-  week_start: string
-  week_end: string
+  period: 'week' | 'month'
+  start: string
+  end: string
   theme: RouteTheme
   done: number
   planned: number

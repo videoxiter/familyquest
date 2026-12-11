@@ -79,6 +79,8 @@ async function applyAll() {
     await apply('0032_level_style.sql')
     await apply('0033_return_assignment.sql')
     await apply('0034_task_time_and_rewards.sql')
+    await apply('0035_task_price_corrections.sql')
+    await apply('0036_monthly_camp.sql')
     return
   }
 
@@ -1351,6 +1353,37 @@ try {
   const gradeJournal = await one("select sum(coins)::int as coins,sum(xp)::int as xp,count(*)::int as n from public.ledger where member_id=$1 and ref_type='school_grade'",[ALYOSHA])
   check('дело на полчаса приносит четыре монеты, школьные оценки хранятся отдельно',
     timedAward.coins_awarded===4 && gradeJournal.coins===15 && gradeJournal.xp===18 && gradeJournal.n===2)
+
+  check('голосование с первого числа считает следующий календарный месяц',
+    (await one("select public.camp_ballot_month(date '2026-12-01')::text as m")).m==='2027-01-01'
+    && (await one("select public.camp_ballot_month(date '2027-01-31')::text as m")).m==='2027-02-01')
+  const monthlyBallot = (await one('select public.my_camp_ballot() as v')).v
+  const campMonth = (await one('select public.my_monthly_camp() as v')).v.month
+  await db.query('set role authenticated')
+  const campVote = "select public.vote_family_camp($1,$2) as v"
+  const firstCampVote = (await one(campVote,[monthlyBallot.month_start,'space'])).v
+  const replacedCampVote = (await one(campVote,[monthlyBallot.month_start,'forest'])).v
+  check('голос на следующий месяц заменяется, текущий лагерь остаётся прежним',
+    monthlyBallot.options.length===3 && firstCampVote.my_vote==='space' && replacedCampVote.my_vote==='forest'
+    && replacedCampVote.current_theme===monthlyBallot.current_theme
+    && await denied(campVote,[campMonth.start,'winter'],'Голосование за этот месяц закрыто'))
+  check('месячный прогресс выдаётся с достижимыми семейной и личной целями',
+    campMonth.start.endsWith('-01') && campMonth.target===45 && campMonth.personal_target===8
+    && Array.isArray((await one('select public.my_camp_album() as v')).v))
+  await db.query('reset role')
+
+  await db.exec('begin')
+  const sourceAward = await one("select id,coins from public.ledger where ref_id=$1 and kind='award'",[timed.id])
+  await db.query("insert into public.ledger(family_id,member_id,coins,xp,kind,ref_type,ref_id,idempotency_key)"
+    + " values($1,$2,3,0,'adjust','task_price',$3,$4)",[FAMILY,ALYOSHA,timed.id,'task-price:test:'+sourceAward.id])
+  await db.query('update public.members set coins=coins+3 where id=$1',[ALYOSHA])
+  const correctionReturn = (await one("select public.return_assignment($1,'work','approved') as r",[timed.id])).r
+  check('возврат дела списывает начисление с учётом корректировки цены',
+    correctionReturn.coins_reversed===7)
+  const fixedApproved = await one("update public.assignments set fixed_coin_reward=true, duration_minutes=null,weight=15 where id=$1 returning id",[timed.id])
+  const quote = await one('select q.assignee_coins from public.assignments a cross join lateral public.assignment_reward_quote(a,false,null) q where a.id=$1',[fixedApproved.id])
+  check('явно указанная цена разового дела не ограничивается прежним недельным лимитом', quote.assignee_coins===15)
+  await db.exec('rollback')
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
