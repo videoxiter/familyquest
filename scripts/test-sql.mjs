@@ -83,6 +83,7 @@ async function applyAll() {
     await apply('0036_monthly_camp.sql')
     await apply('0037_legacy_task_price_corrections.sql')
     await apply('0038_camp_decor.sql')
+    await apply('0039_monthly_camp_decor.sql')
     return
   }
 
@@ -1399,19 +1400,39 @@ try {
   check('возврат учитывает доплату к нулевому начислению и последующий пересчёт',legacyReturn.coins_reversed===5)
   await db.exec('rollback')
 
-  await db.query('update public.members set coins=20,xp_total=77 where id=$1',[ALYOSHA])
-  await db.query('update public.family_economy set starts_on=current_date+1 where family_id=$1',[FAMILY])
+  await db.query('update public.members set coins=20,xp_total=777 where id=$1',[ALYOSHA])
+  const fixedXp = async (member, xp) => {
+    const current = await one('select earned_xp from public.camp_decor_month_progress($1,now())',[member])
+    await db.query("insert into public.ledger(family_id,member_id,coins,xp,kind,ref_type) values($1,$2,0,$3,'adjust','test_xp')",
+      [FAMILY,member,xp-current.earned_xp])
+  }
+  await fixedXp(ALYOSHA,54)
+  await fixedXp(MAMA,40)
+  const calendar = await one("select month_start::text as start from public.camp_decor_month_progress($1,now())",[ALYOSHA])
+  await db.query("insert into public.ledger(family_id,member_id,coins,xp,kind,ref_type,created_at)"
+    + " values($1,$2,0,500,'adjust','test_xp',($3::date::timestamp at time zone 'Europe/Moscow') - interval '1 second')",
+    [FAMILY,ALYOSHA,calendar.start])
+  const legacyDecor = await one("insert into public.camp_decor_owned(member_id,code) values($1,'chest') returning id",[ALYOSHA])
+  const nextMonthXp = await one("select earned_xp from public.camp_decor_month_progress($1,($2::date+interval '1 month') at time zone 'Europe/Moscow')",
+    [ALYOSHA,calendar.start])
+  check('опыт до местной полуночи не включается в новый месяц', nextMonthXp.earned_xp===0)
+
   await asUser(ALYOSHA_USER)
   await db.query('set role authenticated')
   const boardSql = 'select public.my_camp_decor($1) as b'
-  const claimDecor = 'select public.claim_camp_decor($1) as id'
+  const claimDecor = 'select public.claim_month_camp_decor($1,$2) as id'
   const putDecor = 'select public.place_camp_decor($1,$2,$3)'
-  const flag = await one(claimDecor,['pennant'])
-  const lantern = await one(claimDecor,['lantern'])
-  check('бесплатный флажок и покупка фонаря выдаются один раз',
-    (await one(claimDecor,['pennant'])).id===flag.id && (await one(claimDecor,['lantern'])).id===lantern.id
-    && await denied(claimDecor,['tent'],'not_enough_coins')
-    && await denied(claimDecor,['fire'],'camp_decor_not_enough_xp'))
+  const startingBoard = (await one(boardSql,['forest'])).b
+  check('награды определяются 54 месячными очками, прежние предметы видны',
+    startingBoard.earned_xp===54 && startingBoard.xp_step===20 && startingBoard.month_start===calendar.start
+    && startingBoard.catalog.filter(c=>c.xp_required<=54).length===2
+    && startingBoard.inventory.some(c=>c.item_id===legacyDecor.id && c.earned_month===null))
+  const flag = await one(claimDecor,[calendar.start,1])
+  const lantern = await one(claimDecor,[calendar.start,2])
+  check('каждую награду можно получить один раз, старый месяц и недостигнутый порог закрыты',
+    (await one(claimDecor,[calendar.start,1])).id===flag.id && (await one(claimDecor,[calendar.start,2])).id===lantern.id
+    && await denied(claimDecor,[calendar.start,3],'camp_decor_not_enough_xp')
+    && await denied(claimDecor,['2000-01-01',1],'camp_decor_month_changed'))
   await one(putDecor,[flag.id,'forest',1])
   await one(putDecor,[lantern.id,'forest',2])
   await one(putDecor,[flag.id,'winter',1])
@@ -1420,27 +1441,66 @@ try {
     (await one(boardSql,['forest'])).b.placements.some(p=>p.item_id===flag.id && p.slot===3 && p.owner_id===ALYOSHA)
     && (await one(boardSql,['winter'])).b.placements.some(p=>p.item_id===flag.id && p.slot===1))
   await asUser(mamaUser)
-  const mamaFlag = await one(claimDecor,['pennant'])
-  check('семья видит предмет с владельцем, но может двигать только свой и только на свободное место',
-    (await one(boardSql,['forest'])).b.placements.some(p=>p.item_id===lantern.id && p.owner_id===ALYOSHA && Boolean(p.owner_name))
+  const mamaFlag = await one(claimDecor,[calendar.start,1])
+  check('семья видит цвет и аватар владельца, а двигать может только своё',
+    (await one(boardSql,['forest'])).b.placements.some(p=>p.item_id===lantern.id && p.owner_id===ALYOSHA
+      && Boolean(p.owner_name) && Boolean(p.color) && Object.hasOwn(p,'avatar_url'))
     && await denied(putDecor,[flag.id,'forest',4],'camp_decor_not_owned')
     && await denied(putDecor,[mamaFlag.id,'forest',3],'camp_decor_spot_taken')
     && await denied('select * from public.camp_decor_owned',[],'permission denied'))
   await one(putDecor,[mamaFlag.id,'forest',4])
   await asUser(ALYOSHA_USER)
   await one(putDecor,[flag.id,'forest',null])
-  check('снятый предмет остаётся в рюкзаке',
+  check('снятая награда остаётся в рюкзаке после удаления с картинки',
     !(await one(boardSql,['forest'])).b.placements.some(p=>p.item_id===flag.id)
-    && (await one(boardSql,['forest'])).b.catalog.some(c=>c.item_id===flag.id))
+    && (await one(boardSql,['forest'])).b.inventory.some(c=>c.item_id===flag.id))
   await db.query('reset role')
-  await db.query('update public.members set xp_total=100 where id=$1',[ALYOSHA])
+  await fixedXp(ALYOSHA,140)
   await db.query('set role authenticated')
-  const fire = await one(claimDecor,['fire'])
+  const newFlag = await one(claimDecor,[calendar.start,7])
+  const afterClaim = (await one(boardSql,['forest'])).b
   await db.query('reset role')
   const decorBalance = await one('select coins,xp_total from public.members where id=$1',[ALYOSHA])
-  check('за монетный предмет списание один раз, предмет за опыт не тратит опыт',
-    Boolean(fire.id) && decorBalance.coins===8 && decorBalance.xp_total===100
-    && (await one("select count(*)::int as n from public.ledger where member_id=$1 and ref_type='camp_decor'",[ALYOSHA])).n===1)
+  check('после первых шести наград цикл продолжается, опыт и монеты не расходуются',
+    newFlag.id!==flag.id && afterClaim.earned_xp===140
+    && afterClaim.inventory.filter(c=>c.code==='pennant').length===2
+    && decorBalance.coins===20 && decorBalance.xp_total===777
+    && (await one("select count(*)::int as n from public.ledger where member_id=$1 and ref_type='camp_decor'",[ALYOSHA])).n===0)
+
+  const currentCampTheme = (await one('select public.family_camp_theme($1,$2) as theme',[FAMILY,calendar.start])).theme
+  await db.query('set role authenticated')
+  const fire = await one(claimDecor,[calendar.start,5])
+  const beacon = await one(claimDecor,[calendar.start,6])
+  const positionDecor = 'select public.position_camp_decor($1,$2,$3,$4)'
+  await one(positionDecor,[flag.id,currentCampTheme,10,23])
+  await one(positionDecor,[legacyDecor.id,currentCampTheme,14,76])
+  await one(positionDecor,[beacon.id,currentCampTheme,55,50])
+  await one(positionDecor,[fire.id,currentCampTheme,88,73])
+  const perkScene = (await one(boardSql,[currentCampTheme])).b
+  check('свободная расстановка хранит точку, а предмет прошлых выпусков виден без бонуса',
+    perkScene.placements.some(p=>p.item_id===beacon.id && p.x===55 && p.y===50 && p.active)
+    && perkScene.placements.some(p=>p.item_id===legacyDecor.id && !p.active)
+    && await denied(positionDecor,[flag.id,currentCampTheme,54,51],'camp_decor_spot_taken'))
+  await db.query('reset role')
+  const boosted = await one('select * from public.camp_decor_task_reward($1,4,7)',[ALYOSHA])
+  const otherMember = await one('select * from public.camp_decor_task_reward($1,4,7)',[PAPA])
+  check('работают только самые сильные бонусы владельца, отдельно для монет и опыта',
+    boosted.coins===8 && boosted.xp===14 && otherMember.coins===4 && otherMember.xp===7)
+  const paidTask = await one("insert into public.assignments(family_id,assignee_id,title,kind,weight,duration_minutes) "
+    + "values($1,$2,'Награда с бонусами лагеря','quest',4,30) returning id",[FAMILY,ALYOSHA])
+  await one('select public.award_internal($1,$2,false)',[paidTask.id,ALYOSHA])
+  const perkAward = await one(
+    "select a.coins_awarded,a.xp_awarded,round(4*public.age_coeff(m.birth_date)*public.combo_mult(s.current))::int as normal_xp "
+    + "from public.assignments a join public.members m on m.id=a.assignee_id join public.streaks s on s.member_id=m.id where a.id=$1",
+    [paidTask.id])
+  check('реальное дело начисляет x2 монет и x2 опыта, увеличение монет повторно не умножает опыт',
+    perkAward.coins_awarded===8 && perkAward.xp_awarded===perkAward.normal_xp*2)
+  await db.query("update public.camp_decor_owned set earned_month=(earned_month-interval '1 month')::date where member_id=$1 and earned_month=$2",
+    [ALYOSHA,calendar.start])
+  const expired = await one('select * from public.camp_decor_task_reward($1,4,7)',[ALYOSHA])
+  check('при смене месяца расстановка сохраняется, а бонусы заканчиваются',
+    expired.coins===4 && expired.xp===7
+    && (await one(boardSql,[currentCampTheme])).b.placements.some(p=>p.item_id===beacon.id && !p.active))
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

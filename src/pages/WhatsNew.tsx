@@ -14,7 +14,7 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Войди в экспедицию, нажми «Поставить бесплатный флажок» и выбери место с плюсом. Остальные предметы находятся в «Призах». Семья увидит предмет и твою аватарку на картинке.</p>
+          <p className="text-sm text-mist-300">Каждые 20 опыта с начала месяца открывают предмет для лагеря. Забери его в экспедиции или в «Призах», затем нажми на любое свободное место на картинке. Бонус предмета действует в месяц получения, пока предмет стоит в лагере. Рядом появится твоя аватарка с цветной рамкой.</p>
           <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent hover:underline">Обустроить лагерь</Link>
         </div>
       </header>

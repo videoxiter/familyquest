@@ -7,16 +7,28 @@ export type CampDecorCode = 'pennant' | 'lantern' | 'chest' | 'tent' | 'fire' | 
 export type CampDecorItem = {
   code: CampDecorCode
   title: string
-  price_coins: number
+  milestone: number
   xp_required: number
-  item_id: string | null
+  effect: string
+}
+
+export type OwnedCampDecor = {
+  code: CampDecorCode
+  title: string
+  item_id: string
+  earned_month: string | null
+  earned_at_xp: number | null
+  effect: string
 }
 
 export type CampDecorPlacement = {
   item_id: string
   code: CampDecorCode
   title: string
-  slot: number
+  x: number
+  y: number
+  active: boolean
+  effect: string
   owner_id: string
   owner_name: string
   avatar_url: string | null
@@ -24,7 +36,19 @@ export type CampDecorPlacement = {
   color: string
 }
 
-type CampDecor = { catalog: CampDecorItem[]; placements: CampDecorPlacement[] }
+export type CampDecor = {
+  month_start: string
+  earned_xp: number
+  xp_step: number
+  catalog: CampDecorItem[]
+  inventory: OwnedCampDecor[]
+  placements: CampDecorPlacement[]
+}
+
+export function campMonthName(month: string) {
+  return new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(month + 'T00:00:00Z'))
+}
 
 export function useCampDecor(memberId: string, theme: RouteTheme) {
   return useQuery({
@@ -34,7 +58,11 @@ export function useCampDecor(memberId: string, theme: RouteTheme) {
   })
 }
 
-export const claimCampDecor = (code: CampDecorCode) => rpc<string>('claim_camp_decor', { p_code: code })
+export const claimCampDecor = ({ month, milestone }: { month: string; milestone: number }) =>
+  rpc<string>('claim_month_camp_decor', { p_month: month, p_milestone: milestone })
 
-export const placeCampDecor = ({ itemId, theme, slot }: { itemId: string; theme: RouteTheme; slot: number | null }) =>
-  rpc<null>('place_camp_decor', { p_item: itemId, p_theme: theme, p_slot: slot })
+export type CampPosition = { x: number; y: number }
+
+export const placeCampDecor = ({ itemId, theme, position }: {
+  itemId: string; theme: RouteTheme; position: CampPosition | null
+}) => rpc<null>('position_camp_decor', { p_item: itemId, p_theme: theme, p_x: position?.x ?? null, p_y: position?.y ?? null })

@@ -12,7 +12,7 @@ import {
   pushSupported,
   sendTestPush,
 } from '../lib/push'
-import { useAchievements, useLevelStyle } from '../lib/queries'
+import { useAchievements, useLevelStyle, useRewards } from '../lib/queries'
 import type { Profile } from '../lib/types'
 import { Avatar, Badge, Button, Card, ProgressBar, SectionTitle, Spinner } from '../components/ui'
 
@@ -20,6 +20,9 @@ export default function Progress() {
   const me = useOutletContext<Profile>()
   const achievements = useAchievements(me.id)
   const style = useLevelStyle(me.id)
+  const prizes = useRewards()
+  const affordablePrizes = prizes.data?.rewards.filter(reward => reward.price_coins > 0 && reward.price_coins <= me.coins
+    && (!reward.period_type || prizes.data?.periods?.some(period => period.period === reward.period_type && period.eligible))) ?? []
 
   const [pushOn, setPushOn] = useState<boolean | null>(null)
   const [pushBusy, setPushBusy] = useState(false)
@@ -105,6 +108,20 @@ export default function Progress() {
           <Link to="/levels" className="flex min-h-11 items-center justify-center rounded-lg bg-accent-soft px-2 py-2 text-center text-sm font-semibold text-accent hover:underline">Карта уровней</Link>
           <Link to="/progress/history" className="flex min-h-11 items-center justify-center rounded-lg bg-white/10 px-2 py-2 text-center text-sm font-semibold hover:underline">История прогресса</Link>
         </div>
+      </Card>
+
+      <Card className="space-y-2">
+        <h2 className="text-lg font-semibold">На эти призы уже хватает монет</h2>
+        {prizes.isLoading && <p role="status" className="text-sm text-mist-300">Загружаем призы…</p>}
+        {prizes.isError && <p role="alert" className="text-sm text-amber-200">Не удалось загрузить призы.</p>}
+        {prizes.isSuccess && affordablePrizes.length === 0 && <p className="text-sm text-mist-300">Доступные по балансу призы появятся здесь.</p>}
+        {affordablePrizes.length > 0 && <ul className="divide-y divide-white/10">
+          {affordablePrizes.map(reward => <li key={reward.id} className="flex justify-between gap-3 py-2 text-sm">
+            <span className="min-w-0 break-words">{reward.title}</span>
+            <span className="shrink-0 text-accent">{reward.price_coins} 🪙</span>
+          </li>)}
+        </ul>}
+        <Link to="/rewards" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Открыть призы</Link>
       </Card>
 
       <section>

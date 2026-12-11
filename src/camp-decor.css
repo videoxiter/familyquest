@@ -61,18 +61,20 @@
   inset: auto -0.15rem -0.14rem auto;
   display: grid;
   overflow: hidden;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.65rem;
+  height: 1.65rem;
   place-items: center;
-  border: 2px solid #fff1c4;
+  border: 2px solid var(--camp-owner-color, #fff1c4);
   border-radius: 50%;
-  box-shadow: 0 1px 5px #030d16;
+  box-shadow: 0 0 0 1px #fff3cc, 0 1px 5px #030d16;
 }
 .camp-object-owner > img,
 .camp-object-owner > span { width: 100%; height: 100%; font-size: 0.72rem; }
 
 button.camp-object-marker,
-.camp-object-spot { pointer-events: auto; }
+.camp-object-spot, .camp-object-surface { pointer-events: auto; }
+.camp-object-surface { position: absolute; inset: 0; cursor: crosshair; }
+.camp-object-surface:focus-visible { outline: 2px solid #ffe3a7; outline-offset: -3px; }
 button.camp-object-marker { border: 1px solid transparent; }
 button.camp-object-marker:hover,
 button.camp-object-marker[aria-pressed='true'] { border-color: #ffda92; background: #0c202a9c; }
