@@ -31,7 +31,8 @@ function lastCategory(): Category {
   }
 }
 
-export function PersonalTaskForm({ profile, onClose, onSaved }: {
+export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
+  initialDay?: string
   profile: Profile
   onClose: () => void
   onSaved: (date: string) => void
@@ -45,12 +46,56 @@ export function PersonalTaskForm({ profile, onClose, onSaved }: {
   const [other, setOther] = useState('')
   const [firstParticipant, setFirstParticipant] = useState(profile.id)
   const [duration, setDuration] = useState('30')
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(initialDay ?? today)
+  const [quick, setQuick] = useState('')
+  const [hint, setHint] = useState('')
+  const savedKey = 'fq:templates:' + profile.id
+  const [presets, setPresets] = useState<string[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(savedKey) || '[]')
+      if (Array.isArray(stored) && stored.length && stored.every(item => typeof item === 'string')) return stored
+    } catch { /* Используем начальный набор. */ }
+    return ['Полить цветы 5 мин','Помыть посуду 15 мин','Пропылесосить 30 мин']
+  })
   const [time, setTime] = useState('')
   const [error, setError] = useState('')
   const create = useAction<NewPersonalTask, string>(createPersonalTask)
   const request = useRef<{ key: string; id: string } | null>(null)
   const canSubmit = Boolean(title.trim() && date && date >= today && (assignment !== 'other' || other))
+
+  function parseLine(input: string) {
+    const when = input.match(/^(сегодня|завтра|послезавтра)\s+/i)
+    const at = input.match(/(?:^|\s)(?:в\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/i)
+    const length = input.match(/(?:^|\s)(\d{1,3})\s*мин(?:ут[аы]?|\.)?\s*$/i)
+    const name = input.replace(at?.[0] ?? '', ' ').replace(length?.[0] ?? '', ' ').replace(/^(сегодня|завтра|послезавтра)\s+/i,'').trim()
+    if (!name || name.length > 100 || (length && (+length[1] < 1 || +length[1] > 480))) {
+      setHint('Укажи название до 100 символов и от 1 до 480 минут.')
+      return
+    }
+    if (when) {
+      const days = ['сегодня','завтра','послезавтра'].indexOf(when[1].toLowerCase())
+      const next = new Date(today + 'T00:00:00Z')
+      next.setUTCDate(next.getUTCDate() + days)
+      setDate(next.toISOString().slice(0,10))
+    }
+    if (at) setTime(at[1].padStart(2,'0') + ':' + at[2])
+    if (length) setDuration(length[1])
+    setTitle(name)
+    if (/посуд/i.test(name)) { setCategory('кухня'); setImage('dishes') }
+    if (/полить|цветы/i.test(name)) { setCategory('участок'); setImage('garden') }
+    if (/пылесос|убрать/i.test(name)) { setCategory('уборка'); setImage('cleaning') }
+    setHint('Поля заполнены. Проверь время, длительность и исполнителя ниже.')
+  }
+
+  function remember() {
+    const line = title.trim() + ' ' + duration + ' мин'
+    const next = [line,...presets.filter(item => item !== line)].slice(0,6)
+    try {
+      localStorage.setItem(savedKey, JSON.stringify(next))
+      setPresets(next)
+      setHint('Название и длительность сохранены в шаблонах этого устройства.')
+    } catch { setHint('Браузер не разрешил сохранить шаблон.') }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -82,6 +127,22 @@ export function PersonalTaskForm({ profile, onClose, onSaved }: {
       <h2 className="mb-3 font-semibold">Новое дело</h2>
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={create.isPending} className="min-w-0 space-y-3">
+          <div className="space-y-2">
+            <label className="block text-sm">Быстрый ввод
+              <input className={field} value={quick} placeholder="Завтра в 18:00 полить цветы 15 мин"
+                onChange={event => setQuick(event.target.value)} onKeyDown={event => {
+                  if (event.key === 'Enter') { event.preventDefault(); parseLine(quick.trim()) }
+                }} />
+            </label>
+            <Button type="button" variant="soft" disabled={!quick.trim()} onClick={() => parseLine(quick.trim())}>Разобрать</Button>
+            <details>
+              <summary className="cursor-pointer py-3">Шаблоны дел</summary>
+              <div className="flex flex-wrap gap-2">
+                {presets.map(item => <Button className="break-all" variant="ghost" type="button" key={item} onClick={() => parseLine(item)}>{item}</Button>)}
+              </div>
+            </details>
+            {hint && <p role="status" className="text-sm text-accent">{hint}</p>}
+          </div>
           <label className="block text-sm">
             Название дела
             <input className={field} value={title} required maxLength={100} onChange={(event) => setTitle(event.target.value)} />
@@ -142,6 +203,7 @@ export function PersonalTaskForm({ profile, onClose, onSaved }: {
             <TaskAssigneeField value={firstParticipant} setValue={setFirstParticipant} memberId={profile.id} together />
           )}
           <TaskDurationField fieldClass={field} value={duration} onChange={setDuration} together={assignment === 'together'} />
+          <Button type="button" variant="ghost" disabled={!title.trim() || !duration || +duration < 1 || +duration > 480} onClick={remember}>Сохранить как шаблон</Button>
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={!canSubmit}>

@@ -7,6 +7,7 @@ import {
   prettyError,
   type CompleteResult,
 } from '../lib/api'
+import { readMode } from '../components/Appearance'
 import { FocusTask } from '../components/FocusTask'
 import { Companion } from '../components/Adventure'
 import { chooseCampTasks, isSoloAvailable, type TeamAction } from '../lib/campChoices'
@@ -35,6 +36,7 @@ type Award = { title: string; coins: number; xp: number; key: number }
 
 export default function Today({ expedition = false }: { expedition?: boolean }) {
   const me = useOutletContext<Profile>()
+  const mode = expedition ? 'forest' : readMode(me.id)
   const today = useToday()
   const teams = useTogetherTasks()
   const camp = useCamp(me.id)
@@ -142,7 +144,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
   }
 
   return (
-    <div className="camp-layout">
+    <div className="camp-layout" data-home={mode}>
       <div className="camp-scene-slot">
         {expedition ? <>
           <Link to="/today" className="mb-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться на «Сегодня»</Link>
@@ -157,6 +159,11 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         )}
       </div>
       <div className="camp-priority space-y-3">
+        {!expedition && mode !== 'forest' && <div className="day-title">
+          <div><p>{dayLabel(me.today)}</p><h1>{mode === 'fox' ? 'Привет, ' + me.display_name + '!' : 'Сегодня'}</h1></div>
+          <span>{tasks.filter(t => t.mine && t.status === 'approved').length} выполнено</span>
+        </div>}
+        {mode === 'fox' && <Companion />}
         <nav className="camp-shortcuts" aria-label="Перейти к списку дел">
           <button onClick={() => jumpTo('my-tasks')}>Мои · {mineOpen.length}</button>
           {needsFix.length > 0 && <button onClick={() => jumpTo('fix-tasks')}>Исправить · {needsFix.length}</button>}
@@ -171,6 +178,8 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
           <Link className="flex min-h-11 items-center justify-center rounded-xl bg-white/10 text-sm" to="/calendar">Календарь семьи</Link>
         </div>
         {canSetReward && <CampReview profile={me} />}
+        <details className="task-suggestions" open={mode === 'forest'}>
+          <summary>Подобрать дело на 5, 15 или 30 минут</summary>
         <CampTaskChoices {...choices} minutes={minutes} onMinutes={setMinutes} profile={me}
           soloState={today.isError ? 'error' : today.isLoading ? 'loading' : 'ready'}
           teamState={teams.isError ? 'error' : teams.isLoading ? 'loading' : 'ready'}
@@ -178,10 +187,11 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
           teamBusy={changeTeam.isPending} onTake={take} onFinish={submit}
           onTeam={({ task, action }) => void run(() => actOnTeam(task, action))}
           onRetrySolo={() => void today.refetch()} onRetryTeam={() => void teams.refetch()} />
+        </details>
         {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
       </div>
       <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
-      <Companion />
+      {mode !== 'fox' && <Companion />}
       {camp.data?.month ? <MonthRoute theme={theme} month={camp.data.month} /> : (
         <Card className="camp-panel space-y-1">
           <h2 className="font-semibold">Маршрут месяца</h2>
@@ -192,7 +202,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
       {!expedition && <Link to="/rewards" className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">
         {goal ? 'Сменить цель в призах' : camp.data?.goal_id && prizes.isSuccess ? 'Цель недоступна · выбрать другую' : 'Выбрать приз для накопления'}
       </Link>}
-      <RouteVote memberId={me.id} ballot={ballot.data} failed={ballot.isError} />
+      {mode === 'forest' && <RouteVote memberId={me.id} ballot={ballot.data} failed={ballot.isError} />}
       <div className="space-y-1">
         <Link to="/levels" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Моё оформление</Link>
         {nextCampStyle && <p className="text-xs text-mist-300">До «{nextCampStyle.title}» ещё {nextCampStyle.xp_required - me.xp_total} опыта.</p>}
@@ -378,14 +388,14 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
       </section>
 
       {done.length > 0 && (
-        <section>
-          <SectionTitle>Завершённые</SectionTitle>
+        <details>
+          <summary className="cursor-pointer py-3 font-semibold">Завершённые · {done.length}</summary>
           <div className="space-y-2">
             {done.map((task) => (
               <TaskCard key={task.id} task={task} busy={false} />
             ))}
           </div>
-        </section>
+        </details>
       )}
 
       {!expedition && cancelled.length > 0 && (

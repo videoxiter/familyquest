@@ -4,6 +4,9 @@ import { useQuery } from '@tanstack/react-query'
 import { rpc } from '../lib/api'
 import { dayLabel, timeOf } from '../lib/format'
 import type { Profile } from '../lib/types'
+import { PersonalTaskForm } from '../components/PersonalTaskForm'
+import { usePlannedTasks, useToday, useTogetherTasks } from '../lib/queries'
+import { TaskRouting } from '../components/TaskRouting'
 import { Button, Card } from '../components/ui'
 
 type Entry = {
@@ -27,6 +30,7 @@ function belongs(entry: Entry, id: string) {
 
 export default function Calendar() {
   const me = useOutletContext<Profile>()
+  const [adding, setAdding] = useState(false)
   const [day, select] = useState(me.today)
   const [member, filter] = useState('')
   const start = move(day, -((new Date(day).getUTCDay() + 6) % 7))
@@ -36,13 +40,18 @@ export default function Calendar() {
     queryFn: () => rpc<Week>('family_week', { p_start: start }),
     refetchInterval: 30000,
   })
+  const today = useToday()
+  const planned = usePlannedTasks()
+  const teams = useTogetherTasks()
+  const editable = new Set([...(today.data ?? []), ...(planned.data ?? []), ...(teams.data ?? [])]
+    .filter(task => task.can_edit).map(task => task.id))
   const members = week.data?.members ?? []
   const tasks = week.data?.tasks ?? []
   const visible = tasks.filter(task => !member || belongs(task, member))
   const list = visible.filter(task => task.day === day)
   const pending = tasks.filter(task => task.day === day && ['pending', 'planned', 'rejected'].includes(task.status))
   const open = pending.filter(task => !member || belongs(task, member))
-  return <section className="space-y-4">
+  return <section className="week-view space-y-4">
     <Link className="inline-flex min-h-11 items-center text-accent" to="/today">← Сегодня</Link>
     <h1 className="text-2xl font-bold">Календарь семьи</h1>
     <div className="flex items-center justify-between gap-1">
@@ -50,6 +59,9 @@ export default function Calendar() {
       <button className="min-h-11" aria-label="Вернуться к текущей неделе" onClick={() => select(me.today)}>{dayLabel(start)} — {dayLabel(days[6])} · {day.slice(0,4)}</button>
       <Button variant="ghost" aria-label="Следующая неделя" onClick={() => select(move(day,7))}>›</Button>
     </div>
+    {adding && <PersonalTaskForm initialDay={day} profile={me} onClose={() => setAdding(false)}
+      onSaved={date => { select(date); setAdding(false) }} />}
+    {!adding && day >= me.today && <Button onClick={() => setAdding(true)}>+ Дело на {dayLabel(day)}</Button>}
     <div className="week-days">
       {days.map((date,index) => <button key={date} aria-pressed={date === day} onClick={() => select(date)}>
         <span>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][index]}</span>
@@ -81,6 +93,7 @@ export default function Calendar() {
         <div className="flex flex-wrap gap-2 text-sm">{task.team ? 'Вместе' : !people.length && 'Общая очередь'}
           {people.map(person => <span className="inline-flex items-center gap-1" key={person.id}><span className="camp-owner-dot" style={{backgroundColor:person.color}} />{person.name}</span>)}
         </div>
+        {task.status === 'pending' && <TaskRouting profile={me} task={{ ...task, can_edit: editable.has(task.id) }} together={Boolean(task.team)} />}
       </Card>
     })}
   </section>

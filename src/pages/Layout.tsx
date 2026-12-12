@@ -6,6 +6,7 @@ import { settleDailyBonus, signOut } from '../lib/api'
 import { playFeedback, scopeAudioSettings } from '../lib/audio'
 import { useProfile } from '../lib/queries'
 import { Avatar, Button, Spinner } from '../components/ui'
+import { SectionHelp } from '../components/SectionHelp'
 import { LevelUp } from '../components/LevelUp'
 import { WhatsNewBanner } from '../components/WhatsNewBanner'
 
@@ -84,12 +85,11 @@ export default function Layout() {
 
   const tabs = [
     { to: '/today', label: 'Сегодня', icon: '✅' },
-    { to: '/progress', label: 'Прогресс', icon: '📈' },
+    { to: '/board', label: 'Семья', icon: '👥' },
+    { to: '/expedition', label: 'Лагерь', icon: '⛺' },
     { to: '/rewards', label: 'Призы', icon: '🎁' },
-    { to: '/reminders', label: 'Напоминания', icon: '🔔' },
-    { to: '/feed', label: 'Лента', icon: '💬' },
+    { to: '/progress', label: 'Я', icon: '⭐' },
   ]
-  if (isAdmin) tabs.push({ to: '/admin', label: 'Админ', icon: '🛠' })
 
   return (
     <div className={clsx('min-h-dvh', (camp || expedition) && 'winter-camp-page')}>
@@ -116,12 +116,9 @@ export default function Layout() {
               ) : null}
             </NavLink>
           </div>
-          <NavLink
-            to="/how-to-play"
-            className="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft"
-          >
-            Как играть
-          </NavLink>
+          <SectionHelp />
+          <NavLink to="/feed" className="top-icon" aria-label="Лента событий">💬</NavLink>
+          <NavLink to="/reminders" className="top-icon" aria-label="Напоминания">🔔</NavLink>
           <NavLink to="/settings" aria-label="Настройки" className="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-accent hover:bg-accent-soft">
             <span aria-hidden="true">⚙</span>
           </NavLink>
@@ -133,6 +130,7 @@ export default function Layout() {
       </header>
 
       <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
+        {isAdmin && camp && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
         {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
         <Outlet context={me} />
       </main>
@@ -146,7 +144,7 @@ export default function Layout() {
               className={({ isActive }) =>
                 clsx(
                   'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] min-[370px]:text-[11px] transition-colors',
-                  isActive || (expedition && tab.to === '/today') ? 'text-accent' : 'text-mist-500 hover:text-mist-300',
+                  isActive ? 'text-accent' : 'text-mist-500 hover:text-mist-300',
                 )
               }
             >

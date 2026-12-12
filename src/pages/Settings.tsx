@@ -1,4 +1,5 @@
 import { Link, useOutletContext } from 'react-router-dom'
+import { Appearance } from '../components/Appearance'
 import { PasswordSettings } from '../components/PasswordSettings'
 import { FamilyPushSettings } from '../components/FamilyPushSettings'
 import { MotionSettings, SoundSettings } from '../components/SoundSettings'
@@ -9,6 +10,8 @@ export default function Settings() {
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">Настройки</h1>
+      <Appearance key={profile.id} memberId={profile.id} />
+      <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent">Все инструкции и поиск</Link>
       <SoundSettings login={profile.login} />
       <FamilyPushSettings memberId={profile.id} />
       <MotionSettings />

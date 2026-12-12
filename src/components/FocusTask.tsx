@@ -7,7 +7,7 @@ import type { Profile, Task } from '../lib/types'
 import { TaskArtFor } from './TaskArtwork'
 import { Button } from './ui'
 
-type Timer = { id: string; until: number }
+type Timer = { id: string; until: number; paused?: number }
 
 function readTimer(key: string): Timer | null {
   try {
@@ -30,7 +30,7 @@ export function FocusTask({ tasks }: { tasks: Task[] }) {
   const busy = claim.isPending || finish.isPending
   const running = tasks.find(item => item.id === timer?.id && item.mine)
   const task = tasks.find(item => item.id === selected)
-  const seconds = Math.max(0, Math.ceil(((timer?.until ?? 0) - now) / 1000))
+  const seconds = timer?.paused ?? Math.max(0, Math.ceil(((timer?.until ?? 0) - now) / 1000))
   const clock = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export function FocusTask({ tasks }: { tasks: Task[] }) {
   }, [key])
 
   useEffect(() => {
-    if (!timer || !running || !seconds) return
+    if (!timer || timer.paused || !running || !seconds) return
     const tick = () => setNow(Date.now())
     const handle = window.setInterval(tick, 1000)
     document.addEventListener('visibilitychange', tick)
@@ -85,7 +85,7 @@ export function FocusTask({ tasks }: { tasks: Task[] }) {
   const next = tasks.filter(item => item.id !== selected)
   return <>
     <Button className="w-full min-w-0 break-words" variant="soft" disabled={!tasks.length} onClick={() => show(running ?? tasks[0])}>
-      {running ? (seconds ? clock : 'Время вышло') + ' · ' + running.title : 'Одно дело'}
+      {running ? (timer?.paused ? 'Пауза · ' + clock : seconds ? clock : 'Время вышло') + ' · ' + running.title : 'Одно дело'}
     </Button>
     <dialog ref={dialog} className="focus-task" onCancel={event => { if (busy) event.preventDefault() }} aria-labelledby="focus-title">
       <div className="flex items-center justify-between">
@@ -106,7 +106,16 @@ export function FocusTask({ tasks }: { tasks: Task[] }) {
           <p>{task.duration_minutes && task.duration_minutes + ' мин · '}Базовая награда · {task.weight} монет</p>
           {task.mine && (running?.id === task.id ? <>
             <div className="text-4xl tabular-nums text-amber-200" role="timer">{seconds ? clock : 'Время вышло'}</div>
-            {!seconds && <Button variant="soft" onClick={() => save({ id: task.id, until: Date.now() + 300000 })}>Ещё 5 минут</Button>}
+            {seconds > 0 && <Button variant="soft" onClick={() => save(timer?.paused
+              ? { id: task.id, until: Date.now() + seconds * 1000 }
+              : { id: task.id, until: 0, paused: seconds })}>{timer?.paused ? 'Продолжить' : 'Пауза'}</Button>}
+            <div className="flex flex-wrap justify-center gap-2">
+              {[5,10,15].map(extra => <Button variant="soft" key={extra} onClick={() => save(timer?.paused
+                ? { id: task.id, until: 0, paused: seconds + extra * 60 }
+                : { id: task.id, until: Math.max(Date.now(),timer?.until ?? 0) + extra * 60000 })}>
+                Ещё {extra} минут
+              </Button>)}
+            </div>
             <Button variant="ghost" onClick={() => save(null)}>Остановить таймер</Button>
           </> : running ? <Button variant="ghost" onClick={() => show(running)}>Вернуться к таймеру · {clock}</Button>
             : <Button className="w-full" variant="soft" onClick={() => save({ id: task.id, until: Date.now() + (task.duration_minutes ?? 15) * 60000 })}>

@@ -91,6 +91,12 @@ export default function Admin() {
 
   return (
     <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Управление семьёй</h1>
+      {data && <div className="admin-overview">
+        <button onClick={() => setTab('queue')}><strong>{data.submitted.length}</strong>На проверке</button>
+        <button onClick={() => { setDate(null); setTab('tasks') }}><strong>{data.today.filter(task => task.in_pool && task.status === 'pending').length}</strong>Свободно сегодня</button>
+      </div>}
+      {queue.isError && <Button onClick={() => void queue.refetch()}>Повторить загрузку</Button>}
       <div className="flex flex-wrap gap-1.5">
         {tabs.map(([key, label]) => (
           <button

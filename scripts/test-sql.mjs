@@ -85,6 +85,7 @@ async function applyAll() {
     await apply('0038_camp_decor.sql')
     await apply('0039_monthly_camp_decor.sql')
     await apply('0040_family_adventure.sql')
+    await apply('0041_family_board.sql')
     return
   }
 
@@ -1520,6 +1521,40 @@ try {
   const agenda = (await one('select public.family_week(current_date) as w')).w
   check('семейная неделя содержит участников и задания без дублей',agenda.members.length>=3 && agenda.tasks.length>0
     && new Set(agenda.tasks.map(t=>t.day+':'+t.id)).size===agenda.tasks.length)
+  await db.query('reset role')
+
+  await asUser(PAPA_USER)
+  await db.query('set role authenticated')
+  const boardId = (await one('select gen_random_uuid() id')).id
+  const addPoll = "select public.add_board_item($1,'poll','Куда пойдём?',array['Кино','Парк'],24)"
+  await one(addPoll,[boardId])
+  await one(addPoll,[boardId])
+  await asUser(ALYOSHA_USER)
+  const changeBoard = 'select public.change_board_item($1,$2,$3)'
+  await one(changeBoard,[boardId,'vote',1])
+  await one(changeBoard,[boardId,'vote',2])
+  const voteBoard = (await one('select public.family_board() items')).items
+  check('голос меняется один раз, создание не дублируется',voteBoard.length===1 && voteBoard[0].mine===2
+    && voteBoard[0].options[0].votes===0 && voteBoard[0].options[1].votes===1)
+  check('участник не архивирует чужой опрос',await denied(changeBoard,[boardId,'archive',null],'forbidden'))
+  await asUser(PAPA_USER)
+  await one(changeBoard,[boardId,'close',null])
+  check('завершённое голосование закрыто',await denied(changeBoard,[boardId,'vote',1],'Действие недоступно'))
+  const bIds = await one('select gen_random_uuid() product, gen_random_uuid() note')
+  await one("select public.add_board_item($1,'shopping','Хлеб','{}',null)",[bIds.product])
+  await one("select public.add_board_item($1,'note','Встреча','{}',24)",[bIds.note])
+  await one(changeBoard,[bIds.note,'pin',null])
+  await asUser(ALYOSHA_USER)
+  const readBoard = async () => (await one('select public.family_board() items')).items
+  check('важная заметка наверху, другой участник не снимает закрепление',
+    (await readBoard())[0].id === bIds.note && await denied(changeBoard,[bIds.note,'unpin',null],'forbidden'))
+  await one(changeBoard,[bIds.product,'buy',null])
+  check('любой участник отмечает покупку',(await readBoard()).find(i=>i.id===bIds.product).done)
+  await one(changeBoard,[bIds.product,'restore',null])
+  check('покупку можно вернуть',!(await readBoard()).find(i=>i.id===bIds.product).done)
+  await asUser(PAPA_USER)
+  await one(changeBoard,[bIds.note,'archive',null])
+  check('заметка скрыта после архивации',!(await readBoard()).some(i=>i.id===bIds.note))
   await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────

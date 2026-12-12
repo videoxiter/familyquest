@@ -9,7 +9,6 @@ import Family, { FamilyMember } from './pages/Family'
 import Levels from './pages/Levels'
 import PushHelp from './pages/PushHelp'
 import Reminders from './pages/Reminders'
-import HowToPlay from './pages/HowToPlay'
 import Layout from './pages/Layout'
 import Login from './pages/Login'
 import Progress from './pages/Progress'
@@ -18,8 +17,10 @@ import Rewards from './pages/Rewards'
 import RouteAlbum from './pages/RouteAlbum'
 import Settings from './pages/Settings'
 import Today from './pages/Today'
-import WhatsNew from './pages/WhatsNew'
 
+const HowToPlay = lazy(() => import('./pages/HowToPlay'))
+const WhatsNew = lazy(() => import('./pages/WhatsNew'))
+const Board = lazy(() => import('./pages/Board'))
 const Admin = lazy(() => import('./pages/Admin'))
 
 export default function App() {
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/album" element={<RouteAlbum />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/board" element={<Suspense fallback={<Spinner />}><Board /></Suspense>} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/feed" element={<Feed />} />
         <Route path="/family" element={<Family />} />
@@ -54,8 +56,8 @@ export default function App() {
         <Route path="/levels" element={<Levels />} />
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/push-help" element={<PushHelp />} />
-        <Route path="/how-to-play" element={<HowToPlay />} />
-        <Route path="/whats-new" element={<WhatsNew />} />
+        <Route path="/how-to-play" element={<Suspense fallback={<Spinner />}><HowToPlay /></Suspense>} />
+        <Route path="/whats-new" element={<Suspense fallback={<Spinner />}><WhatsNew /></Suspense>} />
         <Route path="/admin" element={<Suspense fallback={<Spinner />}><Admin /></Suspense>} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>
@@ -66,7 +68,7 @@ export default function App() {
 function GuestRoutes({ fallback }: { fallback: React.ReactNode }) {
   return (
     <Routes>
-      <Route path="/how-to-play" element={<HowToPlay guest />} />
+      <Route path="/how-to-play" element={<Suspense fallback={<Spinner />}><HowToPlay guest /></Suspense>} />
       <Route path="/push-help" element={<PushHelp />} />
       <Route path="*" element={fallback} />
     </Routes>

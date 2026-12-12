@@ -14,11 +14,21 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">В лагере живёт лисёнок Искра. Одобренные дела дают угощения. Нажми «Покормить» или поиграй с ним. Время суток меняется по часам семьи. Открывай точки маршрута за ежедневные дела и следи за накоплениями в копилке.</p>
-          <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent hover:underline">Обустроить лагерь</Link>
+          <p className="text-sm text-mist-300">Нажми «?» вверху любой страницы. В подсказке выбери «Все инструкции и поиск», чтобы найти нужное действие. В настройках можно выбрать один из трёх видов экрана «Сегодня».</p>
+          <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Общая доска</h2>
+          <p>Открой «Семья», чтобы добавить покупки, закрепить записку или выбрать фильм голосованием. В календаре выбери дату для нового дела.</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/board">Открыть доску</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Своя главная</h2>
+          <p>«Ясный день» показывает дела в начале страницы. «Вместе с Искрой» встречает лисёнком. «Живая тропа» начинает день с панорамы лагеря. Лента и напоминания открываются сверху.</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/settings">Выбрать оформление</Link>
+        </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Одно дело и таймер</h2>
           <p>На «Сегодня» нажми «Одно дело». Выбери задание, возьми его из очереди и нажми «Начать». Таймер продолжит отсчёт на этом устройстве. После сигнала на экране добавь 5 минут или отметь выполнение.</p>
@@ -31,7 +41,7 @@ export default function WhatsNew() {
         </Card>
         <Card className="camp-panel space-y-3">
           <div className="flex items-center gap-3"><TaskArtwork image="dishes" /><h2 className="text-lg font-semibold">Дело на свободную минуту</h2></div>
-          <p className="text-sm text-mist-300">На экране «Сегодня» выбери 5, 15 или 30 минут. В подборку попадут дела с указанной длительностью до этого времени. Нажми «Все», чтобы снять ограничение. Кнопки «Мои» и «Очередь» ведут к полным спискам.</p>
+          <p className="text-sm text-mist-300">На «Сегодня» раскрой «Подобрать дело» и выбери 5, 15 или 30 минут. В подборку попадут дела с указанной длительностью до этого времени. Нажми «Все», чтобы снять ограничение. Кнопки «Мои» и «Очередь» ведут к полным спискам.</p>
           <Link to="/today" className="inline-flex min-h-11 items-center text-accent">Подобрать дело</Link>
         </Card>
         <Card className="camp-panel space-y-3">
@@ -43,7 +53,7 @@ export default function WhatsNew() {
           <h2 className="text-lg font-semibold">Лагерь месяца</h2>
           <RouteArt theme="forest" />
           <p className="text-sm text-mist-300">В разделе «Лагерь на следующий месяц» выбери одну из трёх тем. Победившая тема включится 1-го числа. До этой даты голос можно изменить.</p>
-          <Link to="/today" className="inline-flex min-h-11 items-center text-accent hover:underline">Проголосовать за лагерь</Link>
+          <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent hover:underline">Проголосовать за лагерь</Link>
         </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="text-lg font-semibold">Месячная открытка</h2>
