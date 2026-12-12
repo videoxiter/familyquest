@@ -13,9 +13,10 @@ import Login from './pages/Login'
 import Progress from './pages/Progress'
 import ProgressHistory from './pages/ProgressHistory'
 import Rewards from './pages/Rewards'
-import Settings from './pages/Settings'
 import Today from './pages/Today'
 
+const Settings = lazy(() => import('./pages/Settings'))
+const Mail = lazy(() => import('./pages/Mail'))
 const RouteAlbum = lazy(() => import('./pages/RouteAlbum'))
 const Pulse = lazy(() => import('./pages/Pulse'))
 const Goals = lazy(() => import('./pages/Goals'))
@@ -49,7 +50,8 @@ export default function App() {
         <Route path="/progress/history" element={<ProgressHistory />} />
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/album" element={<Suspense fallback={<Spinner />}><RouteAlbum /></Suspense>} />
-        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings" element={<Suspense fallback={<Spinner />}><Settings /></Suspense>} />
+        <Route path="/mail" element={<Suspense fallback={<Spinner />}><Mail /></Suspense>} />
         <Route path="/pulse" element={<Suspense fallback={<Spinner />}><Pulse /></Suspense>} />
         <Route path="/goals" element={<Suspense fallback={<Spinner />}><Goals /></Suspense>} />
         <Route path="/board" element={<Suspense fallback={<Spinner />}><Board /></Suspense>} />

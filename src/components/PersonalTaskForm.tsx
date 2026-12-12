@@ -1,3 +1,4 @@
+import { usePreferences, usePreferenceChange } from '../lib/preferences'
 import { useRef, useState, type FormEvent } from 'react'
 import { createPersonalTask, prettyError } from '../lib/api'
 import { CATEGORIES } from '../lib/categories'
@@ -50,13 +51,16 @@ export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
   const [quick, setQuick] = useState('')
   const [hint, setHint] = useState('')
   const savedKey = 'fq:templates:' + profile.id
-  const [presets, setPresets] = useState<string[]>(() => {
+  const remote = usePreferences(profile.id).data
+  const save = usePreferenceChange(profile.id)
+  const [local, setPresets] = useState<string[]>(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(savedKey) || '[]')
       if (Array.isArray(stored) && stored.length && stored.every(item => typeof item === 'string')) return stored
     } catch { /* Используем начальный набор. */ }
     return ['Полить цветы 5 мин','Помыть посуду 15 мин','Пропылесосить 30 мин']
   })
+  const presets = [...new Set([...(remote?.presets ?? []), ...local])].slice(0,6)
   const [time, setTime] = useState('')
   const [error, setError] = useState('')
   const create = useAction<NewPersonalTask, string>(createPersonalTask)
@@ -90,11 +94,14 @@ export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
   function remember() {
     const line = title.trim() + ' ' + duration + ' мин'
     const next = [line,...presets.filter(item => item !== line)].slice(0,6)
-    try {
-      localStorage.setItem(savedKey, JSON.stringify(next))
-      setPresets(next)
-      setHint('Название и длительность сохранены в шаблонах этого устройства.')
-    } catch { setHint('Браузер не разрешил сохранить шаблон.') }
+    save.mutate({field:'preset',value:line},{
+      onSuccess:()=>{
+        setPresets(next)
+        try { localStorage.setItem(savedKey, JSON.stringify(next)) } catch { /* Сохранено в профиле. */ }
+        setHint('Шаблон сохранён в профиле.')
+      },
+      onError:()=>setHint('Не удалось сохранить шаблон. Попробуй ещё раз.')
+    })
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -203,7 +210,7 @@ export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
             <TaskAssigneeField value={firstParticipant} setValue={setFirstParticipant} memberId={profile.id} together />
           )}
           <TaskDurationField fieldClass={field} value={duration} onChange={setDuration} together={assignment === 'together'} />
-          <Button type="button" variant="ghost" disabled={!title.trim() || !duration || +duration < 1 || +duration > 480} onClick={remember}>Сохранить как шаблон</Button>
+          <Button type="button" variant="ghost" disabled={save.isPending || !title.trim() || !duration || +duration < 1 || +duration > 480} onClick={remember}>Сохранить как шаблон</Button>
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={!canSubmit}>

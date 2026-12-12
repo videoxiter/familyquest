@@ -1,3 +1,4 @@
+import { usePreferences } from '../lib/preferences'
 import { FamilySavings } from '../components/FamilySavings'
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
@@ -37,7 +38,8 @@ type Award = { title: string; coins: number; xp: number; key: number }
 
 export default function Today({ expedition = false }: { expedition?: boolean }) {
   const me = useOutletContext<Profile>()
-  const mode = expedition ? 'forest' : readMode(me.id)
+  const preferences = usePreferences(me.id)
+  const mode = expedition ? 'forest' : preferences.data?.home ?? readMode(me.id)
   const today = useToday()
   const teams = useTogetherTasks()
   const camp = useCamp(me.id)

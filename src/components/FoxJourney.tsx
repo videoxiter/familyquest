@@ -1,3 +1,4 @@
+import { usePreferenceChange, usePreferences } from '../lib/preferences'
 import { useState } from 'react'
 import { ROUTE_THEMES, type RouteTheme } from '../lib/routeThemes'
 import { Button } from './ui'
@@ -25,11 +26,17 @@ const chapters = [
   { target: 24, code: [2,1,2,0,1] }
 ]
 
-export function FoxJourney({ theme, done, saveKey }: { theme: RouteTheme; done: number; saveKey: string }) {
+export function FoxJourney({ theme, done, saveKey, memberId, month }: { memberId:string; month:string; theme: RouteTheme; done: number; saveKey: string }) {
   const story = stories[theme]
-  const [stars, setStars] = useState<number>(() => {
+  const prefs = usePreferences(memberId)
+  const save = usePreferenceChange(memberId)
+  const key = month+':'+theme
+  const [stored, setStars] = useState<number>(() => {
     try { return Number(localStorage.getItem(saveKey)) & 7 } catch { return 0 }
   })
+  const remote = prefs.data?.stars?.[key] ?? 0
+  const stars = stored | remote
+  const sync = (bits:number) => save.mutate({field:'stars:'+key,value:String(bits)})
   const [selected, select] = useState<number>()
   const [step, setStep] = useState(0)
   const [miss, setMiss] = useState(false)
@@ -45,6 +52,7 @@ export function FoxJourney({ theme, done, saveKey }: { theme: RouteTheme; done: 
     setMiss(false)
   }
   function tap(piece: number) {
+    select(current)
     setMiss(piece !== code[step])
     if (piece !== code[step]) return
     setStep(step + 1)
@@ -56,6 +64,7 @@ export function FoxJourney({ theme, done, saveKey }: { theme: RouteTheme; done: 
         localStorage.setItem(saveKey, String(next))
       } catch { setTemporary(true) }
       setStars(next)
+      sync(next)
     }
   }
   return <details className="fox-story">
@@ -87,7 +96,9 @@ export function FoxJourney({ theme, done, saveKey }: { theme: RouteTheme; done: 
         <p role="status">{miss ? 'Попробуй ещё раз. ' : ''}Шаг {step+1} из {code.length} · {story.pieces[code[step]]}</p>
       </>}
       {stars === 7 && !won && <p className="text-amber-200">{story.ending}</p>}
-      <p className="text-xs text-mist-300">{temporary ? 'Не удалось сохранить звёзды на устройстве.' : 'Звёзды сохраняются для твоего профиля на этом устройстве до смены месяца. Игра не расходует угощения и монеты.'}</p>
+      {stored!==0 && (stored & remote)!==stored && !save.isPending && <Button variant="soft" onClick={()=>sync(stars)}>Сохранить звёзды в профиле</Button>}
+      {(save.isError || temporary && (stored & remote)!==stored) && <p role="alert">Звёзды пока не синхронизированы.</p>}
+      <p className="text-xs text-mist-300">Звёзды сохраняются в профиле на текущий месяц. Игра не расходует угощения и монеты.</p>
     </div>
   </details>
 }

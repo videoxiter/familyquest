@@ -88,6 +88,7 @@ async function applyAll() {
     await apply('0041_family_board.sql')
     await apply('0042_family_goals.sql')
     await apply('0043_family_pulse.sql')
+    await apply('0044_family_mail.sql')
     return
   }
 
@@ -1607,6 +1608,37 @@ try {
       .reduce((n,k)=>n+k.tasks,0)===childPulse.daily.slice(0,7).reduce((n,d)=>n+d.done,0))
   check('две недели, благодарности и личный вклад',highlights.length===2 && highlights[0].thanks>0
     && highlights[0].done>=highlights[0].mine && highlights[0].start>highlights[1].start)
+  const mailbox = async () => (await one('select public.my_mail() x')).x
+  const prefs = async () => (await one('select public.my_preferences() x')).x
+  const setPref = 'select public.save_preference($1,$2)'
+  const letters = await one('select gen_random_uuid() a,gen_random_uuid() b')
+  const sendMail = "select public.send_letter($1,$2,'sun','Привет!',(public.my_mail()->>'today')::date+$3::int)"
+  await one(sendMail,[letters.a,MAMA,0])
+  await one(sendMail,[letters.a,MAMA,0])
+  await one(sendMail,[letters.b,MAMA,1])
+  check('письма без дублей, себе отправлять нельзя',(await mailbox()).letters.length===2
+    && await denied(sendMail,[letters.a,ALYOSHA,0],'Недоступный'))
+  await one(setPref,['tint','mint'])
+  await one(setPref,['home','fox'])
+  const starKey = (await mailbox()).today.slice(0,7)+'-01:winter'
+  for (const mask of [1,2,1]) await one(setPref,['stars:'+starKey,String(mask)])
+  for (let i=0;i<8;i++) await one(setPref,['preset','Шаблон '+i])
+  const personal = await prefs()
+  check('настройки, объединение звёзд и шесть шаблонов',personal.tint==='mint' && personal.home==='fox'
+    && personal.stars[starKey]===3 && personal.presets.length===6 && personal.presets[0]==='Шаблон 7')
+  await asUser(PAPA_USER)
+  const unpack = 'select public.open_letter($1)'
+  check('администратор не читает чужую почту и настройки',!(await mailbox()).letters.length && !(await prefs()).home
+    && await denied(unpack,[letters.a],'недоступна') && await denied('select * from public.family_letters',[],'permission denied'))
+  await asUser(mamaUser)
+  check('тексты закрыты до распаковки, дату обойти нельзя',(await mailbox()).letters.every(l=>l.message===null)
+    && (await prefs()).mail===1 && await denied(unpack,[letters.b],'недоступна'))
+  await one(unpack,[letters.a])
+  await one(unpack,[letters.a])
+  check('адресат получает сообщение и счётчик обновлён',(await mailbox()).letters.find(l=>l.id===letters.a).message==='Привет!'
+    && (await prefs()).mail===0)
+  await asUser(ALYOSHA_USER)
+  check('отправитель видит открытие',(await mailbox()).letters.find(l=>l.id===letters.a).opened)
   await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────

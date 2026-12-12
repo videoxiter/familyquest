@@ -139,7 +139,7 @@ export function Companion({ theme }: { theme: RouteTheme }) {
       <p className="mb-2">Угощения, которые съела Искра, считаются за всё время для всей семьи.</p>
       {milestones.map(([target,label]) => <p key={target}>{fed >= target ? '✓ Открыто' : 'Осталось ' + (target-fed)} · {label}</p>)}
     </details>
-    {month && <FoxJourney key={saveKey} saveKey={saveKey} done={month.done} theme={theme} />}
+    {month && <FoxJourney memberId={me.id} month={month.start} key={saveKey} saveKey={saveKey} done={month.done} theme={theme} />}
     {feed.isError && <p role="alert">{prettyError(feed.error)}</p>}
   </Card>
 }

@@ -14,11 +14,21 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Выбери «Семья» → «Активность и медали». Нажми на день графика или пролистай медали семьи за восемь недель.</p>
+          <p className="text-sm text-mist-300">В разделе «Семья» открой «Почта» → «Написать». Выбери получателя, упаковку и пожелание. Можно указать дату открытия. Для чтения нажми «Распаковать» во входящих.</p>
           <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Личный сюрприз</h2>
+          <p>Получатель увидит коробку сразу. Текст станет доступен после распаковки в назначенный день. Монеты не тратятся, а в отправленных видна дата открытия.</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/mail">Семейная почта</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Один профиль на разных устройствах</h2>
+          <p>В настройках выбери цвет и главную страницу. Прежний вид можно перенести кнопкой «Сохранить текущий вид». Старые шаблоны сохрани повторно. Для прежних звёзд нажми «Сохранить звёзды в профиле» в приключении Искры.</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/settings">Настроить оформление</Link>
+        </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Ваши успехи и планы</h2>
           <p>Переключай дела и монеты за 7 или 30 дней. В календаре раскрой «Нагрузка семьи», чтобы сравнить плановые минуты за день или неделю.</p>
@@ -31,7 +41,7 @@ export default function WhatsNew() {
         </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Искра растёт вместе с семьёй</h2>
-          <p>Покорми Искру и нажми на шкалу под лисёнком. За 15 съеденных угощений появится рюкзак, за 25 — фонарь, за 40 — корона. Награды останутся у семьи в следующем месяце. Звёзды приключения сохраняются на этом устройстве в твоём профиле на текущий месяц.</p>
+          <p>Покорми Искру и нажми на шкалу под лисёнком. За 15 съеденных угощений появится рюкзак, за 25 — фонарь, за 40 — корона. Награды останутся у семьи в следующем месяце. Звёзды приключения сохраняются в твоём профиле на текущий месяц.</p>
           <Link className="inline-flex min-h-11 items-center text-accent" to="/expedition">К Искре и приключению</Link>
         </Card>
         <Card className="camp-panel space-y-3">

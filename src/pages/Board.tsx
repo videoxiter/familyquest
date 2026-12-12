@@ -1,3 +1,4 @@
+import { usePreferences } from '../lib/preferences'
 import { useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -61,6 +62,7 @@ function BoardForm({ kind }: { kind: Kind }) {
 
 export default function Board() {
   const me = useOutletContext<Profile>()
+  const mail = usePreferences(me.id).data?.mail
   const [kind, select] = useState<Kind>('shopping')
   const board = useQuery({ queryKey: ['family-board', me.family.id], queryFn: () => rpc<Item[]>('family_board'), refetchInterval: 10000 })
   const change = useAction(({ id, action, choice }: { id: string; action: string; choice?: number }) =>
@@ -69,6 +71,7 @@ export default function Board() {
   return <div className="space-y-4">
     <h1 className="text-2xl font-bold">Семья</h1>
     <nav className="family-links">
+      <Link to="/mail">Почта{mail?' · '+mail:''}</Link>
       <Link to="/pulse">Активность и медали</Link>
       <Link to="/goals">Копилка и итоги</Link>
       <Link to="/calendar">Календарь</Link><Link to="/family">Сравнение</Link><Link to="/feed">Лента</Link>

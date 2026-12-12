@@ -1,0 +1,14 @@
+.mail-art { border-radius:18px; overflow:hidden; background:radial-gradient(at 50% 80%,#ffc871,#b45041); color:#c83952 }
+.mail-art[data-paper=bloom] {background:radial-gradient(at 50% 80%,#ef95ae,#712f5b); color:#ae245c}
+.mail-art[data-paper=night] {background:radial-gradient(at 50% 80%,#555dcc,#192447); color:#4b31ae}
+.mail-art svg {width:100%;height:auto;max-height:160px;display:block}
+.mail-lid {transform-origin:150px 53px}
+.mail-art[data-open=true] .mail-lid {transform:translate(-23px,-26px) rotate(-12deg)}
+.mail-heart {opacity:0}
+.mail-art[data-open=true] .mail-heart {opacity:1;transform:translate(0,-12px)}
+@media(prefers-reduced-motion:no-preference) {
+ .unwrapping [data-open=true] .mail-lid {animation:open-letter .85s both}
+ .unwrapping [data-open=true] .mail-heart {animation:letter-heart .6s .35s both}
+ @keyframes open-letter {0% {transform:none} 20% {transform:rotate(5deg)} 35% {transform:rotate(-5deg)} 70% {transform:translate(-25px,-29px) rotate(-16deg)}}
+ @keyframes letter-heart {from {opacity:0;transform:translateY(25px)}}
+}

@@ -1,3 +1,4 @@
+import { usePreferences, tints } from '../lib/preferences'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useMatch } from 'react-router-dom'
 import clsx from 'clsx'
@@ -21,6 +22,12 @@ export default function Layout() {
   const levelMap = useMatch('/levels')
   const queryClient = useQueryClient()
   const member = profile.data?.id
+  const prefs = usePreferences(member,true).data
+  const palette = tints[prefs?.tint ?? 'blue']
+  useEffect(()=>{
+    if (!member || !prefs?.home) return
+    try { localStorage.setItem('fq:home:'+member,prefs.home) } catch { /* Профиль доступен и без локальной копии. */ }
+  },[member,prefs?.home])
   const date = profile.data?.today
   const [celebrate, setCelebrate] = useState<{ idx: number; name: string } | null>(null)
   const previousLevel = useRef<number | null>(null)
@@ -93,7 +100,7 @@ export default function Layout() {
   ]
 
   return (
-    <div className={clsx('min-h-dvh', (camp || expedition) && 'winter-camp-page')}>
+    <div style={{'--color-accent':palette[1], '--color-accent-soft':palette[2]} as React.CSSProperties} className={clsx('min-h-dvh', (camp || expedition) && 'winter-camp-page')}>
       <header className="safe-top sticky top-0 z-10 border-b border-white/10 bg-ink-950/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3">
           <NavLink
@@ -133,6 +140,7 @@ export default function Layout() {
       <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
         {isAdmin && camp && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
         {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
+        {camp && !!prefs?.mail && <NavLink className="mb-3 block rounded-xl bg-accent-soft p-3 text-accent" to="/mail">✉ Можно открыть · {prefs.mail}</NavLink>}
         <Outlet context={me} />
       </main>
 
