@@ -163,7 +163,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
           <div><p>{dayLabel(me.today)}</p><h1>{mode === 'fox' ? 'Привет, ' + me.display_name + '!' : 'Сегодня'}</h1></div>
           <span>{tasks.filter(t => t.mine && t.status === 'approved').length} выполнено</span>
         </div>}
-        {mode === 'fox' && <Companion />}
+        {mode === 'fox' && <Companion theme={theme} />}
         <nav className="camp-shortcuts" aria-label="Перейти к списку дел">
           <button onClick={() => jumpTo('my-tasks')}>Мои · {mineOpen.length}</button>
           {needsFix.length > 0 && <button onClick={() => jumpTo('fix-tasks')}>Исправить · {needsFix.length}</button>}
@@ -191,7 +191,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
       </div>
       <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
-      {mode !== 'fox' && <Companion />}
+      {mode !== 'fox' && <Companion theme={theme} />}
       {camp.data?.month ? <MonthRoute theme={theme} month={camp.data.month} /> : (
         <Card className="camp-panel space-y-1">
           <h2 className="font-semibold">Маршрут месяца</h2>

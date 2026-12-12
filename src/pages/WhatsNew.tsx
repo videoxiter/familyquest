@@ -9,16 +9,21 @@ import { Card } from '../components/ui'
 export default function WhatsNew() {
   return (
     <section className="space-y-5">
-      <Link to="/today" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться в лагерь</Link>
+      <Link to="/expedition" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться в лагерь</Link>
       <header className="camp-news-hero">
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Нажми «?» вверху любой страницы. В подсказке выбери «Все инструкции и поиск», чтобы найти нужное действие. В настройках можно выбрать один из трёх видов экрана «Сегодня».</p>
+          <p className="text-sm text-mist-300">В лагере раскрой «Приключение месяца» под Искрой. За 3, 12 и 24 ежедневных дела семьи вовремя открываются главы. Повтори узор кнопками под ним. Три звезды откроют финал истории.</p>
           <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Искра растёт вместе с семьёй</h2>
+          <p>Покорми Искру и нажми на шкалу под лисёнком. За 15 съеденных угощений появится рюкзак, за 25 — фонарь, за 40 — корона. Награды останутся у семьи в следующем месяце. Звёзды приключения сохраняются на этом устройстве в твоём профиле на текущий месяц.</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/expedition">К Искре и приключению</Link>
+        </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Общая доска</h2>
           <p>Открой «Семья», чтобы добавить покупки, закрепить записку или выбрать фильм голосованием. В календаре выбери дату для нового дела.</p>
