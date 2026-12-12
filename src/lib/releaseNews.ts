@@ -1,8 +1,7 @@
 import type { RouteTheme } from './routeThemes'
 
 export const RELEASE_NEWS: { id: string; title: string; illustration: string; scene?: RouteTheme } = {
-  id: 'fox-journey',
-  title: 'У Искры новое приключение! Открой три главы в лагере и собери звёзды. За угощения появятся рюкзак, фонарь и корона.',
-  illustration: './art/winter-camp.webp',
-  scene: 'winter',
+  id: 'family-savings',
+  title: 'Общая копилка и итоги недели. Открой «Семья» → «Копилка и итоги», чтобы выбрать общую награду и посмотреть успехи семьи.',
+  illustration: './art/rewards.webp',
 }

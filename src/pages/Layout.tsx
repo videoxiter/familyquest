@@ -123,7 +123,7 @@ export default function Layout() {
             <span aria-hidden="true">⚙</span>
           </NavLink>
           <div className="text-right">
-            <div className="text-sm font-semibold text-accent">{me.coins} 🪙</div>
+            <div className="text-sm font-semibold text-accent">{me.coins} <span aria-label="монет" role="img" className="inline-block size-3 rounded-full border-2 border-amber-500 bg-amber-200" /></div>
             <NavLink to="/progress" className="block rounded text-xs text-mist-300 hover:underline">{me.xp_total} опыта</NavLink>
           </div>
         </div>

@@ -9,16 +9,21 @@ import { Card } from '../components/ui'
 export default function WhatsNew() {
   return (
     <section className="space-y-5">
-      <Link to="/expedition" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться в лагерь</Link>
+      <Link to="/expedition" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться на «Сегодня»</Link>
       <header className="camp-news-hero">
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">В лагере раскрой «Приключение месяца» под Искрой. За 3, 12 и 24 ежедневных дела семьи вовремя открываются главы. Повтори узор кнопками под ним. Три звезды откроют финал истории.</p>
+          <p className="text-sm text-mist-300">В разделе «Семья» открой «Копилка и итоги». Администратор создаёт общую цель. Введи сумму, нажми «Внести» и подтверди списание. Ниже можно сравнить эту неделю с прошлой.</p>
           <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Копим всей семьёй</h2>
+          <p>Пока награда не подтверждена, введи сумму и нажми «Вернуть себе», чтобы вернуть свой вклад. При отмене сбора монеты вернутся всем. После получения награды администратор закрывает цель.</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/goals">Копилка и итоги недели</Link>
+        </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Искра растёт вместе с семьёй</h2>
           <p>Покорми Искру и нажми на шкалу под лисёнком. За 15 съеденных угощений появится рюкзак, за 25 — фонарь, за 40 — корона. Награды останутся у семьи в следующем месяце. Звёзды приключения сохраняются на этом устройстве в твоём профиле на текущий месяц.</p>

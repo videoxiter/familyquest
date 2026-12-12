@@ -1,3 +1,4 @@
+import { FamilySavings } from '../components/FamilySavings'
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import {
@@ -191,6 +192,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
       </div>
       <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
+      {!expedition && <FamilySavings id={me.id} />}
       {mode !== 'fox' && <Companion theme={theme} />}
       {camp.data?.month ? <MonthRoute theme={theme} month={camp.data.month} /> : (
         <Card className="camp-panel space-y-1">

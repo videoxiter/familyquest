@@ -86,6 +86,7 @@ async function applyAll() {
     await apply('0039_monthly_camp_decor.sql')
     await apply('0040_family_adventure.sql')
     await apply('0041_family_board.sql')
+    await apply('0042_family_goals.sql')
     return
   }
 
@@ -1555,6 +1556,44 @@ try {
   await asUser(PAPA_USER)
   await one(changeBoard,[bIds.note,'archive',null])
   check('заметка скрыта после архивации',!(await readBoard()).some(i=>i.id===bIds.note))
+  const savings = async () => (await one('select public.family_savings() x')).x
+  const makeGoal = "select public.start_family_goal($1,'Кино',10)"
+  const moveGoal = 'select public.change_family_goal($1,$2,$3,$4)'
+  const goalIds = await one('select gen_random_uuid() a,gen_random_uuid() b')
+  const beforeSavings = await savings()
+  await one("select public.start_family_goal(gen_random_uuid(),'Дорогая цель',1000000)")
+  const expensive = (await savings()).goal
+  check('нельзя потратить больше баланса',await denied(moveGoal,[expensive.id,0,'give',beforeSavings.balance+1],'not_enough_coins'))
+  await one(moveGoal,[expensive.id,0,'cancel',0])
+  await one(makeGoal,[goalIds.a])
+  await one(moveGoal,[goalIds.a,0,'give',6])
+  check('повтор взноса не списывает монеты',await denied(moveGoal,[goalIds.a,0,'give',6],'изменилась')
+    && (await savings()).balance===beforeSavings.balance-6)
+  check('нет переплаты и преждевременной выдачи',await denied(moveGoal,[goalIds.a,1,'give',5],'остатка')
+    && await denied(moveGoal,[goalIds.a,1,'spend',0],'не собрана'))
+  await asUser(ALYOSHA_USER)
+  const childSavings = await savings()
+  check('ребёнок не создаёт и не отменяет цель, не забирает чужое',
+    await denied(makeGoal,[goalIds.b],'forbidden') && await denied(moveGoal,[goalIds.a,1,'cancel',0],'forbidden')
+    && await denied(moveGoal,[goalIds.a,1,'take',1],'свой взнос'))
+  await one(moveGoal,[goalIds.a,1,'give',4])
+  await one(moveGoal,[goalIds.a,2,'take',1])
+  check('частичный возврат после сбора',(await savings()).goal.mine===3 && (await savings()).goal.saved===9)
+  await asUser(PAPA_USER)
+  await one(moveGoal,[goalIds.a,3,'cancel',0])
+  check('отмена вернула монеты взрослому',(await savings()).balance===beforeSavings.balance)
+  await asUser(ALYOSHA_USER)
+  check('отмена вернула монеты ребёнку',(await savings()).balance===childSavings.balance)
+  await asUser(PAPA_USER)
+  await one(makeGoal,[goalIds.b])
+  await one(moveGoal,[goalIds.b,0,'give',10])
+  await one(moveGoal,[goalIds.b,1,'spend',0])
+  const afterSavings = await savings()
+  check('выдача не списывает повторно, история сохранена',!afterSavings.goal && afterSavings.balance===beforeSavings.balance-10
+    && afterSavings.history.length===3 && await denied(moveGoal,[goalIds.b,2,'cancel',0],'изменилась'))
+  const highlights = (await one('select public.family_highlights() x')).x
+  check('две недели, благодарности и личный вклад',highlights.length===2 && highlights[0].thanks>0
+    && highlights[0].done>=highlights[0].mine && highlights[0].start>highlights[1].start)
   await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────

@@ -13,10 +13,11 @@ import Login from './pages/Login'
 import Progress from './pages/Progress'
 import ProgressHistory from './pages/ProgressHistory'
 import Rewards from './pages/Rewards'
-import RouteAlbum from './pages/RouteAlbum'
 import Settings from './pages/Settings'
 import Today from './pages/Today'
 
+const RouteAlbum = lazy(() => import('./pages/RouteAlbum'))
+const Goals = lazy(() => import('./pages/Goals'))
 const Calendar = lazy(() => import('./pages/Calendar'))
 const HowToPlay = lazy(() => import('./pages/HowToPlay'))
 const WhatsNew = lazy(() => import('./pages/WhatsNew'))
@@ -46,8 +47,9 @@ export default function App() {
         <Route path="/progress" element={<Progress />} />
         <Route path="/progress/history" element={<ProgressHistory />} />
         <Route path="/rewards" element={<Rewards />} />
-        <Route path="/album" element={<RouteAlbum />} />
+        <Route path="/album" element={<Suspense fallback={<Spinner />}><RouteAlbum /></Suspense>} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/goals" element={<Suspense fallback={<Spinner />}><Goals /></Suspense>} />
         <Route path="/board" element={<Suspense fallback={<Spinner />}><Board /></Suspense>} />
         <Route path="/calendar" element={<Suspense fallback={<Spinner />}><Calendar /></Suspense>} />
         <Route path="/feed" element={<Feed />} />
