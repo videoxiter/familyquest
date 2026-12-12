@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { plural } from '../lib/format'
@@ -22,6 +22,72 @@ const tasks = [
 const colors = ['#ff6477','#ffd261','#88ceff','#f2a4ff','#92ffb5']
 const toys = ['шар','звёздочка','кристалл','сердце','снежинка']
 const shapes = ['●','★','◆','♥','❄']
+const reactions = [
+  'В этом шаре отражается мой хвост!',
+  'А я думал, звёзды живут только на небе!',
+  'Смотри, как он ловит свет гирлянды!',
+  'Вот теперь и в лесу стало теплее!',
+  'Ура! Снежинка, которая не растает!',
+]
+
+function progressHint(s:Season, completed:number) {
+  const doors = 12-s.opened.length
+  const jobs = 3-completed
+  const left = []
+  if (doors>0) left.push(doors+' '+plural(doors,'окошко','окошка','окошек'))
+  if (jobs>0) left.push(jobs+' '+plural(jobs,'задание','задания','заданий'))
+  if (!left.length) return 'Получилось! Я уже положил открытку в альбом.'
+  const available = s.day-s.opened.length
+  const tip = doors>0 && available>0 ? 'Выбери подарок в календаре.'
+    : jobs>0 ? 'Выбери дело в разделе «Праздник вдвоём».'
+    : 'Следующий подарок откроется завтра.'
+  return 'До открытки ещё '+left.join(' и ')+'. '+tip
+}
+
+function Present({day,opened,busy,error,hint,won,unwrap,close}:{
+  day:number; opened:boolean; busy:boolean; error:boolean; hint:string; won:boolean
+  unwrap:()=>void; close:()=>void
+}) {
+  const dialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    const el=dialog.current!
+    el.showModal()
+    return ()=>el.close()
+  },[])
+  const toy=(day-1)%5
+  return <dialog ref={dialog} className="winter-present" aria-labelledby="gift-title"
+    onCancel={event=>{event.preventDefault(); if (!busy) close()}}>
+    <h2 id="gift-title" className="text-xl font-bold text-amber-100">Подарок за {day} декабря</h2>
+    <div className="winter-stage" data-open={opened} aria-hidden="true">
+      <Fox festive fed={0}/>
+      <svg viewBox="0 0 160 148">
+        <ellipse cx="80" cy="134" rx="66" ry="8" fill="#081529"/>
+        {opened && <g className="winter-prize">
+          <circle cx="80" cy="43" r="31" fill={colors[toy]} stroke="#fff4cc" strokeWidth="3"/>
+          <text x="80" y="55" fontSize="36" textAnchor="middle" fill="#4a2142">{shapes[toy]}</text>
+        </g>}
+        <rect x="28" y="81" width="104" height="52" rx="7" fill="#cc3555"/>
+        <path fill="#ffcf72" d="M70 81h20v52H70z"/>
+        <g className="winter-lid">
+          <path d="M80 71C6 22 50 14 80 71C104 13 154 30 80 71" fill="none" stroke="#ffe296" strokeWidth="8"/>
+          <rect x="21" y="66" width="118" height="23" rx="5" fill="#ff5c69"/>
+          <path fill="#ffe296" d="M69 66h22v23H69z"/>
+        </g>
+      </svg>
+    </div>
+    <div role="status" className="space-y-2">
+      {opened ? <>
+        <p className="font-semibold text-amber-100">На ёлке — {toys[toy]}!</p>
+        <p>Искра: «{reactions[toy]}»</p>
+        <p className="text-sm text-mist-300">{hint}</p>
+      </> : <p>{busy?'Искра развязывает бант…':'Искра: «Я придержу коробку, а ты потяни за ленточку!»'}</p>}
+    </div>
+    {error && !opened && <p role="alert">Не удалось открыть подарок. Проверь связь и попробуй ещё раз.</p>}
+    {!opened && <Button className="w-full" disabled={busy} onClick={unwrap}>Распаковать</Button>}
+    {opened && won && <Link className="block p-3 text-accent" to="/album">Открыть открытку →</Link>}
+    <Button className="w-full" variant="soft" disabled={busy} onClick={close}>{opened?'К календарю':'Оставить на потом'}</Button>
+  </dialog>
+}
 const rows = [2,3,4,4,5,6,7]
 const positions = rows.flatMap((size,row)=>Array.from({length:size},(_,i)=>({
   x:180+(i-(size-1)/2)*(row<3?18:22), y:62+row*21+(i%2)*5
@@ -80,6 +146,7 @@ export default function Winter() {
   const winter=useWinter(id,true)
   const client=useQueryClient()
   const [burst,celebrate]=useState(0)
+  const [present,setPresent]=useState<number|null>(null)
   const action=useMutation({
     mutationFn:({season,item}:{season:number;item:number})=>rpc<Season>('winter_adventure',{p_season:season,p_item:item}),
     onMutate:()=>client.cancelQueries({queryKey:key(id)}),
@@ -95,9 +162,12 @@ export default function Winter() {
   if (!s.day) return <Card>Ёлка возвращается 1 декабря. <Link className="text-accent" to="/album">Открыть альбом</Link></Card>
   const completed=Object.values(s.team).filter(t=>t.count>=2).length
   const won=s.cards.includes(s.season+1)
+  const hint=progressHint(s,completed)
   const mark=(item:number)=>action.mutate({item,season:s.season})
   const last=action.isSuccess && action.variables.item
   return <section className="space-y-4">
+    {present!==null && <Present day={present} opened={s.opened.includes(present)} busy={action.isPending}
+      error={action.isError} hint={hint} won={won} unwrap={()=>mark(present)} close={()=>setPresent(null)}/>}
     <Link to="/today" className="inline-flex min-h-11 items-center text-accent">← Сегодня</Link>
     <div className="grid items-start gap-4 md:grid-cols-2">
       <div className="route-postcard">
@@ -109,20 +179,22 @@ export default function Winter() {
             <h2 className="font-semibold">Цель декабря · открытка {s.season+1}</h2>
             <p>Окошки · {Math.min(12,s.opened.length)} из 12 {s.opened.length>=12?'✓':''}</p>
             <p>Задания · {Math.min(3,completed)} из 3 {completed>=3?'✓':''}</p>
+            <p className="mt-2 text-sm text-amber-100">Искра: «{hint}»</p>
             {won && <Link className="inline-flex min-h-11 items-center text-accent" to="/album">Открытка готова! В альбом →</Link>}
           </div>
         </div>
       </div>
       <Card className="space-y-3">
         <h2 className="text-xl font-bold">Календарь ожидания</h2>
-        <p className="text-sm text-mist-300">Сегодня {s.day} декабря. Нажми на подарок за сегодня или пропущенный день. Игрушка появится на общей ёлке.</p>
+        <p className="text-sm text-mist-300">Сегодня {s.day} декабря. Выбери подарок и нажми «Распаковать». Игрушка появится на общей ёлке.</p>
+        <p className="text-sm text-amber-100">{s.opened.length===31?'Все подарки открыты!':s.day===s.opened.length?'Все доступные подарки открыты. Загляни завтра!':'Можно открыть сегодня · '+(s.day-s.opened.length)}</p>
         <div className="grid grid-cols-6 gap-1">
           {days.map(n=>{
             const open=s.opened.includes(n)
             const ready=n<=s.day && !open
             return <button key={n} className="winter-day" data-ready={ready} data-open={open} aria-current={n===s.day?'date':undefined}
               aria-label={n+' декабря, '+(open?toys[(n-1)%5]:ready?'открыть подарок':'ещё закрыто')}
-              disabled={!ready || action.isPending} onClick={()=>mark(n)}>
+              disabled={!ready || action.isPending} onClick={()=>{action.reset();setPresent(n)}}>
               {n}<span aria-hidden="true" style={{color:colors[(n-1)%5]}}>{open?shapes[(n-1)%5]:ready?'🎁':'·'}</span>
             </button>
           })}
@@ -130,7 +202,7 @@ export default function Winter() {
         <p role="status" className="text-sm text-amber-100">{last && last<=31?'На ёлке — '+toys[(last-1)%5]+'!':'На ветках · '+s.opened.length+' из 31'}</p>
       </Card>
     </div>
-    {action.isError && <p role="alert">Не удалось сохранить отметку. Проверь дату и связь, затем попробуй ещё раз.</p>}
+    {action.isError && action.variables.item>31 && <p role="alert">Не удалось сохранить отметку. Проверь дату и связь, затем попробуй ещё раз.</p>}
     <Card className="space-y-3">
       <h2 className="text-xl font-bold">Праздник вдвоём</h2>
       <p className="text-sm text-mist-300">Сделайте дело вместе. Каждый нажимает «Я участвовал» в своём профиле. Две отметки засчитывают задание семье. Отметку нельзя отменить. Монеты не тратятся.</p>
@@ -141,6 +213,10 @@ export default function Winter() {
             <p className="text-sm text-mist-300" aria-live="polite">{t?.count>=2?'✓ Выполнено вместе':t?'Ждём второго участника':'Нужны двое'} · {t?.count??0}</p>
           </div>
           {t?.mine?<span className={last===32+i ? "text-accent winter-cheer" : "text-accent"}>{last===32+i && '🎉 '}Твоя отметка есть ✓</span>:<Button disabled={action.isPending} onClick={()=>mark(32+i)}>Я участвовал</Button>}
+          {last===32+i && <div role="status" className="winter-reply">
+            <Fox festive fed={0}/>
+            <p>{t?.count>=2?'Искра: «Вместе справились! '+hint+'»':'Искра: «Лапу даю! Теперь попроси напарника отметить участие в своём профиле.»'}</p>
+          </div>}
         </div>
       })}
     </Card>

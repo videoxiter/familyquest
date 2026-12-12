@@ -17,3 +17,25 @@
 @keyframes winter-fall {to {transform:translate(12px,280px)}}
 @keyframes winter-glow {from {opacity:.42} to {filter:drop-shadow(0 0 4px #ffdb76)}}
 @keyframes winter-gift {65%,100% {transform:none} 75% {transform:translateY(-3px) rotate(-12deg)} 85% {transform:rotate(12deg)}}
+.winter-present {
+  margin:auto; width:min(24rem,92vw); max-height:90dvh; padding:1.2rem;
+  color:#fff; border:1px solid #53698d; border-radius:24px;
+  background:radial-gradient(circle at 65% 30%,#285567,#121e38 58%);
+  text-align:center; overscroll-behavior:contain;
+}
+.winter-present::backdrop {background:#030b1ad9}
+.winter-present > * + * {margin-top:12px}
+.winter-stage {display:flex;align-items:end;justify-content:center}
+.winter-stage svg {width:50%;height:auto}
+.winter-stage .fox {width:46%;height:auto;transform-origin:bottom}
+.winter-stage[data-open=true] .winter-lid {opacity:0}
+.winter-reply {display:flex;align-items:center;gap:12px;flex-basis:100%;border-radius:16px;background:#19354b;padding:12px;font-size:14px}
+.winter-reply .fox {width:56px;height:auto;flex:none;transform-origin:bottom}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .winter-stage[data-open=true] .winter-lid {animation:lift-lid .5s ease-out both}
+  :root:not([data-motion=off]) .winter-prize {animation:pop-prize .6s .14s both}
+  :root:not([data-motion=off]) :is(.winter-stage[data-open=true],.winter-reply) .fox {animation:fox-celebrates .7s ease-out}
+}
+@keyframes lift-lid {from{opacity:1}to{opacity:0;transform:translate(24px,-70px) rotate(12deg)}}
+@keyframes pop-prize {0%{opacity:0;transform:translateY(50px)}65%{opacity:1;transform:translateY(-7px)}100%{transform:none}}
+@keyframes fox-celebrates {30%{transform:translateY(-12px) rotate(-8deg)}60%{transform:scale(1.05,.95)}80%{transform:rotate(5deg)}}

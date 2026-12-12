@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240">
+<defs>
+ <radialGradient id="night"><stop stop-color="#327988"/><stop offset="1" stop-color="#131936"/></radialGradient>
+ <path id="spark" d="M0-15Q1 0 13 0Q1 0 0 15Q-1 0-13 0Q-1 0 0-15" fill="#fff5c3"/>
+</defs>
+<rect width="360" height="240" fill="url(#night)"/>
+<path fill="#d2edff" d="M0 193Q80 171 170 193T360 184V240H0Z"/>
+<ellipse cx="176" cy="210" rx="113" ry="12" fill="#94bfd4"/>
+<use href="#spark" x="48" y="115"/><use href="#spark" x="284" y="44"/><use href="#spark" x="251" y="102"/><use href="#spark" x="103" y="45"/>
+<g transform="translate(181 78)">
+<circle r="49" fill="#ffa647" opacity=".14"/>
+<path d="M0-42L12-15 43-12 20 9 26 40 0 25-26 40-20 9-43-12-12-15Z" fill="#ffc354" stroke="#fff1b1" stroke-width="5"/>
+<path d="M-9 10Q0 20 9 10" fill="none" stroke="#78313c" stroke-width="4" stroke-linecap="round"/>
+<circle cx="-13" r="4" fill="#46233f"/><circle cx="13" r="4" fill="#46233f"/>
+</g>
+<rect x="106" y="133" width="147" height="77" rx="10" fill="#e43855"/>
+<path fill="#ffdc7e" d="M163 133h33v77h-33z"/>
+<g transform="translate(261 143) rotate(32)">
+<path d="M0 0C-72-60-43-77 0 0C34-69 76-61 0 0" fill="none" stroke="#ffdf95" stroke-width="9"/>
+<rect x="-72" width="144" height="29" rx="6" fill="#ff6972"/>
+<path fill="#ffe395" d="M-16 0h32v29h-32z"/>
+</g>
+</svg>
