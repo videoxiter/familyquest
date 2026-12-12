@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { prettyError, rpc } from '../lib/api'
 import { useAction, useCamp, useCompanion } from '../lib/queries'
 import type { Profile } from '../lib/types'
@@ -55,7 +55,7 @@ export function Sky({ theme }: { theme: RouteTheme }) {
   </span>
 }
 
-export function Fox({ fed, festive = false }: { fed: number; festive?: boolean }) {
+export function Fox({ fed, festive = false, sleeping = false }: { fed: number; festive?: boolean; sleeping?:boolean }) {
   return <svg viewBox="0 0 160 134" className="fox" aria-hidden="true">
     <ellipse cx="81" cy="122" rx="68" ry="8" fill="#081529" opacity=".6"/>
     <g className="fox-tail">
@@ -72,9 +72,9 @@ export function Fox({ fed, festive = false }: { fed: number; festive?: boolean }
       <path d="M26 48Q13 17 20 5Q39 8 54 25Q73 19 91 25Q107 8 124 5Q129 20 118 48L128 64Q112 90 72 92Q31 90 16 64Z" fill="#ff9139"/>
       <path d="M31 39L25 14L47 29M97 29L119 14L113 39" fill="#723348"/>
       <path d="M16 62Q48 55 72 74Q96 55 128 62Q105 93 72 93Q39 90 16 62" fill="#fff3d8"/>
-      <g fill="#2c1b2b"><ellipse cx="48" cy="54" rx="5" ry="7"/><ellipse cx="96" cy="54" rx="5" ry="7"/>
+      <g fill="#2c1b2b">{sleeping ? <path d="M40 56Q48 62 56 56M88 56Q96 62 104 56" fill="none" stroke="#36283a" strokeWidth="4" strokeLinecap="round"/> : <><ellipse cx="48" cy="54" rx="5" ry="7"/><ellipse cx="96" cy="54" rx="5" ry="7"/></>}
         <path d="M64 70Q72 66 80 70Q76 80 72 79Q68 79 64 70"/></g>
-      <g fill="white"><circle cx="49" cy="51" r="2"/><circle cx="97" cy="51" r="2"/></g>
+      {!sleeping && <g fill="white"><circle cx="49" cy="51" r="2"/><circle cx="97" cy="51" r="2"/></g>}
       {festive && <g>
         <path d="M37 33Q66 -18 109 15L128 32Q110 23 98 27L102 34Z" fill="#db3149"/>
         <path d="M39 32Q73 22 101 32" stroke="#fff9e9" strokeWidth="10" strokeLinecap="round"/>
@@ -137,6 +137,7 @@ export function Companion({ theme }: { theme: RouteTheme }) {
     <div role="status" className="text-sm text-amber-200">{happy && 'Новое угощение за дело! Искра радуется.'}</div>
     {data.received > 0 && <p key={data.received} className="thanks-heart text-sm text-rose-200">♥ Благодарностей в ленте · {data.received}</p>}
     <p className="mt-2 text-xs text-mist-300">Одно одобренное дело даёт семье одно угощение. Нажми на Искру, чтобы поиграть.</p>
+    <Link to="/den" className="mt-2 inline-flex min-h-11 items-center font-semibold text-amber-100">🏡 Зайти в домик Искры →</Link>
     <details className="fox-growth">
       <summary>{next ? next[1] + ' · ' + fed + ' из ' + next[0] + ' угощений' : 'Все 7 наград открыты'}
         <span aria-hidden="true"><i style={{width: (next ? fed / next[0] * 100 : 100) + '%'}} /></span>

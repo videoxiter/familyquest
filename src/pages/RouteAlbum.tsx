@@ -18,6 +18,7 @@ export default function RouteAlbum() {
         <h1 className="text-2xl font-bold">Альбом открыток</h1>
         <p className="max-w-prose text-sm text-mist-300">Открытка за маршрут появляется после окончания месяца, когда за этот месяц вовремя закрыто не меньше 45 ежедневных дел.</p>
       </header>
+      <Link to="/den" className="inline-flex min-h-11 items-center text-accent">Домик Искры и семейная летопись →</Link>
       <WinterCards id={id} />
       {album.isLoading && <div className="py-5"><Spinner /></div>}
       {album.isError && <Card>

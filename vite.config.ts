@@ -19,6 +19,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
+          query: ['@tanstack/react-query'],
           supabase: ['@supabase/supabase-js'],
         },
       },

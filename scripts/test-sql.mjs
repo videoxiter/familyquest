@@ -93,6 +93,7 @@ async function applyAll() {
     await apply('0046_winter_adventure.sql')
     await apply('0047_winter_festival.sql')
     await apply('0048_winter_wish_author.sql')
+    await apply('0049_fox_house.sql')
     return
   }
 
@@ -1743,6 +1744,33 @@ try {
   await festivalDate('2027-12-01')
   check('награда и письма сохраняются, ёлка новая',(await fest()).revision===0 && (await fest()).medals.includes(2027)
     && (await fest()).letters[0].year===2026)
+  await db.query('reset role')
+  await asUser(ALYOSHA_USER)
+  await db.query('set role authenticated')
+  const roomSQL='select public.fox_house($1,$2,$3,$4,$5,$6,$7,$8) room'
+  const roomArgs=(action='read',revision=null,item=null,x=null,y=null,fed=null,treat=null,before=null)=>[action,revision,item,x,y,fed,treat,before]
+  const house=async(...args)=>(await one(roomSQL,roomArgs(...args))).room
+  const baseRoom=await house()
+  check('стартовая мебель и общий счётчик',baseRoom.items[1][0]===22 && baseRoom.fed===(await companion()).fed)
+  check('мебель нельзя вынести за пределы комнаты',await denied(roomSQL,roomArgs('move',0,1,0,45),'место'))
+  check('нет доступа к закрытой мебели',await denied(roomSQL,roomArgs('move',0,8,50,45),'закрыт'))
+  check('прямой доступ закрыт',await denied('select * from public.fox_room',[],'permission')
+    && await denied('select * from public.fox_memories',[],'permission'))
+  await house('move',0,1,79,64)
+  await asUser(PAPA_USER)
+  check('домик общий, старая версия отклоняется',(await house()).items[1][0]===79
+    && await denied(roomSQL,roomArgs('store',0,1),'изменился'))
+  const photo=await house('photo',1)
+  check('снимок сохраняется один раз в день',photo.taken && photo.photos.length===1
+    && await denied(roomSQL,roomArgs('photo',2),'уже есть'))
+  const stored=await house('store',2,1)
+  check('мебель убрана, снимок не изменён',!stored.items[1] && stored.photos[0].items[1][0]===79)
+  check('листать снимки без дублей',!(await house('read',null,null,null,null,null,null,photo.date)).photos.length)
+  check('устаревшее кормление отклонено',await denied(roomSQL,roomArgs('feed',3,null,null,null,baseRoom.fed+1,'bun'),'покормили'))
+  check('нельзя выдать неизвестное угощение',await denied(roomSQL,roomArgs('feed',3,null,null,null,baseRoom.fed,'test'),'угощение'))
+  const afterFood=await house('feed',3,null,null,null,baseRoom.fed,'apple')
+  check('одно кормление из общего запаса',afterFood.fed===baseRoom.fed+1 && afterFood.food===baseRoom.food-1
+    && (await companion()).fed===afterFood.fed)
   await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
