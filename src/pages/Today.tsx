@@ -7,7 +7,9 @@ import {
   prettyError,
   type CompleteResult,
 } from '../lib/api'
-import { chooseCampTasks, type TeamAction } from '../lib/campChoices'
+import { FocusTask } from '../components/FocusTask'
+import { Companion } from '../components/Adventure'
+import { chooseCampTasks, isSoloAvailable, type TeamAction } from '../lib/campChoices'
 import { dayLabel, deadlineHint, timeOf } from '../lib/format'
 import { playFeedback, playSound } from '../lib/audio'
 import { useAction, useCamp, useCancelPermission, useHelpBoard, useLevelStyle, usePlannedTasks, useRewards, useRouteBallot, useToday, useTogetherTasks } from '../lib/queries'
@@ -164,6 +166,10 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
             requestAnimationFrame(() => jumpTo('task-lists'))
           }}>+ Дело</button>}
         </nav>
+        <div className="grid grid-cols-2 gap-2">
+          <FocusTask key={me.id} tasks={tasks.filter(task => isSoloAvailable(task, me.today))} />
+          <Link className="flex min-h-11 items-center justify-center rounded-xl bg-white/10 text-sm" to="/calendar">Календарь семьи</Link>
+        </div>
         {canSetReward && <CampReview profile={me} />}
         <CampTaskChoices {...choices} minutes={minutes} onMinutes={setMinutes} profile={me}
           soloState={today.isError ? 'error' : today.isLoading ? 'loading' : 'ready'}
@@ -175,7 +181,8 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
       </div>
       <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
-      {camp.data?.month ? <MonthRoute month={camp.data.month} /> : (
+      <Companion />
+      {camp.data?.month ? <MonthRoute theme={theme} month={camp.data.month} /> : (
         <Card className="camp-panel space-y-1">
           <h2 className="font-semibold">Маршрут месяца</h2>
           <p className="text-sm text-mist-300">{camp.isError ? 'Не удалось загрузить маршрут.' : camp.isLoading ? 'Загружаем маршрут…' : 'Готовим маршрут месяца…'}</p>

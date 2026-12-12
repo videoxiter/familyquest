@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Sky, Trail } from './Adventure'
 import { Link } from 'react-router-dom'
 import { dayLabel, plural } from '../lib/format'
 import { REWARD_PERIODS } from '../lib/rewardPeriods'
@@ -21,6 +22,7 @@ export function RouteArt({ theme, hero = false, entrance = false, showTitle = tr
         <img src={art.image} alt="" width="960" height="640" loading={hero ? 'eager' : 'lazy'} fetchPriority={hero ? 'high' : 'auto'} />
         <RouteSceneMotion theme={theme} />
       </span>
+      {hero && <Sky theme={theme} />}
       <span className="route-atmosphere" aria-hidden="true" />
       {style?.camp && <span className="camp-style-lights" aria-hidden="true" />}
       {style?.flag && <span className="camp-scene-flag"><ExpeditionFlag code={style.flag} /></span>}
@@ -36,7 +38,7 @@ export function RouteArt({ theme, hero = false, entrance = false, showTitle = tr
   )
 }
 
-export function MonthRoute({ month }: { month: CampMonth }) {
+export function MonthRoute({ month, theme }: { month: CampMonth; theme: RouteTheme }) {
   const remaining = Math.max(0, month.target - month.done)
   return (
     <Card className="camp-panel space-y-3">
@@ -44,6 +46,7 @@ export function MonthRoute({ month }: { month: CampMonth }) {
         <h2 className="font-semibold">Маршрут месяца</h2>
         <span className="text-xs text-mist-300">{dayLabel(month.start)} — {dayLabel(month.end)}</span>
       </div>
+      <Trail done={month.done} theme={theme} />
       <div role="progressbar" aria-label="Семейные дела для открытки" aria-valuenow={Math.min(month.done, month.target)} aria-valuemax={month.target}>
         <ProgressBar value={month.done} max={month.target} />
       </div>
@@ -62,6 +65,7 @@ export function SavingsGoal({ reward, coins, period }: {
   reward: Reward; coins: number; period?: RewardPeriodProgress
 }) {
   const missing = Math.max(0, reward.price_coins - coins)
+  const percent = reward.price_coins > 0 ? Math.min(100, Math.floor(100 * coins / reward.price_coins)) : 0
   const periodLabel = REWARD_PERIODS.find(item => item.key === reward.period_type)?.label
   let availability = 'Можно выбрать сейчас'
   if (reward.period_type) {
@@ -73,7 +77,14 @@ export function SavingsGoal({ reward, coins, period }: {
 
   return (
     <Card className="camp-panel space-y-3">
-      <h2 className="font-semibold">Коплю на…</h2>
+      <h2 className="font-semibold">Моя копилка</h2>
+      {reward.price_coins > 0 && <div className="piggy" key={coins}>
+        <span className="jar" aria-hidden="true"><i style={{ height: percent + '%' }} /><b>★</b></span>
+        <div><strong className="text-xl">{percent}%</strong>
+          <p>{coins} из {reward.price_coins} монет</p>
+          {missing === 0 && <p className="goal-party">✨ Цель накоплений достигнута!</p>}
+        </div>
+      </div>}
       <div className="flex items-center gap-3">
         <div className="camp-goal-art"><RewardArtwork illustration={reward.illustration} /></div>
         <div className="min-w-0">

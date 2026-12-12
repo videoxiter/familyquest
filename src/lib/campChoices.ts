@@ -23,7 +23,7 @@ function actionRank(task: ChoiceTask) {
   return task.mine ? 1 : 2
 }
 
-function isSoloAvailable(task: ChoiceTask, today: string) {
+export function isSoloAvailable(task: ChoiceTask, today: string) {
   if (task.personal_work_mode === 'together' || !openByDay(task.due_date, today)) return false
   if (task.status === 'rejected') return task.mine
   const usableDeadline = !task.overdue || (task.keep_all_day && task.due_date === today)

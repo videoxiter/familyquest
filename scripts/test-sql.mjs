@@ -84,6 +84,7 @@ async function applyAll() {
     await apply('0037_legacy_task_price_corrections.sql')
     await apply('0038_camp_decor.sql')
     await apply('0039_monthly_camp_decor.sql')
+    await apply('0040_family_adventure.sql')
     return
   }
 
@@ -1501,6 +1502,25 @@ try {
   check('при смене месяца расстановка сохраняется, а бонусы заканчиваются',
     expired.coins===4 && expired.xp===7
     && (await one(boardSql,[currentCampTheme])).b.placements.some(p=>p.item_id===beacon.id && !p.active))
+
+  const event = await one("select id from public.feed where actor_id=$1 and kind='task_done' order by id desc limit 1",[ALYOSHA])
+  await db.query('set role authenticated')
+  check('поблагодарить себя нельзя', await denied('select public.thank_task($1)',[event.id],'forbidden'))
+  await asUser(PAPA_USER)
+  await one('select public.thank_task($1)',[event.id])
+  await one('select public.thank_task($1)',[event.id])
+  const companion = async () => (await one('select public.camp_companion() as pet')).pet
+  const pet = await companion()
+  check('повтор благодарности не дублирует запись',pet.sent.filter(id=>String(id)===String(event.id)).length===1)
+  await one('select public.feed_companion($1)',[pet.fed])
+  await one('select public.feed_companion($1)',[pet.fed])
+  await asUser(ALYOSHA_USER)
+  const shared = await companion()
+  check('угощение общее и повторная отправка безопасна',shared.fed===pet.fed+1 && shared.food===pet.food-1 && shared.received===1)
+  const agenda = (await one('select public.family_week(current_date) as w')).w
+  check('семейная неделя содержит участников и задания без дублей',agenda.members.length>=3 && agenda.tasks.length>0
+    && new Set(agenda.tasks.map(t=>t.day+':'+t.id)).size===agenda.tasks.length)
+  await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

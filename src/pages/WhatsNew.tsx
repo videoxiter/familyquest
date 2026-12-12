@@ -14,11 +14,21 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Под картинкой лагеря выбери имя. Предметы этого участника останутся яркими, остальные потускнеют. Нажми «Все», чтобы вернуть общий вид. Коснись предмета, чтобы увидеть владельца и бонус.</p>
+          <p className="text-sm text-mist-300">В лагере живёт лисёнок Искра. Одобренные дела дают угощения. Нажми «Покормить» или поиграй с ним. Время суток меняется по часам семьи. Открывай точки маршрута за ежедневные дела и следи за накоплениями в копилке.</p>
           <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent hover:underline">Обустроить лагерь</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Одно дело и таймер</h2>
+          <p>На «Сегодня» нажми «Одно дело». Выбери задание, возьми его из очереди и нажми «Начать». Таймер продолжит отсчёт на этом устройстве. После сигнала на экране добавь 5 минут или отметь выполнение.</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/today">Выбрать дело</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Планы и благодарности</h2>
+          <p>В календаре выбери день и имя, чтобы увидеть занятость. В ленте под выполненным делом нажми «Сказать спасибо». За 1, 5 и 20 благодарностей открываются значки.</p>
+          <div className="flex flex-wrap gap-3 text-accent"><Link to="/calendar">Календарь семьи</Link><Link to="/feed">Лента</Link></div>
+        </Card>
         <Card className="camp-panel space-y-3">
           <div className="flex items-center gap-3"><TaskArtwork image="dishes" /><h2 className="text-lg font-semibold">Дело на свободную минуту</h2></div>
           <p className="text-sm text-mist-300">На экране «Сегодня» выбери 5, 15 или 30 минут. В подборку попадут дела с указанной длительностью до этого времени. Нажми «Все», чтобы снять ограничение. Кнопки «Мои» и «Очередь» ведут к полным спискам.</p>

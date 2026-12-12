@@ -1,0 +1,152 @@
+.focus-task {
+  margin: auto;
+  width: min(94vw, 26rem);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid #517481;
+  border-radius: 1.5rem;
+  color: #f0f7ff;
+  text-align: center;
+  background: radial-gradient(circle at 50% 20%, #245063, #102035 68%);
+}
+.focus-task::backdrop { background: #04111ee0; backdrop-filter: blur(7px); }
+.focus-task .task-illustration { width: 7rem; height: 7rem; border-radius: 50%; }
+.focus-task .task-illustration svg { width: 4.5rem; height: 4.5rem; }
+.focus-task button { overflow-wrap: anywhere; }
+.week-days, .trail-path { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .22rem; }
+.week-days button, .trail-path button {
+  display: grid;
+  place-items: center;
+  min-height: 4rem;
+  gap: .18rem;
+  border-radius: .75rem;
+  padding-block: .4rem;
+  font-size: .75rem;
+  background: #182c40;
+  color: #cbe0ed;
+}
+.week-days button strong { font-size: 1rem; }
+.week-days button[aria-pressed=true] { color: #102032; background: #9ce4cf; }
+.trail { border-radius: 1rem; background: linear-gradient(140deg,#18394a,#18322e); padding: .5rem; }
+.trail-path { grid-template-columns: repeat(6,minmax(0,1fr)); align-items: start; position: relative; }
+.trail-path::before { content: ""; position: absolute; inset: 49% 6% auto; border-top: 2px dashed #ffe1a380; }
+.trail-path button { background: transparent; position: relative; }
+.trail-path button:nth-child(even) { margin-top: 1.1rem; }
+.trail-path span {
+  display: grid;
+  place-items: center;
+  width: min(100%, 2.2rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #172635;
+  font-size: 1.05rem;
+  filter: grayscale(1);
+}
+.trail-path button[data-unlocked=true] span { background: #306658; filter: none; }
+.trail-path button[aria-pressed=true] span { outline: 2px solid #ffd28b; box-shadow: 0 0 12px #ffbc6466; }
+.trail p { text-align: center; color: #ffdda3; font-size: .85rem; padding: .35rem; }
+.sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sky[data-phase=dawn] { background: linear-gradient(#ffbd795e, #ffa9621a 70%, transparent); }
+.sky[data-phase=day] { background: radial-gradient(ellipse at 70% 0%, #fff8cc4a, transparent 70%); }
+.sky[data-phase=dusk] { background: linear-gradient(#71367366, #e9762933 50%, #18154b33); }
+.sky[data-phase=night] { background: linear-gradient(#06113d99, #1429514a); }
+.sky:is([data-phase=night],[data-phase=dusk])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 20% 14%, #fff 1px, transparent 2px) 0 0/78px 67px,
+    radial-gradient(circle at 47% 25%, #f9db93 1px, transparent 2px) 0 0/119px 89px;
+  mask-image: linear-gradient(black,transparent 58%);
+}
+.sky .cloud { position: absolute; inset: 0 55% 75% 0; background: radial-gradient(ellipse,#eff9ff2e,transparent 68%); }
+.sky .shuttle { position: absolute; top: 10%; left: 18%; font-size: 1.2rem; }
+.fox-den {
+  flex: none;
+  position: relative;
+  width: 40%;
+  max-width: 10rem;
+  padding: .4rem;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #38637188,transparent 70%);
+}
+.fox-den > span { display: block; }
+.fox { width: 100%; }
+.fox-tail, .fox-head { transform-box: fill-box; transform-origin: bottom center; }
+.fox-house, .fox-ball { position: absolute; font-size: 1.3rem; }
+.fox-house { top: 0; right: 0; }
+.fox-ball { bottom: 4%; left: 4%; }
+.piggy { display: flex; align-items: center; gap: 1rem; color: #ffe0ac; }
+.jar {
+  position: relative;
+  display: block;
+  width: 4rem;
+  height: 4.5rem;
+  border: 3px solid #c1eaffb0;
+  border-radius: 1.1rem 1.1rem .75rem .75rem;
+  background: #42709c44;
+  box-shadow: inset 6px 0 #d9eaff20;
+}
+.jar::before { content: ""; position: absolute; inset: -6px 10% auto; border-top: 6px solid #f4bf72; border-radius: 5px; }
+.jar i { position: absolute; inset: auto 0 0; background: radial-gradient(circle,#ffe38d 35%,#d98a22 54%, transparent 58%) 0 100%/16px 15px; border-radius: .55rem; }
+.jar b {
+  position: absolute;
+  top: 28%;
+  left: 24%;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  color: #854509;
+  border-radius: 50%;
+  border: 2px solid #ffe498;
+  background: linear-gradient(140deg,#ffe183,#e39028);
+  box-shadow: 0 2px 0 #9c5e19;
+}
+.trail-lights {
+  position: absolute;
+  display: flex;
+  gap: .45rem;
+  left: 5%;
+  top: 5%;
+  color: #fff1b3;
+  text-shadow: 0 0 6px #ffbd52, 0 1px 3px #20112a;
+}
+.aurora {
+  position: absolute;
+  inset: -10% 0 60%;
+  background: repeating-linear-gradient(105deg, transparent, #7dffe844 12%, #93a2ff55 18%, transparent 28%);
+  mask-image: linear-gradient(black,transparent);
+}
+[data-route-theme="winter"] .sky[data-phase="night"] + .route-atmosphere::before { opacity: .9; }
+.sky[data-phase="day"] .cloud::before, .sky[data-phase="dawn"] .cloud::before {
+  content: "";
+  position: absolute;
+  inset: -30% 20% 5%;
+  background: radial-gradient(circle, #fff5baaa,transparent 65%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trail-lights i { animation: twinkle 2s infinite alternate; }
+  .aurora { animation: twinkle 6s ease infinite alternate; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fox-tail { animation: wag 2.3s ease-in-out alternate infinite; }
+  .fox-head { animation: nod 3s ease-in-out alternate infinite; }
+  .fox-jump, .thanks-heart, .goal-party { animation: hop .68s ease-out; }
+  .fox-spin { animation: tumble .85s ease-in-out; }
+  .jar b { animation: deposit .8s ease-out; }
+  .sky .cloud { animation: drift 25s ease-in-out infinite alternate; }
+  .sky .shuttle { animation: flyover 22s linear infinite; }
+  .sky::after { animation: twinkle 3s ease-in-out infinite alternate; }
+  .trail-path button[aria-pressed=true] span { animation: hop .55s; }
+  .focus-task[open] { animation: focus-in .24s ease-out; }
+}
+@keyframes focus-in { from { opacity: 0; transform: scale(.94); } }
+@keyframes wag { to { transform: rotate(12deg); } }
+@keyframes nod { to { transform: rotate(-4deg) translateY(2px); } }
+@keyframes hop { 40% { transform: translateY(-12px) scale(1.08); } 75% { transform: translateY(2px); } }
+@keyframes tumble { 50% { transform: translateY(-16px) rotate(180deg); } to { transform: rotate(360deg); } }
+@keyframes deposit { from { opacity: 0; transform: translate(35px,-45px) rotate(-150deg); } 75% { transform: translateY(10px); } }
+@keyframes drift { to { transform: translateX(140%); } }
+@keyframes flyover { from { transform: translate(-35vw,4rem); } 65%,to { transform: translate(95vw,-5rem); } }
+@keyframes twinkle { to { opacity: .35; } }

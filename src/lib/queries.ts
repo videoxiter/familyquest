@@ -64,8 +64,16 @@ export function useAdminPersonalHelp(enabled: boolean) {
   return useQuery({ queryKey: ['admin-personal-help'], queryFn: adminPersonalHelp, enabled, refetchInterval: 25_000 })
 }
 
+export function useCompanion() {
+  return useQuery({
+    queryKey: ['camp-companion'],
+    queryFn: () => rpc<{ fed: number; food: number; received: number; sent: number[] }>('camp_companion'),
+    refetchInterval: 30000,
+  })
+}
+
 export function useFeed() {
-  return useQuery({ queryKey: ['feed'], queryFn: () => familyFeed(40) })
+  return useQuery({ queryKey: ['feed'], queryFn: () => familyFeed(40), refetchInterval: 30000 })
 }
 
 export function useAdminQueue(enabled: boolean) {

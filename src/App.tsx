@@ -3,6 +3,7 @@ import { isConfigured } from './lib/supabase'
 import { useSession } from './session'
 import { Spinner } from './components/ui'
 import { lazy, Suspense } from 'react'
+import Calendar from './pages/Calendar'
 import Feed from './pages/Feed'
 import Family, { FamilyMember } from './pages/Family'
 import Levels from './pages/Levels'
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/album" element={<RouteAlbum />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/calendar" element={<Calendar />} />
         <Route path="/feed" element={<Feed />} />
         <Route path="/family" element={<Family />} />
         <Route path="/family/:login" element={<FamilyMember />} />
