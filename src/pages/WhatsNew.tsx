@@ -14,11 +14,16 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">В разделе «Семья» открой «Копилка и итоги». Администратор создаёт общую цель. Введи сумму, нажми «Внести» и подтверди списание. Ниже можно сравнить эту неделю с прошлой.</p>
+          <p className="text-sm text-mist-300">Выбери «Семья» → «Активность и медали». Нажми на день графика или пролистай медали семьи за восемь недель.</p>
           <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Ваши успехи и планы</h2>
+          <p>Переключай дела и монеты за 7 или 30 дней. В календаре раскрой «Нагрузка семьи», чтобы сравнить плановые минуты за день или неделю.</p>
+          <div className="flex flex-wrap gap-4 text-accent"><Link to="/pulse">Активность и медали</Link><Link to="/calendar">Календарь</Link></div>
+        </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Копим всей семьёй</h2>
           <p>Пока награда не подтверждена, введи сумму и нажми «Вернуть себе», чтобы вернуть свой вклад. При отмене сбора монеты вернутся всем. После получения награды администратор закрывает цель.</p>

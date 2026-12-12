@@ -24,6 +24,43 @@ function move(day: string, count: number) {
   return date.toISOString().slice(0, 10)
 }
 
+function estimate(minutes:number, missing:number) {
+  if (!missing) return minutes + ' мин'
+  return minutes ? minutes + ' мин + без оценки ' + missing : 'время не указано'
+}
+
+function Workload({tasks,members,day}: Week & {day:string}) {
+  const [whole,setWhole] = useState(false)
+  const remaining = tasks.filter(task => (whole || task.day===day) && ['pending','planned','rejected'].includes(task.status))
+  const rows = members.map(person=>{
+    const assigned = remaining.filter(task=>belongs(task,person.id))
+    return {...person, count:assigned.length, missing:assigned.filter(task=>!task.duration_minutes).length,
+      minutes:assigned.reduce((sum,task)=>sum+(task.duration_minutes??0),0)}
+  })
+  const free = remaining.filter(task=>task.team ? !task.participants?.length : !task.assignee_id)
+  const max = Math.max(1,...rows.map(row=>row.minutes))
+  const min = Math.min(...rows.map(row=>row.minutes))
+  const candidates = rows.filter(row=>row.minutes===min)
+  return <details className="rounded-2xl border border-white/10 bg-white/5 px-3 text-sm">
+    <summary className="cursor-pointer py-3 font-semibold">Нагрузка семьи · день и неделя</summary>
+    <div className="space-y-3 pb-3">
+      <div className="flex gap-2">
+        {['За день','За неделю'].map((name,i)=><Button key={name} aria-pressed={whole===Boolean(i)}
+          variant={whole===Boolean(i)?'primary':'soft'} onClick={()=>setWhole(Boolean(i))}>{name}</Button>)}
+      </div>
+      {rows.map(row=><div key={row.id} className="space-y-1">
+        <p className="break-words">{row.name} · дел {row.count} · {estimate(row.minutes,row.missing)}</p>
+        <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full motion-safe:transition-[width]"
+          style={{width:row.minutes*100/max+'%',backgroundColor:row.color||'#65dacf'}} /></div>
+      </div>)}
+      <p>Без исполнителя · {free.length}</p>
+      {rows.some(row=>row.missing>0) ? <p className="text-amber-200">Для точного сравнения укажите время всех назначенных дел.</p> :
+        free.length>0 && candidates.length<rows.length && <p className="break-words text-teal-200">Меньше всего планового времени — {candidates.map(c=>c.name).join(', ')}. Уточните, кто может помочь.</p>}
+      <p className="text-xs text-mist-300">План по открытым делам всей семьи, включая повторы. Совместное дело учитывается у каждого участника до закрытия. Возраст и свободное время не учитываются.</p>
+    </div>
+  </details>
+}
+
 function belongs(entry: Entry, id: string) {
   return entry.team ? entry.participants?.includes(id) : entry.assignee_id === id
 }
@@ -69,13 +106,14 @@ export default function Calendar() {
         <span>{week.data ? visible.filter(task => task.day === date).length : '…'}</span>
       </button>)}
     </div>
+    {week.isSuccess && <Workload tasks={tasks} members={members} day={day} />}
     <div className="camp-owners">
       <button aria-pressed={!member} onClick={() => filter('')}>Все</button>
       {members.map(person => {
         const work = pending.filter(task => belongs(task, person.id))
         return <button key={person.id} aria-pressed={member === person.id} onClick={() => filter(member === person.id ? '' : person.id)}>
           <span className="camp-owner-dot" style={{ backgroundColor: person.color }} />
-          {person.name} · {work.reduce((sum,t) => sum + (t.duration_minutes ?? 0),0)} мин
+          {person.name} · {estimate(work.reduce((sum,t) => sum + (t.duration_minutes ?? 0),0), work.filter(t=>!t.duration_minutes).length)}
         </button>
       })}
     </div>

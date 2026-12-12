@@ -17,6 +17,7 @@ import Settings from './pages/Settings'
 import Today from './pages/Today'
 
 const RouteAlbum = lazy(() => import('./pages/RouteAlbum'))
+const Pulse = lazy(() => import('./pages/Pulse'))
 const Goals = lazy(() => import('./pages/Goals'))
 const Calendar = lazy(() => import('./pages/Calendar'))
 const HowToPlay = lazy(() => import('./pages/HowToPlay'))
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/album" element={<Suspense fallback={<Spinner />}><RouteAlbum /></Suspense>} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/pulse" element={<Suspense fallback={<Spinner />}><Pulse /></Suspense>} />
         <Route path="/goals" element={<Suspense fallback={<Spinner />}><Goals /></Suspense>} />
         <Route path="/board" element={<Suspense fallback={<Spinner />}><Board /></Suspense>} />
         <Route path="/calendar" element={<Suspense fallback={<Spinner />}><Calendar /></Suspense>} />

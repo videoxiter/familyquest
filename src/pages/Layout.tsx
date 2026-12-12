@@ -12,6 +12,7 @@ import { WhatsNewBanner } from '../components/WhatsNewBanner'
 
 export default function Layout() {
   const profile = useProfile()
+  const pulse = useMatch('/pulse')
   const guide = useMatch('/how-to-play')
   const camp = useMatch('/today')
   const expedition = useMatch('/expedition')
@@ -129,7 +130,7 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
+      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
         {isAdmin && camp && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
         {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
         <Outlet context={me} />

@@ -1,0 +1,14 @@
+.pulse-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pulse-days[data-span="30"] {grid-template-columns:repeat(6,minmax(0,1fr))}
+.pulse-days button {height:112px;position:relative;background:#102839;border-radius:10px;overflow:hidden}
+.pulse-days[data-span="30"] button {height:44px}
+.pulse-days button[aria-pressed=true] {outline:2px solid #ffe192;outline-offset:0}
+.pulse-days i {position:absolute;inset:auto 0 0;background:linear-gradient(#48bcb6,#146863);border-radius:8px}
+.pulse-days span {position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:.8rem;background:#0b1a2ed9;border-radius:6px;padding:2px 4px}
+.medal {display:inline-flex;align-items:center;gap:8px;border:1px solid #fcda8240;border-radius:16px;background:linear-gradient(115deg,#49362a,#262638);padding:6px 11px 6px 6px;color:#ffe9b3;font-size:.84rem}
+.medal b {display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(at 38% 30%,#fff5b0,#ffbf55 68%,#af6415);color:#ab253c;font-size:1.15rem;box-shadow:inset 0 0 0 2px #f8ce75}
+@media (prefers-reduced-motion:no-preference) {
+ .medal b {animation:medal-in .55s ease-out}
+ .pulse-days i {transition:height .35s ease}
+ @keyframes medal-in {from {transform:rotate(-25deg) scale(.5);opacity:.2} 70% {transform:rotate(7deg) scale(1.08)}}
+}

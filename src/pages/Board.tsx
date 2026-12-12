@@ -69,6 +69,7 @@ export default function Board() {
   return <div className="space-y-4">
     <h1 className="text-2xl font-bold">Семья</h1>
     <nav className="family-links">
+      <Link to="/pulse">Активность и медали</Link>
       <Link to="/goals">Копилка и итоги</Link>
       <Link to="/calendar">Календарь</Link><Link to="/family">Сравнение</Link><Link to="/feed">Лента</Link>
       <Link to="/reminders">Напоминания</Link>

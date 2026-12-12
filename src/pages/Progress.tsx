@@ -67,6 +67,7 @@ export default function Progress() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Мой прогресс</h1>
+      <Link className="inline-flex min-h-11 items-center text-accent" to="/pulse">Активность и медали →</Link>
       <Card className={frameStyle(me.level.idx)} data-profile-frame={style.data?.selected.frame}>
         <div className="flex items-center gap-3">
           <Avatar emoji={me.emoji} color={me.color} src={me.avatar_url} size="lg" />

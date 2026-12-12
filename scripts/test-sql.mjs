@@ -87,6 +87,7 @@ async function applyAll() {
     await apply('0040_family_adventure.sql')
     await apply('0041_family_board.sql')
     await apply('0042_family_goals.sql')
+    await apply('0043_family_pulse.sql')
     return
   }
 
@@ -1592,6 +1593,18 @@ try {
   check('выдача не списывает повторно, история сохранена',!afterSavings.goal && afterSavings.balance===beforeSavings.balance-10
     && afterSavings.history.length===3 && await denied(moveGoal,[goalIds.b,2,'cancel',0],'изменилась'))
   const highlights = (await one('select public.family_highlights() x')).x
+  const pulse = async () => (await one('select public.family_pulse() x')).x
+  const stats = await pulse()
+  check('восемь недель и 60 дней без пропусков',stats.weeks.length===8 && stats.daily.length===60
+    && new Set(stats.daily.map(d=>d.day)).size===60 && stats.weeks[0].start===highlights[0].start)
+  check('номинация за благодарность, учебные значки других скрыты',
+    stats.weeks[0].members[0].mine && stats.weeks[0].members[0].badges.includes('heart')
+    && !stats.weeks[0].members.some(m=>m.badges.includes('study')))
+  await asUser(ALYOSHA_USER)
+  const childPulse = await pulse()
+  check('учебный значок у получателя, категории совпадают с графиком',
+    childPulse.weeks[0].members[0].badges.includes('study') && childPulse.categories.filter(k=>k.span===7)
+      .reduce((n,k)=>n+k.tasks,0)===childPulse.daily.slice(0,7).reduce((n,d)=>n+d.done,0))
   check('две недели, благодарности и личный вклад',highlights.length===2 && highlights[0].thanks>0
     && highlights[0].done>=highlights[0].mine && highlights[0].start>highlights[1].start)
   await db.query('reset role')

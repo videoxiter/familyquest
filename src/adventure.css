@@ -175,3 +175,11 @@
   @keyframes fox-stars { from {opacity:0; transform:translateY(25px) scale(.6)} 35% {opacity:1} to {opacity:0; transform:translateY(-8px)} }
   @keyframes fox-glow { to { filter:drop-shadow(0 0 7px #ffbd36); } }
 }
+.deposit-coins {display:none}
+@media (prefers-reduced-motion:no-preference) {
+ .deposit-coins {position:absolute;left:45%;display:flex;gap:6px;pointer-events:none}
+ .deposit-coins i {height:15px;width:15px;border-radius:50%;border:2px solid #ed9226;background:#ffe38a;animation:save-coin .85s both}
+ .deposit-coins i:nth-child(2) {animation-delay:.1s}
+ .deposit-coins i:nth-child(3) {animation-delay:.2s}
+ @keyframes save-coin {from{opacity:0;transform:translateY(-46px)} 25%{opacity:1} 80%{opacity:1;transform:translateY(0)} to{opacity:0;transform:scale(.3)}}
+}

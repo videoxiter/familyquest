@@ -96,7 +96,10 @@ export default function Goals() {
               <p className="text-amber-200">{goal.saved} из {coins(goal.target)}</p>
             </div>
           </div>
-          <ProgressBar value={goal.saved} max={goal.target}/>
+          <div className="relative">
+            {notice==='Взнос принят.' && <span className="deposit-coins" aria-hidden="true"><i/><i/><i/></span>}
+            <ProgressBar value={goal.saved} max={goal.target}/>
+          </div>
           <p role="status">{ready?'Собрали! Осталось получить награду всей семьёй.':'Осталось собрать · '+coins(goal.target-goal.saved)}</p>
           <div className="flex flex-wrap gap-x-4 text-sm"><span>Твой вклад · {coins(goal.mine)}</span><span>Баланс · {coins(data.balance)}</span></div>
           {(!ready || goal.mine>0) && <>
@@ -126,6 +129,7 @@ export default function Goals() {
       {action.isError && <p role="alert" className="mt-3 text-amber-200">{prettyError(action.error)}</p>}
     </Card>}
     <Highlights id={me.id} />
+    <Link to="/pulse" className="block rounded-xl bg-teal-300/10 p-4 text-teal-100">Активность и медали →</Link>
     {!!data?.history.length && <details>
       <summary className="cursor-pointer py-3 font-semibold">История целей · последние {data.history.length}</summary>
       {data.history.map(h=><p key={h.closed_at} className="break-words py-2">{new Date(h.closed_at).toLocaleDateString('ru-RU',{timeZone:me.family.timezone})} · {h.title} · {coins(h.saved)} · {h.state==='spent'?'Получено':'Возвращено'}</p>)}
