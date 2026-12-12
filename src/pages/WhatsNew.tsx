@@ -14,11 +14,16 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">В разделе «Семья» открой «Почта» → «Написать». Выбери получателя, упаковку и пожелание. Можно указать дату открытия. Для чтения нажми «Распаковать» во входящих.</p>
+          <p className="text-sm text-mist-300">В настройках открой «Фон и блоки», выбери пейзаж и нажми «Сохранить вид». В режиме «Одно дело» таймер теперь общий для твоих устройств.</p>
           <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <h2 className="font-semibold">Твой экран «Сегодня»</h2>
+          <p>Передвигай блоки стрелками, скрывай ненужное. При своём порядке они выстроятся в одну колонку. Чтобы вернуть обычное расположение, нажми «Сбросить фон и порядок».</p>
+          <Link className="inline-flex min-h-11 items-center text-accent" to="/settings">Настроить главную</Link>
+        </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Личный сюрприз</h2>
           <p>Получатель увидит коробку сразу. Текст станет доступен после распаковки в назначенный день. Монеты не тратятся, а в отправленных видна дата открытия.</p>
@@ -56,7 +61,7 @@ export default function WhatsNew() {
         </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Одно дело и таймер</h2>
-          <p>На «Сегодня» нажми «Одно дело». Выбери задание, возьми его из очереди и нажми «Начать». Таймер продолжит отсчёт на этом устройстве. После сигнала на экране добавь 5 минут или отметь выполнение.</p>
+          <p>На «Сегодня» нажми «Одно дело». Выбери задание, возьми его из очереди и нажми «Начать». Войди с другого устройства в тот же профиль и открой «Сегодня». Подожди до 10 секунд. Если раньше отсчёт был только на устройстве, открой то же дело и нажми «Перенести таймер с устройства». Для управления нужна сеть. После сигнала на экране добавь 5 минут или отметь выполнение.</p>
           <Link className="inline-flex min-h-11 items-center text-accent" to="/today">Выбрать дело</Link>
         </Card>
         <Card className="camp-panel space-y-3">

@@ -1,0 +1,14 @@
+.landscape {width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:no-preference) {
+ .vista-star {animation:vista-blink 3s ease-in-out infinite alternate}
+ .vista-cloud,.vista-waves {animation:vista-drift 15s ease-in-out infinite alternate}
+ .vista-waves {animation-duration:4s}
+ .vista-snow {animation:vista-fall 6s linear infinite}
+ .vista-rise {animation:vista-rise 3s ease-out}
+ .vista-comet {animation:vista-cross 9s infinite}
+ @keyframes vista-drift {to{transform:translateX(42px)}}
+ @keyframes vista-rise {from{transform:translateY(50px)}}
+ @keyframes vista-blink {to{opacity:.18}}
+ @keyframes vista-fall {from{transform:translate(-12px,-38px);opacity:0}50%{opacity:1}to{transform:translate(18px,38px);opacity:0}}
+ @keyframes vista-cross {0%{opacity:0;transform:translate(-90px,-30px)} 12%{opacity:1} 30%,100%{opacity:0;transform:translate(280px,100px)}}
+}

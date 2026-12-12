@@ -1,7 +1,8 @@
 import type { RouteTheme } from './routeThemes'
 
 export const RELEASE_NEWS: { id: string; title: string; illustration: string; scene?: RouteTheme } = {
-  id: 'family-mail',
-  title: 'Сделай сюрприз в «Семья» → «Почта». Подари открытку на сегодня или выбери дату. В настройках появились цвета интерфейса.',
-  illustration: './art/level-style-news.webp',
+  id: 'home-focus',
+  title: 'Шесть живых фонов и свой порядок блоков в настройках. Продолжай таймер с другого устройства.',
+  scene: 'space',
+  illustration: './art/space-route.webp',
 }

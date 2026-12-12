@@ -1,3 +1,5 @@
+import { lazy, Suspense, Fragment } from 'react'
+import { useHomeView } from '../lib/homeView'
 import { usePreferences } from '../lib/preferences'
 import { FamilySavings } from '../components/FamilySavings'
 import { useState } from 'react'
@@ -33,6 +35,8 @@ import { TaskRouting } from '../components/TaskRouting'
 import { TaskReturnActions } from '../components/TaskReturnActions'
 import { TogetherTasks } from '../components/TogetherTasks'
 import { Badge, Button, Card, Empty, ProgressBar, SectionTitle, Skeleton } from '../components/ui'
+
+const Landscape = lazy(()=>import('../components/Landscape').then(module=>({default:module.Landscape})))
 
 type Award = { title: string; coins: number; xp: number; key: number }
 
@@ -146,8 +150,10 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
     }
   }
 
-  return (
-    <div className="camp-layout" data-home={mode}>
+  const home = useHomeView(me.id).data
+  const order = !expedition && home?.blocks.length ? home.blocks : null
+  const blocks = {
+    scene: (
       <div className="camp-scene-slot">
         {expedition ? <>
           <Link to="/today" className="mb-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться на «Сегодня»</Link>
@@ -161,12 +167,14 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
           </Link>
         )}
       </div>
+    ),
+    priority: (
       <div className="camp-priority space-y-3">
         {!expedition && mode !== 'forest' && <div className="day-title">
           <div><p>{dayLabel(me.today)}</p><h1>{mode === 'fox' ? 'Привет, ' + me.display_name + '!' : 'Сегодня'}</h1></div>
           <span>{tasks.filter(t => t.mine && t.status === 'approved').length} выполнено</span>
         </div>}
-        {mode === 'fox' && <Companion theme={theme} />}
+        {!order && mode === 'fox' && <Companion theme={theme} />}
         <nav className="camp-shortcuts" aria-label="Перейти к списку дел">
           <button onClick={() => jumpTo('my-tasks')}>Мои · {mineOpen.length}</button>
           {needsFix.length > 0 && <button onClick={() => jumpTo('fix-tasks')}>Исправить · {needsFix.length}</button>}
@@ -193,9 +201,11 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         </details>
         {flash && <div role="status" className="animate-pop rounded-xl border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent">{flash}</div>}
       </div>
+    ),
+    summary: (
       <aside className="camp-summary space-y-3" aria-label="Прогресс лагеря">
-      {!expedition && <FamilySavings id={me.id} />}
-      {mode !== 'fox' && <Companion theme={theme} />}
+      {!order && !expedition && <FamilySavings id={me.id} />}
+      {!order && mode !== 'fox' && <Companion theme={theme} />}
       {camp.data?.month ? <MonthRoute theme={theme} month={camp.data.month} /> : (
         <Card className="camp-panel space-y-1">
           <h2 className="font-semibold">Маршрут месяца</h2>
@@ -241,6 +251,8 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
       )}
       </aside>
 
+    ),
+    tasks: (
       <div id="task-lists" tabIndex={-1} className="camp-tasks space-y-5 scroll-mt-24">
       {expedition ? <SectionTitle>Дела экспедиции</SectionTitle> : creating ? (
         <PersonalTaskForm profile={me} onClose={() => setCreating(false)} onSaved={(date) => {
@@ -411,6 +423,15 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
 
       {help.data?.enabled && <HelpRequests profile={me} requests={help.data.requests} />}
       </div>
+    ),
+    pet: <Companion theme={theme}/>,
+    bank: <FamilySavings id={me.id}/>,
+  }
+  return (
+    <div className={order?'home-custom':'camp-layout'} data-home={mode}>
+      {!expedition && home?.backdrop && home.backdrop!=='default' &&
+        <Suspense fallback={null}><div className="home-scenery"><Landscape name={home.backdrop}/></div></Suspense>}
+      {(order ?? (['scene','priority','summary','tasks'] as const)).map(key=><Fragment key={key}>{blocks[key]}</Fragment>)}
       <AwardToast award={award} />
     </div>
   )

@@ -3,7 +3,6 @@ import { isConfigured } from './lib/supabase'
 import { useSession } from './session'
 import { Spinner } from './components/ui'
 import { lazy, Suspense } from 'react'
-import Feed from './pages/Feed'
 import Family, { FamilyMember } from './pages/Family'
 import Levels from './pages/Levels'
 import PushHelp from './pages/PushHelp'
@@ -15,6 +14,7 @@ import ProgressHistory from './pages/ProgressHistory'
 import Rewards from './pages/Rewards'
 import Today from './pages/Today'
 
+const Feed = lazy(() => import('./pages/Feed'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Mail = lazy(() => import('./pages/Mail'))
 const RouteAlbum = lazy(() => import('./pages/RouteAlbum'))
@@ -56,7 +56,7 @@ export default function App() {
         <Route path="/goals" element={<Suspense fallback={<Spinner />}><Goals /></Suspense>} />
         <Route path="/board" element={<Suspense fallback={<Spinner />}><Board /></Suspense>} />
         <Route path="/calendar" element={<Suspense fallback={<Spinner />}><Calendar /></Suspense>} />
-        <Route path="/feed" element={<Feed />} />
+        <Route path="/feed" element={<Suspense fallback={<Spinner />}><Feed /></Suspense>} />
         <Route path="/family" element={<Family />} />
         <Route path="/family/:login" element={<FamilyMember />} />
         <Route path="/levels" element={<Levels />} />

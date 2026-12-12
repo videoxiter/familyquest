@@ -333,3 +333,12 @@ textarea {
 @media(prefers-reduced-motion:no-preference) {
   .section-help[open] { animation: pop .22s ease-out; }
 }
+.home-custom {display:flex;flex-direction:column;gap:1rem;max-width:48rem;margin:auto}
+.home-scenery {position:fixed;inset:0;pointer-events:none;z-index:-1;background:#0b1524}
+.home-scenery svg {height:clamp(19rem,50vw,44rem);mask-image:linear-gradient(black 55%,transparent)}
+.home-scenery::after {content:"";position:absolute;inset:0;background:#0712229e}
+.winter-camp-page:has(.home-scenery) {isolation:isolate}
+.winter-camp-page:has(.home-scenery) main {isolation:isolate}
+.winter-camp-page:has(.home-scenery) .camp-priority {background:#0b172b99;border-radius:20px;padding:12px}
+.winter-camp-page:has(.home-scenery) .camp-summary {background:#0b172bbd;border-radius:20px;padding:8px}
+.winter-camp-page:has(.home-scenery) .camp-tasks > section {background:#0b1524ba;border-radius:16px;padding:8px}

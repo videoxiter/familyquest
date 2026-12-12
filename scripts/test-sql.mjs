@@ -89,6 +89,7 @@ async function applyAll() {
     await apply('0042_family_goals.sql')
     await apply('0043_family_pulse.sql')
     await apply('0044_family_mail.sql')
+    await apply('0045_home_focus.sql')
     return
   }
 
@@ -1639,6 +1640,33 @@ try {
     && (await prefs()).mail===0)
   await asUser(ALYOSHA_USER)
   check('отправитель видит открытие',(await mailbox()).letters.find(l=>l.id===letters.a).opened)
+  await db.query('reset role')
+  const focusItem = await one("insert into public.assignments(family_id,assignee_id,title) values($1,$2,'Полить цветы') returning id",[FAMILY,ALYOSHA])
+  await db.query('set role authenticated')
+  const timerSQL = 'select public.change_focus($1,$2,$3,$4) as state'
+  const focusOp = async (version, op, seconds=0) => (await one(timerSQL,[version,focusItem.id,op,seconds])).state
+  const skinSql = 'select public.save_home_view($1,$2)'
+  await one(skinSql,['sea',['bank','priority','tasks']])
+  check('нельзя скрыть обязательные блоки',await denied(skinSql,['sea',['bank']],'Проверь вид'))
+  const imported = await focusOp(0,'import_paused',200)
+  check('перенос паузы и отказ устаревшей команде',imported.timer.paused===200 && imported.revision===1
+    && await denied(timerSQL,[0,focusItem.id,'stop',0],'изменился'))
+  const resumed = await focusOp(1,'resume')
+  const held = await focusOp(2,'pause')
+  const added = await focusOp(3,'extend',300)
+  check('продолжение, пауза и прибавление',resumed.timer.until>resumed.now && held.timer.paused>0
+    && added.timer.paused===held.timer.paused+300)
+  await asUser(PAPA_USER)
+  check('чужой таймер и вид недоступны',!(await one('select public.focus_state() s')).s.timer
+    && (await one('select public.home_view() h')).h.backdrop==='default'
+    && await denied(timerSQL,[0,focusItem.id,'start',60],'недоступно'))
+  await asUser(ALYOSHA_USER)
+  check('остановка сохраняет фон и порядок',!(await focusOp(4,'stop')).timer
+    && (await one('select public.home_view() h')).h.blocks[0]==='bank')
+  await focusOp(5,'start',300)
+  await one('select public.complete_assignment($1)',[focusItem.id])
+  const clearedFocus = (await one('select public.focus_state() s')).s
+  check('после выполнения таймер сбрасывается',!clearedFocus.timer && clearedFocus.revision===7)
   await db.query('reset role')
 
   // ── итог ────────────────────────────────────────────────────────────────
