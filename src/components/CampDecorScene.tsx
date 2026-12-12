@@ -8,7 +8,7 @@ import { ROUTE_THEMES, type RouteTheme } from '../lib/routeThemes'
 import type { Profile } from '../lib/types'
 import { RouteArt } from './Camp'
 import { CampDecorProgress } from './CampDecorProgress'
-import { Avatar, Button } from './ui'
+import { Button } from './ui'
 import '../camp-decor.css'
 
 const spriteOrder: CampDecorCode[] = ['pennant', 'lantern', 'chest', 'tent', 'fire', 'beacon']
@@ -29,9 +29,9 @@ export function CampDecorArt({ code }: { code: CampDecorCode }) {
 
 function MarkerContents({ item }: { item: CampDecorPlacement }) {
   return <>
-    <CampDecorArt code={item.code} />
-    <span className="camp-object-owner" style={{ '--camp-owner-color': item.color } as CSSProperties} aria-hidden="true">
-      <Avatar src={item.avatar_url} emoji={item.emoji} color={item.color} size="sm" />
+    <span className="camp-object-light" data-object={item.code}
+      style={{ '--camp-owner-color': item.color } as CSSProperties} aria-hidden="true">
+      <CampDecorArt code={item.code} />
     </span>
   </>
 }
@@ -61,6 +61,9 @@ export function CampDecorScene({ profile, theme, style }: {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const decorations = decor.data?.placements ?? []
+  const [highlight, setHighlight] = useState<string | null>(null)
+  const owners = new Map(decorations.map(item => [item.owner_id, item]))
+  const focusedOwner = highlight && owners.has(highlight) ? highlight : null
   const selected = decorations.find(item => item.item_id === selectedId)
   const progress = decor.data
   const owned = progress?.inventory ?? []
@@ -80,6 +83,7 @@ export function CampDecorScene({ profile, theme, style }: {
     setError('')
     setNotice('')
     setSelectedId(null)
+    setHighlight(null)
     setPlacing(item)
   }
 
@@ -116,7 +120,7 @@ export function CampDecorScene({ profile, theme, style }: {
       <div className="camp-editor-intro">
         <p className="text-sm font-semibold text-amber-200">Семейная экспедиция</p>
         <h1 className="camp-editor-title">{ROUTE_THEMES[theme].title}</h1>
-        <p className="max-w-prose text-sm text-mist-300">Это общий лагерь семьи. Предметы открываются за опыт, заработанный в этом месяце. Поставь их на картинку, чтобы рядом появилась твоя аватарка. Дела семьи также идут в зачёт открытки месяца.</p>
+        <p className="max-w-prose text-sm text-mist-300">Нажми на предмет, чтобы узнать, чей он и какой бонус даёт.</p>
       </div>
       <div ref={board} className="camp-editor-board" aria-label="Картинка общего лагеря"
         onKeyDown={event => {
@@ -140,10 +144,12 @@ export function CampDecorScene({ profile, theme, style }: {
               }} />}
             {decorations.map(item => (
               <button type="button" className="camp-object-marker" key={item.item_id} style={positionStyle(item)}
+                data-muted={Boolean(focusedOwner && focusedOwner !== item.owner_id)}
                 aria-label={item.title + ' · ' + item.owner_name} aria-pressed={selectedId === item.item_id}
                 disabled={Boolean(placing) || busy} onClick={() => {
                   setError('')
                   setNotice('')
+                  if (focusedOwner !== item.owner_id) setHighlight(null)
                   setSelectedId(selectedId === item.item_id ? null : item.item_id)
                 }}>
                 <MarkerContents item={item} />
@@ -159,7 +165,19 @@ export function CampDecorScene({ profile, theme, style }: {
       </div>
 
       <div className="camp-editor-controls">
-        {progress && <CampDecorProgress progress={progress} />}
+        {!placing && owners.size > 0 && <div className="camp-owners" role="group" aria-label="Подсветить предметы участника">
+          <button type="button" aria-pressed={!focusedOwner} onClick={() => setHighlight(null)}>Все</button>
+          {Array.from(owners.values(), owner => (
+            <button type="button" key={owner.owner_id} aria-pressed={focusedOwner === owner.owner_id}
+              onClick={() => {
+                setSelectedId(null)
+                setHighlight(focusedOwner === owner.owner_id ? null : owner.owner_id)
+              }}>
+              <span className="camp-owner-dot" style={{ backgroundColor: owner.color }} />
+              {owner.owner_name}
+            </button>
+          ))}
+        </div>}
         {placing && (
           <div className="camp-editor-selection">
             <CampDecorArt code={placing.code} />
@@ -169,7 +187,7 @@ export function CampDecorScene({ profile, theme, style }: {
         )}
         {selected && !placing && (
           <div className="camp-editor-selection flex-wrap">
-            <Avatar src={selected.avatar_url} emoji={selected.emoji} color={selected.color} size="sm" />
+            <span className="camp-owner-dot" style={{ backgroundColor: selected.color }} />
             <div className="min-w-0 flex-1">
               <p className="break-words font-semibold">{selected.title}</p>
               <p className="text-xs text-mist-300">{selected.owner_name}</p>
@@ -193,6 +211,7 @@ export function CampDecorScene({ profile, theme, style }: {
           Не удалось загрузить предметы. <button type="button" className="min-h-11 underline" onClick={() => void decor.refetch()}>Повторить</button>
         </p>}
 
+        {progress && <CampDecorProgress progress={progress} />}
         <div className="camp-editor-shelf">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 className="text-lg font-semibold">Мои предметы</h2>
@@ -219,10 +238,11 @@ export function CampDecorScene({ profile, theme, style }: {
                   <CampDecorArt code={item.code} />
                   <span className="min-w-0">
                     <strong className="block break-words text-sm">{item.title}</strong>
+                    <span className="block text-xs text-accent">{onScene ? 'Передвинуть' : 'Поставить'}</span>
                     <span className="text-xs text-mist-300">
                       {item.earned_month && item.earned_at_xp != null
                         ? `${item.earned_at_xp} опыта · ${campMonthName(item.earned_month)}`
-                        : (onScene ? 'На картинке' : 'Можно поставить')}
+                        : 'Из коллекции'}
                     </span>
                   </span>
                 </button>

@@ -66,3 +66,13 @@ test('Совместная карточка предлагает закончи�
   assert.equal(join.action, 'join')
   assert.equal(choices([], otherTasks.slice(2)).together, undefined)
 })
+
+test('Подбор по времени учитывает точную границу и исключает дела без длительности', () => {
+  const tasks = [solo('unknown', { weight: 1 }), solo('fits', { duration_minutes: 15 }), solo('long', { duration_minutes: 16 })]
+  const teams = [team('unknown'), team('long', { duration_minutes: 30 }), team('fits', { duration_minutes: 10 })]
+  const result = chooseCampTasks(tasks, teams, 'me', today, 15)
+  assert.equal(result.quick.id, 'fits')
+  assert.equal(result.ordinary, undefined)
+  assert.equal(result.together.task.id, 'fits')
+  assert.equal(chooseCampTasks(tasks, teams, 'me', today, 5).together, undefined)
+})

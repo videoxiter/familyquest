@@ -290,3 +290,26 @@
   .camp-route span[data-lit="true"] { animation: camp-lantern 420ms ease-out both; }
   .camp-goal-art { animation: camp-goal-reveal 440ms ease-out both; }
 }
+
+.camp-shortcuts, .camp-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.camp-shortcuts button, .camp-time button {
+  min-height: 44px;
+  padding-inline: .55rem;
+  border-radius: .75rem;
+  font-size: .875rem;
+  font-weight: 600;
+  flex: auto;
+}
+.camp-shortcuts button { background: #193544; color: #b7efdb; }
+.camp-time { margin-top: .65rem; background: #091623; border-radius: .75rem; }
+.camp-time button[aria-pressed="true"] { background: #ffda92; color: #222b38; }
+.camp-shortcuts button:hover, .camp-time button:hover { box-shadow: inset 0 0 0 1px #ffda92; }
+@media (prefers-reduced-motion: no-preference) {
+  .camp-choices-list { animation: choices-in .25s ease-out; }
+  .camp-time button { transition: background-color .18s, color .18s; }
+}
+@keyframes choices-in { from { opacity: .4; transform: translateY(6px); } }

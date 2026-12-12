@@ -56,20 +56,79 @@
   filter: drop-shadow(0 2px 3px #030d16ee);
 }
 
-.camp-object-owner {
-  position: absolute;
-  inset: auto -0.15rem -0.14rem auto;
+.camp-object-light {
+  position: relative;
   display: grid;
-  overflow: hidden;
-  width: 1.65rem;
-  height: 1.65rem;
-  place-items: center;
-  border: 2px solid var(--camp-owner-color, #fff1c4);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #fff3cc, 0 1px 5px #030d16;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
 }
-.camp-object-owner > img,
-.camp-object-owner > span { width: 100%; height: 100%; font-size: 0.72rem; }
+.camp-object-light::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 72% 6% 1%;
+  border-radius: 50%;
+  border: 2px solid var(--camp-owner-color);
+  background: #10202ccc;
+  box-shadow: 0 0 0 1px #081625, 0 0 10px 3px var(--camp-owner-color);
+}
+.camp-object-marker[data-muted="true"] { opacity: .36; }
+.camp-object-marker[data-muted="true"]:is(:hover,:focus-visible) { opacity: 1; }
+.camp-owners { display: flex; flex-wrap: wrap; gap: .35rem; }
+.camp-owners button {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .35rem .7rem;
+  border-radius: 2rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.camp-owners button[aria-pressed="true"] { background: #294858; color: #fff1c4; }
+.camp-owner-dot {
+  flex: none;
+  width: .8rem;
+  height: .8rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .camp-object-light[data-object="tent"]::after {
+    content: "";
+    position: absolute;
+    inset: 45% 28% 17%;
+    background: radial-gradient(ellipse at bottom, #ffd377ac, transparent 70%);
+    animation: camp-lamp 3s ease-in-out infinite alternate;
+  }
+  .camp-object-marker { transition: opacity .25s, left .4s, top .4s; }
+  .camp-object-light { animation: camp-land .42s ease-out; }
+  .camp-object-light[data-object="pennant"] .camp-object-art {
+    transform-origin: 50% 90%;
+    animation: camp-breeze 3s ease-in-out infinite alternate;
+  }
+  .camp-object-light:is([data-object="fire"],[data-object="lantern"],[data-object="beacon"],[data-object="chest"])::after {
+    content: "";
+    position: absolute;
+    inset: 16% 22% 28%;
+    background: radial-gradient(#fff8be, #ffc34388 35%, transparent 70%);
+    mix-blend-mode: screen;
+    animation: camp-lamp 2s ease-in-out infinite alternate;
+  }
+  .camp-object-light[data-object="fire"]::after { animation-duration: .36s; transform-origin: bottom; }
+  .camp-object-light[data-object="beacon"]::after { top: -8%; bottom: 52%; animation-duration: 1s; }
+  .camp-object-light[data-object="chest"]::after { inset: 32% 30%; animation-duration: 3s; }
+}
+@keyframes camp-land {
+  0% { transform: translateY(-12px) scale(.8); opacity: 0; }
+  70% { transform: translateY(2px) scale(1.08); }
+}
+@keyframes camp-breeze { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+@keyframes camp-lamp {
+  from { opacity: .12; transform: scale(.65); }
+  to { opacity: .85; transform: scale(1.15); }
+}
 
 button.camp-object-marker,
 .camp-object-spot, .camp-object-surface { pointer-events: auto; }

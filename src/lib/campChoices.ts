@@ -6,7 +6,7 @@ export const QUICK_TASK_MINUTES = 30
 
 type ChoiceTask = Pick<Task, 'id' | 'status' | 'mine' | 'in_pool' | 'due_date' | 'due_at' |
   'personal_work_mode' | 'overdue' | 'keep_all_day' | 'weight' | 'duration_minutes'>
-type ChoiceTeamTask = Pick<TogetherTask, 'id' | 'status' | 'due_date' | 'due_at' | 'participants'>
+type ChoiceTeamTask = Pick<TogetherTask, 'id' | 'status' | 'due_date' | 'due_at' | 'participants' | 'duration_minutes'>
 
 function openByDay(dueDate: string | null, today: string) {
   return dueDate === null || dueDate <= today
@@ -31,9 +31,12 @@ function isSoloAvailable(task: ChoiceTask, today: string) {
 }
 
 export function chooseCampTasks<Solo extends ChoiceTask, Team extends ChoiceTeamTask>(
-  tasks: readonly Solo[], teamTasks: readonly Team[], memberId: string, today: string,
+  tasks: readonly Solo[], teamTasks: readonly Team[], memberId: string, today: string, minutes = 0,
 ) {
-  const available = tasks.filter(task => isSoloAvailable(task, today))
+  function fits(task: ChoiceTask | ChoiceTeamTask) {
+    return minutes === 0 || (task.duration_minutes != null && task.duration_minutes <= minutes)
+  }
+  const available = tasks.filter(task => isSoloAvailable(task, today) && fits(task))
   const quick = available
     .filter(task => task.weight > 0 && (task.duration_minutes == null
       ? task.weight <= QUICK_TASK_WEIGHT : task.duration_minutes <= QUICK_TASK_MINUTES))
@@ -44,7 +47,7 @@ export function chooseCampTasks<Solo extends ChoiceTask, Team extends ChoiceTeam
     .sort((a, b) => actionRank(a) - actionRank(b) || byDeadline(a, b))[0]
 
   const team = teamTasks
-    .filter(task => task.status === 'pending' && openByDay(task.due_date, today))
+    .filter(task => fits(task) && task.status === 'pending' && openByDay(task.due_date, today))
     .map(task => ({
       task,
       me: task.participants.find(participant => participant.id === memberId),

@@ -66,11 +66,18 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
   const goal = prizes.data?.rewards.find(reward => reward.id === camp.data?.goal_id)
   const teamTasks = orderByDuration(teams.data ?? [], taskOrder)
   const expeditionTeams = teamTasks.filter(task => task.status === 'pending' && (!task.due_date || task.due_date <= me.today))
-  const choices = chooseCampTasks(tasks, teamTasks, me.id, me.today)
+  const [minutes, setMinutes] = useState(0)
+  const choices = chooseCampTasks(tasks, teamTasks, me.id, me.today, minutes)
 
   const nextThreshold = me.next_level?.threshold ?? me.level.threshold
   const span = Math.max(1, nextThreshold - me.level.threshold)
   const progress = me.xp_total - me.level.threshold
+
+  function jumpTo(id: string) {
+    const target = document.getElementById(id)
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'start' })
+  }
 
   function say(text: string, ms = 3400) {
     setFlash(text)
@@ -148,8 +155,17 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         )}
       </div>
       <div className="camp-priority space-y-3">
+        <nav className="camp-shortcuts" aria-label="Перейти к списку дел">
+          <button onClick={() => jumpTo('my-tasks')}>Мои · {mineOpen.length}</button>
+          {needsFix.length > 0 && <button onClick={() => jumpTo('fix-tasks')}>Исправить · {needsFix.length}</button>}
+          <button onClick={() => jumpTo('pool-tasks')}>Очередь · {pool.length}</button>
+          {!expedition && <button onClick={() => {
+            setCreating(true)
+            requestAnimationFrame(() => jumpTo('task-lists'))
+          }}>+ Дело</button>}
+        </nav>
         {canSetReward && <CampReview profile={me} />}
-        <CampTaskChoices {...choices} profile={me}
+        <CampTaskChoices {...choices} minutes={minutes} onMinutes={setMinutes} profile={me}
           soloState={today.isError ? 'error' : today.isLoading ? 'loading' : 'ready'}
           teamState={teams.isError ? 'error' : teams.isLoading ? 'loading' : 'ready'}
           soloBusy={claim.isPending || complete.isPending}
@@ -204,7 +220,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
       )}
       </aside>
 
-      <div className="camp-tasks space-y-5">
+      <div id="task-lists" tabIndex={-1} className="camp-tasks space-y-5 scroll-mt-24">
       {expedition ? <SectionTitle>Дела экспедиции</SectionTitle> : creating ? (
         <PersonalTaskForm profile={me} onClose={() => setCreating(false)} onSaved={(date) => {
           const future = date > me.today
@@ -229,7 +245,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
       <TogetherTasks profile={me} canSetReward={canSetReward} tasks={expedition ? expeditionTeams : teamTasks} failed={teams.isError}
         busy={changeTeam.isPending} onAction={actOnTeam} />
 
-      <section>
+      <section id="my-tasks" tabIndex={-1} className="scroll-mt-24">
         <SectionTitle action={<span className="text-xs text-mist-500">{mineOpen.length} у тебя</span>}>
           Мои задачи
         </SectionTitle>
@@ -241,7 +257,8 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
           </div>
         )}
 
-        {!today.isLoading && mineOpen.length === 0 && needsFix.length === 0 && (
+        {today.isError && <p role="alert">Не удалось обновить дела. <Button variant="ghost" onClick={() => void today.refetch()}>Повторить</Button></p>}
+        {today.isSuccess && mineOpen.length === 0 && needsFix.length === 0 && (
           <div className="rounded-2xl border border-dashed border-white/10 px-4 py-8">
             <Art
               src="./art/empty-tasks.webp"
@@ -314,7 +331,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
       )}
 
       {needsFix.length > 0 && (
-        <section className="space-y-2">
+        <section id="fix-tasks" tabIndex={-1} className="space-y-2 scroll-mt-24">
           <SectionTitle>Нужно исправить</SectionTitle>
           {needsFix.map((task) => (
             <div key={task.id}>
@@ -327,12 +344,12 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         </section>
       )}
 
-      <section>
+      <section id="pool-tasks" tabIndex={-1} className="scroll-mt-24">
         <SectionTitle action={<span className="text-xs text-mist-500">{pool.length} свободно</span>}>
           Общая очередь
         </SectionTitle>
 
-        {!today.isLoading && pool.length === 0 && (
+        {today.isSuccess && pool.length === 0 && (
           <Empty>Свободных задач нет — всё разобрали.</Empty>
         )}
 

@@ -14,11 +14,21 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">Каждые 20 опыта с начала месяца открывают предмет для лагеря. Забери его в экспедиции или в «Призах», затем нажми на любое свободное место на картинке. Бонус предмета действует в месяц получения, пока предмет стоит в лагере. Рядом появится твоя аватарка с цветной рамкой.</p>
+          <p className="text-sm text-mist-300">Под картинкой лагеря выбери имя. Предметы этого участника останутся яркими, остальные потускнеют. Нажми «Все», чтобы вернуть общий вид. Коснись предмета, чтобы увидеть владельца и бонус.</p>
           <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent hover:underline">Обустроить лагерь</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3">
+          <div className="flex items-center gap-3"><TaskArtwork image="dishes" /><h2 className="text-lg font-semibold">Дело на свободную минуту</h2></div>
+          <p className="text-sm text-mist-300">На экране «Сегодня» выбери 5, 15 или 30 минут. В подборку попадут дела с указанной длительностью до этого времени. Нажми «Все», чтобы снять ограничение. Кнопки «Мои» и «Очередь» ведут к полным спискам.</p>
+          <Link to="/today" className="inline-flex min-h-11 items-center text-accent">Подобрать дело</Link>
+        </Card>
+        <Card className="camp-panel space-y-3">
+          <div className="flex items-center gap-3"><LevelStyleArt reward={{ kind: 'camp', code: 'camp_lantern' }} /><h2 className="text-lg font-semibold">Следующая награда</h2></div>
+          <p className="text-sm text-mist-300">Посмотри под шкалой опыта, какой предмет откроется следующим. Каждые 20 опыта за месяц дают награду. Нажми «Получить» и выбери свободное место. Бонус действует до конца месяца, пока предмет в лагере.</p>
+          <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent">Посмотреть награду</Link>
+        </Card>
         <Card className="camp-panel space-y-3">
           <h2 className="text-lg font-semibold">Лагерь месяца</h2>
           <RouteArt theme="forest" />

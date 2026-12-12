@@ -56,6 +56,16 @@ export default function Layout() {
     )
   }
 
+  if (profile.isError && !profile.data) {
+    return (
+      <div role="alert" className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+        <p>Не удалось загрузить профиль. Проверь подключение к интернету.</p>
+        <Button onClick={() => void profile.refetch()}>Повторить</Button>
+        <Button variant="ghost" onClick={() => void signOut()}>Выйти</Button>
+      </div>
+    )
+  }
+
   if (!profile.data) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-6 text-center">

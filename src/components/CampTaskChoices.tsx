@@ -8,8 +8,10 @@ import { Button, Card } from './ui'
 type LoadState = 'loading' | 'error' | 'ready'
 type TeamChoice = { task: TogetherTask; action: 'join' | 'finish' }
 
-export function CampTaskChoices({ quick, ordinary, together, soloState, teamState, profile,
+export function CampTaskChoices({ minutes, onMinutes, quick, ordinary, together, soloState, teamState, profile,
   soloBusy, teamBusy, onTake, onFinish, onTeam, onRetrySolo, onRetryTeam }: {
+  minutes: number
+  onMinutes: (minutes: number) => void
   quick?: Task; ordinary?: Task; together?: TeamChoice; soloState: LoadState; teamState: LoadState
   profile: Profile; soloBusy: boolean; teamBusy: boolean
   onTake: (task: Task) => void; onFinish: (task: Task) => void
@@ -34,19 +36,30 @@ export function CampTaskChoices({ quick, ordinary, together, soloState, teamStat
   return (
     <Card className="camp-panel space-y-3" role="region" aria-labelledby="camp-choices-title">
       <div>
-        <h2 id="camp-choices-title" className="font-semibold">Три дела на выбор</h2>
-        <p className="mt-1 text-xs text-mist-300">«Быстрое» подбирается по длительности до {QUICK_TASK_MINUTES} минут.</p>
+        <h2 id="camp-choices-title" className="font-semibold">Сколько есть времени?</h2>
+        <div className="camp-time" role="group" aria-labelledby="camp-choices-title">
+          {[0, 5, 15, QUICK_TASK_MINUTES].map(limit => (
+            <button type="button" key={limit} aria-pressed={minutes === limit} onClick={() => onMinutes(limit)}>
+              {limit ? limit + ' мин' : 'Все'}
+            </button>
+          ))}
+        </div>
+        <p role="status" className="mt-2 text-xs text-mist-300">
+          {minutes ? 'Подборка до ' + minutes + ' минут. Дела без времени видны в режиме «Все».' : 'Три дела на выбор из твоих, свободных и совместных.'}
+        </p>
       </div>
-      <div className="camp-choices-list">
-        {soloCard(quick, 'Быстрое', 'Подходящего быстрого дела сейчас нет.', 'quick')}
-        {soloCard(ordinary, 'Обычное', 'Другого доступного дела сейчас нет.', 'ordinary')}
-        <ChoiceCard title="Вместе" tone="together" state={teamState} task={teamTask}
+      <div className="camp-choices-list" key={minutes}>
+        {(!minutes || quick || soloState !== 'ready') && soloCard(quick, 'Быстрое', 'Подходящего быстрого дела сейчас нет.', 'quick')}
+        {(!minutes || ordinary) && soloCard(ordinary, 'Обычное', 'Другого доступного дела сейчас нет.', 'ordinary')}
+        {(!minutes || together || teamState !== 'ready') && <ChoiceCard title="Вместе" tone="together" state={teamState} task={teamTask}
           image="family" details={teamTask && teamDetail}
           empty="Открытого совместного дела сейчас нет." onRetry={onRetryTeam}>
           {together && <Button variant="soft" disabled={teamBusy} onClick={() => onTeam(together)}>
             {together.action === 'join' ? 'Присоединиться' : 'Моя часть готова'}
           </Button>}
-        </ChoiceCard>
+        </ChoiceCard>}
+        {minutes > 0 && !quick && !ordinary && !together && soloState === 'ready' && teamState === 'ready' &&
+          <Button variant="soft" onClick={() => onMinutes(0)}>Нет дел до {minutes} мин · Показать все</Button>}
       </div>
     </Card>
   )
