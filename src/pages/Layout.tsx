@@ -13,6 +13,7 @@ import { WhatsNewBanner } from '../components/WhatsNewBanner'
 
 export default function Layout() {
   const profile = useProfile()
+  const winter = useMatch('/winter')
   const pulse = useMatch('/pulse')
   const guide = useMatch('/how-to-play')
   const camp = useMatch('/today')
@@ -137,10 +138,11 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
+      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : winter || pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
         {isAdmin && camp && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
         {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
         {camp && !!prefs?.mail && <NavLink className="mb-3 block rounded-xl bg-accent-soft p-3 text-accent" to="/mail">✉ Можно открыть · {prefs.mail}</NavLink>}
+        {(camp || expedition) && me.today.slice(5,7)==='12' && <NavLink className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-teal-900 to-indigo-950 px-4 font-semibold text-amber-100" to="/winter">🎄 Новогодняя ёлка <span>К подаркам →</span></NavLink>}
         <Outlet context={me} />
       </main>
 

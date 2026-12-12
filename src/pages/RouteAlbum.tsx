@@ -1,3 +1,4 @@
+import { WinterCards } from './Winter'
 import { Link, useOutletContext } from 'react-router-dom'
 import { RouteArt } from '../components/Camp'
 import { Button, Card, Spinner } from '../components/ui'
@@ -15,14 +16,15 @@ export default function RouteAlbum() {
       <header className="space-y-1">
         <Link to="/today" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться в лагерь</Link>
         <h1 className="text-2xl font-bold">Альбом открыток</h1>
-        <p className="max-w-prose text-sm text-mist-300">Семейная открытка появляется после окончания месяца, когда за этот месяц вовремя закрыто не меньше 45 ежедневных дел.</p>
+        <p className="max-w-prose text-sm text-mist-300">Открытка за маршрут появляется после окончания месяца, когда за этот месяц вовремя закрыто не меньше 45 ежедневных дел.</p>
       </header>
+      <WinterCards id={id} />
       {album.isLoading && <div className="py-5"><Spinner /></div>}
       {album.isError && <Card>
         <p role="alert" className="mb-2">Не удалось загрузить открытки.</p>
         <Button onClick={() => void album.refetch()} disabled={album.isFetching}>Повторить</Button>
       </Card>}
-      {album.isSuccess && album.data.length === 0 && <Card className="camp-panel">Здесь будет открытка, когда семья пройдёт первый маршрут.</Card>}
+      {album.isSuccess && album.data.length === 0 && <Card className="camp-panel">Открыток за месячные маршруты пока нет.</Card>}
       <div className="route-album-grid">
         {album.data?.map(postcard => (
           <article className="route-postcard" key={postcard.period + postcard.start}>

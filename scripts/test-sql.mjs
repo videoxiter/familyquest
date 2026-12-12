@@ -90,6 +90,7 @@ async function applyAll() {
     await apply('0043_family_pulse.sql')
     await apply('0044_family_mail.sql')
     await apply('0045_home_focus.sql')
+    await apply('0046_winter_adventure.sql')
     return
   }
 
@@ -1669,6 +1670,35 @@ try {
   check('после выполнения таймер сбрасывается',!clearedFocus.timer && clearedFocus.revision===7)
   await db.query('reset role')
 
+  // Подмена времени только в тестовой копии функции.
+  const winterSql = readFileSync(join(root,'supabase','migrations','0046_winter_adventure.sql'),'utf8')
+  async function winterDate(date) {
+    await db.query('reset role')
+    await db.exec(winterSql.replace('(now() at time zone f.timezone)::date', "date '"+date+"'"))
+    await db.query('set role authenticated')
+  }
+  const winterCall='select public.winter_adventure($1,$2) w'
+  const winter=async (item=null)=>(await one(winterCall,[2026,item])).w
+  await winterDate('2026-12-13')
+  await asUser(PAPA_USER)
+  check('нельзя открыть завтра или изменить прошлый сезон',await denied(winterCall,[2026,14],'дату')
+    && await denied(winterCall,[2025,1],'дату') && await denied(winterCall,[2026,37],'дату'))
+  check('таблица отметок закрыта',await denied('select * from public.winter_marks',[],'permission'))
+  for(let n=1;n<=12;n++) await winter(n)
+  for(const n of [32,33,34,34]) await winter(n)
+  check('один человек не завершит парное дело',(await winter()).team[34].count===1)
+  await asUser(ALYOSHA_USER)
+  check('одна ёлка на семью',(await winter(1)).opened.length===12 && !(await winter()).team[32].mine)
+  await winter(32)
+  check('двух заданий мало',!(await winter(33)).cards.length)
+  check('открытка за три задания и 12 окошек',(await winter(34)).cards[0]===2027)
+  await winterDate('2027-01-01')
+  check('в январе открытка сохранена, календарь закрыт',(await winter()).cards[0]===2027
+    && await denied(winterCall,[2027,1],'дату'))
+  await winterDate('2027-12-31')
+  check('новый сезон начинается с пустой ёлки',!(await winter()).opened.length
+    && (await one(winterCall,[2027,31])).w.day===31)
+  await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
   if (failed > 0) {

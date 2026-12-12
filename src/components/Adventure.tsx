@@ -55,7 +55,7 @@ export function Sky({ theme }: { theme: RouteTheme }) {
   </span>
 }
 
-function Fox({ fed }: { fed: number }) {
+export function Fox({ fed, festive = false }: { fed: number; festive?: boolean }) {
   return <svg viewBox="0 0 160 134" className="fox" aria-hidden="true">
     <ellipse cx="81" cy="122" rx="68" ry="8" fill="#081529" opacity=".6"/>
     <g className="fox-tail">
@@ -75,6 +75,11 @@ function Fox({ fed }: { fed: number }) {
       <g fill="#2c1b2b"><ellipse cx="48" cy="54" rx="5" ry="7"/><ellipse cx="96" cy="54" rx="5" ry="7"/>
         <path d="M64 70Q72 66 80 70Q76 80 72 79Q68 79 64 70"/></g>
       <g fill="white"><circle cx="49" cy="51" r="2"/><circle cx="97" cy="51" r="2"/></g>
+      {festive && <g>
+        <path d="M37 33Q66 -18 109 15L128 32Q110 23 98 27L102 34Z" fill="#db3149"/>
+        <path d="M39 32Q73 22 101 32" stroke="#fff9e9" strokeWidth="10" strokeLinecap="round"/>
+        <circle cx="128" cy="33" r="9" fill="#fff9e9"/>
+      </g>}
       {fed >= 40 && <path d="M56 30L50 10L64 17L72 4L81 17L94 10L88 30Z" fill="#ffda67" stroke="#a35727" strokeWidth="2"/>}
     </g>
     {fed >= 3 && <path d="M39 85Q72 99 107 85L105 95Q75 108 39 95Z" fill="#49dcb2"/>}
@@ -119,7 +124,7 @@ export function Companion({ theme }: { theme: RouteTheme }) {
     <div className="flex items-center gap-3">
       <button className="fox-den" aria-label="Поиграть с лисёнком" onClick={() => play(trick + 1)}>
         {fed >= 10 && <span className="fox-house">🏡</span>}
-        <span key={trick + '-' + fed + '-' + earned} className={fed >= 6 ? 'fox-spin' : 'fox-jump'}><Fox fed={fed}/></span>
+        <span key={trick + '-' + fed + '-' + earned} className={fed >= 6 ? 'fox-spin' : 'fox-jump'}><Fox fed={fed} festive={me.today.slice(5,7)==='12'}/></span>
         {happy && <span className="fox-sparks" aria-hidden="true">✦ ✧ ✦</span>}
         {fed >= 1 && <span className="fox-ball">⚽</span>}
       </button>

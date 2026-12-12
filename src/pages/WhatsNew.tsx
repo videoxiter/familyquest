@@ -9,12 +9,14 @@ import { Card } from '../components/ui'
 export default function WhatsNew() {
   return (
     <section className="space-y-5">
-      <Link to="/expedition" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться на «Сегодня»</Link>
+      <Link to="/today" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Вернуться на «Сегодня»</Link>
       <header className="camp-news-hero">
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p className="text-sm text-mist-300">В настройках открой «Фон и блоки», выбери пейзаж и нажми «Сохранить вид». В режиме «Одно дело» таймер теперь общий для твоих устройств.</p>
+          <p className="text-sm text-mist-300">В декабре Искра ждёт вас у общей ёлки. Нажми на подарок за сегодня или пропущенный день, чтобы повесить игрушку.</p>
+          <p>Выполните праздничное задание вдвоём и нажмите «Я участвовал» каждый в своём профиле. Откройте 12 окошек и завершите 3 задания до конца декабря, чтобы получить открытку в альбоме.</p>
+          <Link to="/winter" className="mr-5 inline-flex min-h-11 items-center text-amber-100">К новогодней ёлке →</Link>
           <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>

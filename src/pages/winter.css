@@ -1,0 +1,19 @@
+.winter-tree {position:relative;overflow:hidden;background:#131943}
+.winter-tree img {display:block;width:100%;height:auto}
+.winter-tree .fox {position:absolute;width:30%;height:auto;left:2%;bottom:4%}
+.winter-day {border-radius:11px;min-height:51px;background:#ffffff09;color:#a6b8cf;font-size:14px}
+.winter-day span {display:block;font-size:16px;line-height:20px}
+.winter-day[data-ready=true] {background:#214862;color:#fff4ce;cursor:pointer}
+.winter-day[data-ready=true]:hover {background:#336580}
+.winter-day[data-open=true] {background:#12443f;color:white}
+.winter-day[aria-current] {box-shadow:inset 0 0 0 2px #ffd483}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .winter-cheer {animation:winter-gift 1s ease-in-out}
+  :root:not([data-motion=off]) .winter-light {animation:winter-glow 2s infinite alternate}
+  :root:not([data-motion=off]) .winter-snow {animation:winter-fall linear infinite;opacity:.72}
+  :root:not([data-motion=off]) .winter-party {animation:winter-fall 1.4s ease-in both}
+  :root:not([data-motion=off]) .winter-day[aria-current][data-ready=true] span {animation:winter-gift 3s ease-in-out infinite}
+}
+@keyframes winter-fall {to {transform:translate(12px,280px)}}
+@keyframes winter-glow {from {opacity:.42} to {filter:drop-shadow(0 0 4px #ffdb76)}}
+@keyframes winter-gift {65%,100% {transform:none} 75% {transform:translateY(-3px) rotate(-12deg)} 85% {transform:rotate(12deg)}}
