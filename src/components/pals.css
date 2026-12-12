@@ -1,0 +1,23 @@
+.pal-art {width:100%;height:auto;display:block;overflow:visible}
+.pal-strip {display:flex;align-items:center;gap:12px;padding:2px 14px;margin-bottom:12px;border-radius:20px;background:linear-gradient(115deg,#154255,#17243c);color:#e2faff}
+.pal-strip button {width:60px;flex-shrink:0}
+.pal-strip a {flex:1;min-width:0;overflow-wrap:anywhere;padding:12px 0}
+.pal-strip span,.pal-hop {display:block}
+.pal-tail,.pal-head,.pal-eye {transform-box:fill-box;transform-origin:center}
+.pal-head,.pal-tail {transform-origin:center bottom}
+.pal-choice {display:flex;align-items:center;gap:12px;padding:6px 12px;text-align:left;border-radius:16px;background:#1a293e;border:2px solid transparent}
+.pal-choice[aria-pressed=true] {border-color:#6fe4d5;background:#16404a}
+.pal-choice .pal-art {width:70px;flex:none}
+.pal-stage {position:relative;padding:14px;text-align:center;border-radius:22px;background:radial-gradient(ellipse at 50% 40%,#436485,#172a47 65%,#142239)}
+.pal-stage .pal-art {width:min(190px,55vw);margin:auto}
+@media (prefers-reduced-motion:no-preference) {
+ :root:not([data-motion=off]) .pal-head {animation:pal-nod 4s infinite alternate ease-in-out}
+ :root:not([data-motion=off]) .pal-tail {animation:pal-nod 1.4s infinite alternate ease-in-out}
+ :root:not([data-motion=off]) .pal-eye {animation:pal-blink 5s infinite}
+ :root:not([data-motion=off]) .pal-hop {animation:pal-bounce .65s ease-in-out}
+ :root:not([data-motion=off]) .pal-breathe {animation:pal-pause 8s ease-in-out infinite}
+}
+@keyframes pal-nod {from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
+@keyframes pal-blink {0%,93%,99%,100%{transform:none}96%{transform:scaleY(.08)}}
+@keyframes pal-bounce {35%{transform:translateY(-13px) rotate(7deg)}70%{transform:scale(1.09,.92)}}
+@keyframes pal-pause {50%{transform:scale(1.4)}}

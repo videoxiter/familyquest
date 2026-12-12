@@ -17,6 +17,8 @@ import Today from './pages/Today'
 const Feed = lazy(() => import('./pages/Feed'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Mail = lazy(() => import('./pages/Mail'))
+const Pals = lazy(() => import('./pages/Pals'))
+const Holidays = lazy(() => import('./pages/Holidays'))
 const Den = lazy(() => import('./pages/Den'))
 const Winter = lazy(() => import('./pages/Winter'))
 const RouteAlbum = lazy(() => import('./pages/RouteAlbum'))
@@ -51,6 +53,8 @@ export default function App() {
         <Route path="/progress" element={<Progress />} />
         <Route path="/progress/history" element={<ProgressHistory />} />
         <Route path="/rewards" element={<Rewards />} />
+        <Route path="/pals" element={<Suspense fallback={<Spinner />}><Pals /></Suspense>} />
+        <Route path="/holidays" element={<Suspense fallback={<Spinner />}><Holidays /></Suspense>} />
         <Route path="/den" element={<Suspense fallback={<Spinner />}><Den /></Suspense>} />
         <Route path="/winter" element={<Suspense fallback={<Spinner />}><Winter /></Suspense>} />
         <Route path="/album" element={<Suspense fallback={<Spinner />}><RouteAlbum /></Suspense>} />

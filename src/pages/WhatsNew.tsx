@@ -14,14 +14,14 @@ export default function WhatsNew() {
         <NewsArt />
         <div className="space-y-2 px-4 py-4">
           <h1 className="text-2xl font-bold text-amber-100">Что нового</h1>
-          <p>Погладь Искру и выбери угощение. Яблоко, черника и булочка расходуют по одному угощению из общего запаса. Съеденные угощения открывают мебель.</p>
-          <p>Выбери вещь и нажми на место в домике или перетащи её. Нажми «Готово», затем «Сделать снимок». Одна картинка в день останется в семейной летописи.</p>
-          <p>За первое одобренное дело открывается игра «Найди пары», за три — «Корзинка».</p>
-          <Link to="/den" className="mr-5 inline-flex min-h-11 items-center text-amber-100">В домик Искры →</Link>
+          <p>В разделе «Я» открой «Мой зверёк и способности». Выбери помощника, дай ему имя и нажми «Выбрать спутника». На экране «Сегодня» нажми на его имя, чтобы открыть способность. Семейный Искра остаётся в домике.</p>
+          <p>В декабре каждый желающий нажимает «Участвовать». Когда все вступят, администратор проводит жеребьёвку. Раскрой «Мой тайный адресат» и упакуй поздравление. Получатель откроет его с 1 января.</p>
+          <div className="flex flex-wrap gap-x-4"><Link className="inline-flex min-h-11 items-center text-amber-100" to="/pals">Выбрать зверька →</Link><Link className="inline-flex min-h-11 items-center text-amber-100" to="/holidays">Праздники семьи →</Link></div>
           <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent hover:underline">Открыть инструкции</Link>
         </div>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
+        <Card className="camp-panel space-y-3"><h2 className="font-semibold">Домик Искры</h2><p>Расставляй мебель, выбирай угощения и сохраняй снимки. С пингвином в игре «Найди пары» можно подсмотреть карточки.</p><Link to="/den" className="inline-flex min-h-11 items-center text-accent">В домик Искры →</Link></Card>
         <Card className="camp-panel space-y-3"><h2 className="font-semibold">Новогоднее приключение</h2><p>В декабре открывайте подарки, украшайте ёлку и пишите Деду Морозу. Подробные инструкции доступны по кнопке «?».</p><Link to="/winter" className="inline-flex min-h-11 items-center text-accent">К новогодней ёлке →</Link></Card>
         <Card className="camp-panel space-y-3">
           <h2 className="font-semibold">Твой экран «Сегодня»</h2>

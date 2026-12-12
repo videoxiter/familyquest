@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Card } from '../components/ui'
 
 const symbols=['🍎','🌰','🍄','🍓']
@@ -11,7 +11,14 @@ function shuffled<T>(items:T[]) {
   return result
 }
 
-function Pairs() {
+function Pairs({memory}:{memory:boolean}) {
+  const [peek,show]=useState(false)
+  const [used,setUsed]=useState(false)
+  useEffect(()=>{
+    if(!peek)return
+    const timer=setTimeout(()=>show(false),3000)
+    return ()=>clearTimeout(timer)
+  },[peek])
   const [deck]=useState(()=>shuffled([...symbols,...symbols]))
   const [flipped,turn]=useState<number[]>([])
   const [found,keep]=useState<number[]>([])
@@ -26,11 +33,12 @@ function Pairs() {
     }else turn([first,i])
   }
   return <div className="space-y-3">
+    {memory && <Button disabled={used || found.length===8} onClick={()=>{setUsed(true);show(true)}}>{peek?'Запоминай!':used?'Подсказка использована':'Ледяная память · 3 секунды'}</Button>}
     <p>Открывай по две карточки. Собери четыре пары.</p>
     <div className="grid grid-cols-4 gap-2">{deck.map((value,i)=>{
-      const visible=found.includes(i)||flipped.includes(i)
+      const visible=(memory && peek)||found.includes(i)||flipped.includes(i)
       return <button key={i} className="den-tile" data-found={found.includes(i)}
-        disabled={found.includes(i)||flipped.length===1 && flipped[0]===i}
+        disabled={peek||found.includes(i)||flipped.length===1 && flipped[0]===i}
         aria-label={'Карточка '+(i+1)+(visible?' '+value:' закрыта')} onClick={()=>flip(i)}>{visible?value:'?'}</button>
     })}</div>
     <p role="status">{found.length===8?'Искра: «Все пары на месте!»':flipped.length===2?'Разные! Открой следующую карточку.':'Пары · '+found.length/2+' из 4'} · Ходы · {moves}</p>
@@ -53,7 +61,7 @@ function Basket() {
   </div>
 }
 
-export function Games({earned}:{earned:number}) {
+export function Games({earned,memory}:{earned:number;memory:boolean}) {
   const [game,choose]=useState(0)
   const [round,restart]=useState(0)
   return <Card className="space-y-3">
@@ -65,7 +73,7 @@ export function Games({earned}:{earned:number}) {
         onClick={()=>choose(i+1)}>{title}{earned<goal?' · 🔒 '+earned+'/'+goal:''}</Button>
     })}</div>
     {game!==0 && <div key={round} className="space-y-3">
-      {game===1?<Pairs/>:<Basket/>}
+      {game===1?<Pairs memory={memory}/>:<Basket/>}
       <Button variant="soft" onClick={()=>restart(round+1)}>Начать заново</Button>
       <Button variant="ghost" onClick={()=>choose(0)}>Закрыть игру</Button>
     </div>}

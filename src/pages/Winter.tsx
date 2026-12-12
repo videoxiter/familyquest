@@ -264,6 +264,7 @@ export default function Winter() {
   if (!s) return winter.isError?<Button onClick={()=>void winter.refetch()}>Попробовать загрузить ёлку ещё раз</Button>:<Spinner/>
   if (data?.holiday || !s.day) return <section className="space-y-4">
     <Link to="/today" className="inline-flex min-h-11 items-center text-accent">← Сегодня</Link>
+    <Link className="ml-3 inline-flex min-h-11 items-center text-amber-100" to="/holidays">Праздники и сюрпризы →</Link>
     {data?.holiday ? <>
       <Greeting year={data.year+1}/>
       <div className="route-postcard mx-auto"><Tree opened={Object.keys(data.owners).map(Number)} slots={data.slots}/></div>
@@ -281,6 +282,7 @@ export default function Winter() {
     {present!==null && <Present day={present} opened={s.opened.includes(present)} busy={action.isPending}
       error={action.isError} hint={hint} won={won} unwrap={()=>mark(present)} close={()=>setPresent(null)}/>}
     <Link to="/today" className="inline-flex min-h-11 items-center text-accent">← Сегодня</Link>
+    <Link className="ml-3 inline-flex min-h-11 items-center text-amber-100" to="/holidays">Праздники и сюрпризы →</Link>
     <div className="grid items-start gap-4 md:grid-cols-2">
       <div className="route-postcard">
         {data?.december ? <Decorate id={id} data={data} opened={s.opened} burst={burst}/> : <Tree opened={s.opened} burst={burst}/>}

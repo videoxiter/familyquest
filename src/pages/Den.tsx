@@ -5,6 +5,7 @@ import { rpc } from '../lib/api'
 import type { Profile } from '../lib/types'
 import { Button, Card, Spinner } from '../components/ui'
 import { Cabin, Furniture, Snack, names, periods, spots, type Photo, type Point } from './Cabin'
+import { usePal } from '../components/Animal'
 import { Games } from './DenGames'
 import './den.css'
 
@@ -57,6 +58,7 @@ export default function Den(){
   const client=useQueryClient()
   const queryKey=key(id)
   const state=useQuery({queryKey,queryFn:()=>rpc<House>('fox_house'),refetchInterval:15000})
+  const pal=usePal(id)
   const house=state.data
   const [selected,select]=useState(0)
   const [pets,pet]=useState(0)
@@ -147,7 +149,7 @@ export default function Den(){
         </Card>
       </div>
     </div>
-    <Games earned={earned}/>
+    <Games earned={earned} memory={pal.data?.species==='penguin'}/>
     <History house={house} id={id}/>
   </section>
 }

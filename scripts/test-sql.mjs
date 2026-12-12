@@ -94,6 +94,7 @@ async function applyAll() {
     await apply('0047_winter_festival.sql')
     await apply('0048_winter_wish_author.sql')
     await apply('0049_fox_house.sql')
+    await apply('0050_companions_holidays.sql')
     return
   }
 
@@ -1771,6 +1772,58 @@ try {
   const afterFood=await house('feed',3,null,null,null,baseRoom.fed,'apple')
   check('одно кормление из общего запаса',afterFood.fed===baseRoom.fed+1 && afterFood.food===baseRoom.food-1
     && (await companion()).fed===afterFood.fed)
+  await db.query('reset role')
+  const magicSQL=readFileSync(join(root,'supabase','migrations','0050_companions_holidays.sql'),'utf8')
+  async function holidayDate(d){
+    await db.query('reset role')
+    await db.exec(magicSQL.replace('(now() at time zone tz)::date',"date '"+d+"'"))
+    await db.query('set role authenticated')
+  }
+  await holidayDate('2026-12-13')
+  const petSQL='select public.my_familiar($1,$2,$3) p'
+  const pick=async (species=null,name=null,rev=null)=>(await one(petSQL,[species,name,rev])).p
+  const bookSQL='select public.holiday_book($1,2026,$2,$3,$4,$5) h'
+  const book=async (op='read',msg=null,wrap=null,d=null,id=null)=>(await one(bookSQL,[op,msg,wrap,d,id])).h
+  await asUser(ALYOSHA_USER)
+  check('спутник выбирается для профиля',(await pick('cat','Рыжик',0)).species==='cat'
+    && await denied(petSQL,['owl','Сова',0],'изменился') && await denied(petSQL,['unknown','Ник',1],'Проверь'))
+  check('имена сохраняются при смене',(await pick('owl','Соня',1)).names.cat==='Рыжик')
+  await book('join')
+  check('детям нельзя проводить жеребьёвку или менять даты',
+    await denied(bookSQL,['draw',null,null,null,null],'администратор')
+    && await denied(bookSQL,['add','Дата',null,'2026-12-13',null],'администратор'))
+  await asUser(PAPA_USER)
+  check('у второго профиля свой выбор',(await pick()).species==='none')
+  check('нельзя тянуть жребий в одиночку',await denied(bookSQL,['draw',null,null,null,null],'два участника'))
+  const palCalendar=await book('add','Наша дата',null,'2028-02-29')
+  check('ежегодная дата сохраняется и удаляется',palCalendar.dates[0].day==='02-29'
+    && !(await book('remove',null,null,null,palCalendar.dates[0].id)).dates.length)
+  await book('join')
+  await asUser(mamaUser)
+  await book('join')
+  check('можно выйти до жеребьёвки',!(await book('leave')).joined)
+  await book('join')
+  await asUser(PAPA_USER)
+  const palDraw=await book('draw')
+  check('три участника, повтор запрещён',palDraw.count===3 && palDraw.drawn && !!palDraw.target
+    && await denied(bookSQL,['draw',null,null,null,null],'состоялась'))
+  check('таблицы закрыты',await denied('select * from public.santa_pairs',[],'permission')
+    && await denied('select * from public.member_familiars',[],'permission'))
+  for(const uid of [PAPA_USER,ALYOSHA_USER,mamaUser]){
+    await asUser(uid)
+    const gift=await book('send','Сюрприз','mint')
+    check('в декабре только свой адресат, текст закрыт',gift.sent && !gift.gifts.length && !!gift.target
+      && await denied(bookSQL,['send','Другой','mint',null,null],'уже готов'))
+  }
+  await db.query('reset role')
+  check('никто не дарит себе',(await one('select count(*)=3 and bool_and(giver<>recipient) ok from public.santa_pairs')).ok)
+  await holidayDate('2027-01-01')
+  const newYear=await book()
+  check('1 января один подарок без имени дарителя',newYear.gifts.length===1 && newYear.gifts[0].text==='Сюрприз'
+    && !newYear.gifts[0].giver && newYear.year===2026 && await denied(bookSQL,['join',null,null,null,null],'декабре'))
+  await holidayDate('2027-12-01')
+  const nextHoliday=await book()
+  check('новый сезон и архив',!nextHoliday.drawn && !nextHoliday.joined && nextHoliday.gifts.length===1)
   await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

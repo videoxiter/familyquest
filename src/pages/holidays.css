@@ -1,0 +1,29 @@
+.magic-story,.magic-snow {border:1px solid #ffffff25;text-align:center;padding:18px 12px;border-radius:22px;background:radial-gradient(ellipse at 50% 25%,#265e73,#19213e 74%);overflow:hidden}
+.magic-story .pal-art {width:132px;margin:12px auto}
+.magic-page {min-height:315px}
+.magic-page h3 {font-size:18px;font-weight:bold}
+.magic-page strong {font-size:38px;line-height:1.35;color:#ffdd85;font-variant-numeric:tabular-nums}
+.magic-page p {max-width:28rem;margin:6px auto 16px}
+.magic-snow svg {width:145px;margin:0 auto 10px}
+.magic-box {--paper:#36b695;position:relative;width:128px;height:118px;margin:20px auto}
+.magic-box[data-wrap=ruby] {--paper:#e24868}
+.magic-box[data-wrap=gold] {--paper:#dc8832}
+.magic-box div,.magic-box span {position:absolute;background:linear-gradient(90deg,var(--paper) 42%,#ffe8a8 42% 58%,var(--paper) 58%);border-radius:8px;box-shadow:0 6px 8px #08102066}
+.magic-box div {bottom:0;inset-inline:8px;height:63px}
+.magic-box span {top:39px;inset-inline:0;height:24px}
+.magic-box b {position:absolute;left:50%;transform:translateX(-50%);top:-48px;font:66px/1 Georgia;color:#ffe8a8}
+.magic-box i {display:none;color:#ffd567;font:48px/1 Georgia}
+.magic-box[data-open=true] span {opacity:0}
+.magic-box[data-open=true] i {display:block}
+.magic-cake {background:linear-gradient(#fff0cc 0 25%,#fa8799 25% 60%,#ffeab1 60% 78%,#e6788c 78%);border-radius:14px;width:144px;height:68px;margin:75px auto 16px;display:flex;justify-content:space-evenly}
+.magic-cake i {display:block;position:relative;top:-34px;width:10px;height:34px;background:repeating-linear-gradient(45deg,#63e4cd 0 5px,white 5px 10px)}
+.magic-cake[data-out=false] i:before {content:"";position:absolute;top:-24px;left:-2px;width:14px;height:21px;border-radius:80% 10% 70% 40%;background:#ffde77;box-shadow:0 0 18px #ffae42}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .magic-page {animation:turn-story .65s ease-out}
+  :root:not([data-motion=off]) .magic-box[data-open=true] span {animation:open-magic .6s both}
+  :root:not([data-motion=off]) .magic-box[data-open=true] i {animation:turn-story .6s both}
+  :root:not([data-motion=off]) .magic-snow circle {transform-box:fill-box;transform-origin:center;animation:turn-story .45s}
+  :root:not([data-motion=off]) .magic-cake i:before {animation:pal-nod .45s infinite alternate}
+}
+@keyframes turn-story {from {transform:translateY(22px) scale(.9);opacity:0}}
+@keyframes open-magic {from{opacity:1}to{transform:translate(40px,-70px) rotate(25deg);opacity:0}}

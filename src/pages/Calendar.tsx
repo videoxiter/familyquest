@@ -91,6 +91,7 @@ export default function Calendar() {
   return <section className="week-view space-y-4">
     <Link className="inline-flex min-h-11 items-center text-accent" to="/today">← Сегодня</Link>
     <h1 className="text-2xl font-bold">Календарь семьи</h1>
+    <Link className="inline-flex min-h-11 items-center text-accent" to="/holidays">Праздники и дни рождения →</Link>
     <div className="flex items-center justify-between gap-1">
       <Button variant="ghost" aria-label="Предыдущая неделя" onClick={() => select(move(day,-7))}>‹</Button>
       <button className="min-h-11" aria-label="Вернуться к текущей неделе" onClick={() => select(me.today)}>{dayLabel(start)} — {dayLabel(days[6])} · {day.slice(0,4)}</button>
