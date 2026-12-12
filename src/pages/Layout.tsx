@@ -142,7 +142,7 @@ export default function Layout() {
         {isAdmin && camp && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
         {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
         {camp && !!prefs?.mail && <NavLink className="mb-3 block rounded-xl bg-accent-soft p-3 text-accent" to="/mail">✉ Можно открыть · {prefs.mail}</NavLink>}
-        {(camp || expedition) && me.today.slice(5,7)==='12' && <NavLink className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-teal-900 to-indigo-950 px-4 font-semibold text-amber-100" to="/winter">🎄 Новогодняя ёлка <span>К подаркам →</span></NavLink>}
+        {(camp || expedition) && (me.today.slice(5,7)==='12' || me.today.slice(5)<='01-07') && <NavLink className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-teal-900 to-indigo-950 px-4 font-semibold text-amber-100" to="/winter">🎄 Новогодняя ёлка <span>{me.today.slice(5,7)==='12'?'К подаркам →':'К салюту →'}</span></NavLink>}
         <Outlet context={me} />
       </main>
 

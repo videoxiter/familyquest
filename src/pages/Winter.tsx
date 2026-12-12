@@ -7,6 +7,7 @@ import type { Profile } from '../lib/types'
 import { Fox } from '../components/Adventure'
 import { Button, Card, Spinner } from '../components/ui'
 import './winter.css'
+import { Chimes, Greeting, Medals, PostOffice, useFestival, useChange, type Festival } from './Festival'
 
 type Season = {
   season:number; day:number; opened:number[]; cards:number[]
@@ -98,7 +99,7 @@ function useWinter(id:string, live=false) {
   return useQuery({queryKey:key(id),queryFn:()=>rpc<Season>('winter_adventure'),refetchInterval:live?15000:false})
 }
 
-function Tree({opened,burst=0}:{opened:number[];burst?:number}) {
+function Tree({opened,burst=0,slots}:{opened:number[];burst?:number;slots?:number[]}) {
   return <div className="winter-tree" role="img" aria-label={'Искра у ёлки. Украшений на ветках — '+opened.length}>
     <img src="./art/winter-star.svg" alt="" width="360" height="260"/>
     <svg viewBox="0 0 360 260" className="absolute inset-0 w-full">
@@ -108,7 +109,7 @@ function Tree({opened,burst=0}:{opened:number[];burst?:number}) {
           fill={j%2?'#ffcd68':'#fff7dd'} r="3" style={{animationDelay:-j*.3+'s'}}/>)}
       </g>)}
       {opened.map(n=>{
-        const {x,y}=positions[((n-1)*13)%31]
+        const {x,y}=positions[slots ? slots[n-1]-1 : ((n-1)*13)%31]
         const i=(n-1)%5
         return <g key={n} transform={'translate('+x+' '+y+')'}>
           <circle r="8" fill={colors[i]} stroke="#fff9dd"/>
@@ -124,12 +125,111 @@ function Tree({opened,burst=0}:{opened:number[];burst?:number}) {
   </div>
 }
 
+function Decorate({id,data,opened,burst}:{id:string;data:Festival;opened:number[];burst:number}) {
+  const [editing,edit]=useState(false)
+  const [selected,select]=useState(0)
+  const [hover,highlight]=useState(0)
+  const drag=useRef<{day:number;slot:number;revision:number}|null>(null)
+  const ghost=useRef<HTMLSpanElement>(null)
+  const moved=useRef(false)
+  const change=useChange(id)
+  const counts=new Map<string,number>()
+  for(const name of Object.values(data.owners)) counts.set(name,(counts.get(name)??0)+1)
+  const label=(n:number)=>n+' декабря · '+toys[(n-1)%5]+' · '+(data.owners[n]??'Семья')
+  function move(day:number,slot:number,revision:number) {
+    if (!day || !slot || change.isPending || data.slots[day-1]===slot) return
+    change.mutate({p_action:'move',p_year:data.year,p_day:day,p_slot:slot,p_revision:revision},
+      {onSuccess:()=>select(0)})
+  }
+  function nearest(event:React.PointerEvent<HTMLButtonElement>) {
+    const r=event.currentTarget.parentElement!.getBoundingClientRect()
+    const x=(event.clientX-r.left)*360/r.width
+    const y=(event.clientY-r.top)*260/r.height
+    const distances=positions.map(p=>Math.hypot(p.x-x,p.y-y))
+    const min=Math.min(...distances)
+    return min<20 ? distances.indexOf(min)+1 : 0
+  }
+  return <>
+    <div className={editing?'relative winter-zoom':'relative'}>
+      <Tree opened={opened} slots={data.slots} burst={burst}/>
+      {editing && <div className="absolute inset-0" role="group" aria-label="Места на ёлке">
+        {positions.map(({x,y},i)=>{
+          const slot=i+1
+          const day=data.slots.indexOf(slot)+1
+          const filled=opened.includes(day)
+          return <button key={slot} className="winter-spot" style={{left:x/3.6+'%',top:y/2.6+'%'}}
+            aria-label={'Место '+slot+(filled?' · '+label(day):' свободно')}
+            data-lit={hover===slot || selected===day} disabled={change.isPending}
+            onPointerDown={e=>{
+              moved.current=false
+              if (!filled || !e.isPrimary || e.button!==0) return
+              drag.current={day,slot,revision:data.revision}
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={e=>{
+              if (!drag.current || !e.isPrimary || !ghost.current) return
+              const target=nearest(e)
+              highlight(target)
+              if (target!==drag.current.slot) moved.current=true
+              if (!moved.current) return
+              const r=e.currentTarget.parentElement!.getBoundingClientRect()
+              const i=(drag.current.day-1)%5
+              ghost.current.textContent=shapes[i]
+              Object.assign(ghost.current.style,{display:'grid',background:colors[i],
+                left:(e.clientX-r.left)+'px',top:(e.clientY-r.top)+'px'})
+            }}
+            onPointerCancel={()=>{
+              if (ghost.current) ghost.current.style.display='none'
+              drag.current=null
+              highlight(0)
+            }}
+            onPointerUp={e=>{
+              const from=drag.current
+              if (!from || !e.isPrimary) return
+              const to=nearest(e)
+              if (ghost.current) ghost.current.style.display='none'
+              drag.current=null
+              highlight(0)
+              if (to && to!==from.slot) {
+                moved.current=true
+                move(from.day,to,from.revision)
+              }
+            }}
+            onClick={event=>{
+              if (event.detail && moved.current) return
+              if(selected) {if(selected===day) select(0); else move(selected,slot,data.revision)}
+              else if(filled) select(day)
+            }}/>
+        })}
+        <span className="winter-drag" ref={ghost} aria-hidden="true"/>
+      </div>}
+    </div>
+    {!!opened.length && <div className="space-y-2 px-4 pt-3">
+      <Button variant="soft" onClick={()=>{edit(!editing);select(0);change.reset()}} disabled={change.isPending}>
+        {editing?'Готово':'Переставить игрушки'}</Button>
+      {editing && <>
+        <p className="text-sm">Перетащи игрушку на кружок или выбери её и нажми на место. На занятой ветке игрушки поменяются местами.</p>
+        <select className="w-full rounded-xl bg-ink-950 p-3" aria-label="Выбери игрушку" value={selected}
+          onChange={event=>select(Number(event.target.value))}>
+          <option value={0}>Выбери игрушку</option>
+          {opened.map(n=><option key={n} value={n}>{label(n)}</option>)}
+        </select>
+        <p role="status" className="text-sm text-amber-100">{change.isError?'Не удалось сохранить. Проверь расстановку и повтори.':change.isPending?'Сохраняем…':selected?'Выбери новое место на ёлке':change.isSuccess?'Сохранено для всей семьи ✓':''}</p>
+      </>}
+      <p className="text-sm text-mist-300">Открыли подарки · {Array.from(counts,([name,n])=>name+' — '+n).join(', ')}</p>
+    </div>}
+  </>
+}
+
 export function WinterCards({id}:{id:string}) {
   const winter=useWinter(id)
+  const festival=useFestival(id)
   if (winter.isError) return <Button onClick={()=>void winter.refetch()}>Загрузить новогодние открытки ещё раз</Button>
   return <div className="route-album-grid">
+    <Medals years={festival.data?.medals??[]}/>
+    <Link className="rounded-xl bg-accent-soft p-4 text-accent" to="/winter">Ёлка и письма Деду Морозу →</Link>
     {winter.data?.cards.map(year=><article className="route-postcard" key={year}>
-      <Tree opened={days}/>
+      <Tree opened={days} slots={festival.data?.year===year-1?festival.data.slots:undefined}/>
       <div className="space-y-2 p-4">
         <h2 className="text-xl font-bold text-amber-100">С Новым {year} годом!</h2>
         <p>Мы вместе зажгли огни на ёлке. Пусть в новом году у нас будет ещё больше вечеров друг для друга!</p>
@@ -144,6 +244,8 @@ export function WinterCards({id}:{id:string}) {
 export default function Winter() {
   const {id}=useOutletContext<Profile>()
   const winter=useWinter(id,true)
+  const festival=useFestival(id,true)
+  const data=festival.data
   const client=useQueryClient()
   const [burst,celebrate]=useState(0)
   const [present,setPresent]=useState<number|null>(null)
@@ -153,13 +255,23 @@ export default function Winter() {
     onSuccess:async data=>{
       await client.cancelQueries({queryKey:key(id)})
       client.setQueryData(key(id),data)
+      void client.invalidateQueries({queryKey:['winter-festival',id]})
       celebrate(n=>n+1)
     },
     onError:()=>void winter.refetch(),
   })
   const s=winter.data
   if (!s) return winter.isError?<Button onClick={()=>void winter.refetch()}>Попробовать загрузить ёлку ещё раз</Button>:<Spinner/>
-  if (!s.day) return <Card>Ёлка возвращается 1 декабря. <Link className="text-accent" to="/album">Открыть альбом</Link></Card>
+  if (data?.holiday || !s.day) return <section className="space-y-4">
+    <Link to="/today" className="inline-flex min-h-11 items-center text-accent">← Сегодня</Link>
+    {data?.holiday ? <>
+      <Greeting year={data.year+1}/>
+      <div className="route-postcard mx-auto"><Tree opened={Object.keys(data.owners).map(Number)} slots={data.slots}/></div>
+      <Medals years={data.medals}/>
+    </>:<Card>Ёлка возвращается 1 декабря. <Link className="text-accent" to="/album">Открыть альбом</Link></Card>}
+    {data && <PostOffice id={id} data={data}/>}
+    {festival.isError && <Button onClick={()=>void festival.refetch()}>Загрузить праздник ещё раз</Button>}
+  </section>
   const completed=Object.values(s.team).filter(t=>t.count>=2).length
   const won=s.cards.includes(s.season+1)
   const hint=progressHint(s,completed)
@@ -171,10 +283,13 @@ export default function Winter() {
     <Link to="/today" className="inline-flex min-h-11 items-center text-accent">← Сегодня</Link>
     <div className="grid items-start gap-4 md:grid-cols-2">
       <div className="route-postcard">
-        <Tree opened={s.opened} burst={burst}/>
+        {data?.december ? <Decorate id={id} data={data} opened={s.opened} burst={burst}/> : <Tree opened={s.opened} burst={burst}/>}
         <div className="space-y-2 p-4">
           <h1 className="text-2xl font-bold text-amber-100">Ёлка нашей семьи</h1>
-          <p>До Нового года · {32-s.day} {plural(32-s.day,'день','дня','дней')}</p>
+          {data?.december && <Chimes deadline={data.deadline} year={data.year} onMidnight={()=>{
+            void festival.refetch()
+            void winter.refetch()
+          }}/>}
           <div className="rounded-xl bg-white/5 p-3" aria-live="polite">
             <h2 className="font-semibold">Цель декабря · открытка {s.season+1}</h2>
             <p>Окошки · {Math.min(12,s.opened.length)} из 12 {s.opened.length>=12?'✓':''}</p>
@@ -202,6 +317,8 @@ export default function Winter() {
         <p role="status" className="text-sm text-amber-100">{last && last<=31?'На ёлке — '+toys[(last-1)%5]+'!':'На ветках · '+s.opened.length+' из 31'}</p>
       </Card>
     </div>
+    {festival.isError && <Button onClick={()=>void festival.refetch()}>Загрузить письма и расстановку ещё раз</Button>}
+    {data && <PostOffice id={id} data={data}/>}
     {action.isError && action.variables.item>31 && <p role="alert">Не удалось сохранить отметку. Проверь дату и связь, затем попробуй ещё раз.</p>}
     <Card className="space-y-3">
       <h2 className="text-xl font-bold">Праздник вдвоём</h2>

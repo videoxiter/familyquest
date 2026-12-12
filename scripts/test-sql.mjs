@@ -91,6 +91,8 @@ async function applyAll() {
     await apply('0044_family_mail.sql')
     await apply('0045_home_focus.sql')
     await apply('0046_winter_adventure.sql')
+    await apply('0047_winter_festival.sql')
+    await apply('0048_winter_wish_author.sql')
     return
   }
 
@@ -1698,6 +1700,49 @@ try {
   await winterDate('2027-12-31')
   check('новый сезон начинается с пустой ёлки',!(await winter()).opened.length
     && (await one(winterCall,[2027,31])).w.day===31)
+  await db.query('reset role')
+  const festivalSql=readFileSync(join(root,'supabase','migrations','0047_winter_festival.sql'),'utf8')
+  async function festivalDate(date) {
+    await db.query('reset role')
+    await db.exec(festivalSql.replaceAll('now()', "timestamptz '"+date+" 12:00+00'"))
+    await db.query('set role authenticated')
+  }
+  const festCall='select public.winter_festival($1,$2,$3,$4,$5,$6,$7,$8) f'
+  const festArgs=(action='read',day=null,slot=null,rev=null,author=null,msg=null)=>[action,2026,day,slot,rev,author,msg,'snow']
+  const fest=async(...args)=>(await one(festCall,festArgs(...args))).f
+  await festivalDate('2026-12-13')
+  await asUser(ALYOSHA_USER)
+  const startTree=await fest()
+  check('праздник по времени семьи',startTree.remaining>0 && startTree.december && !startTree.medals.length)
+  check('закрытую игрушку нельзя переместить',await denied(festCall,festArgs('move',31,1,0),'открытую'))
+  const moved=await fest('move',1,startTree.slots[1],0)
+  check('обмен местами сохраняет все игрушки',moved.slots[1]===1 && moved.slots[0]===14 && new Set(moved.slots).size===31)
+  check('защита от перезаписи чужого перемещения',await denied(festCall,festArgs('move',2,5,0),'изменилась'))
+  check('таблицы закрыты',await denied('select * from public.winter_wishes',[],'permission')
+    && await denied('select * from public.winter_layout',[],'permission'))
+  const wishArgs=['wish',null,null,null,null,'Хочу коньки']
+  check('письмо от ребёнка',(await fest(...wishArgs)).letters[0].wish==='Хочу коньки')
+  const replyArgs=['reply',null,null,null,ALYOSHA,'С праздником!']
+  check('нет повторной отправки и ответа от ребёнка',await denied(festCall,festArgs(...wishArgs),'уже отправлено')
+    && await denied(festCall,festArgs(...replyArgs),'недоступен'))
+  await db.query('reset role')
+  await db.query("update public.members set role='child' where id=$1",[MAMA])
+  await db.query('set role authenticated')
+  await asUser(mamaUser)
+  check('письма другого ребёнка скрыты',!(await fest()).letters.length)
+  await asUser(PAPA_USER)
+  check('родитель видит письмо и общую расстановку',(await fest()).letters.length===1 && (await fest()).revision===1)
+  await festivalDate('2027-01-01')
+  const party=await fest()
+  check('в полночь начинается праздник, декабрь закрыт',party.holiday && !party.remaining && party.medals.includes(2027)
+    && await denied(festCall,festArgs('move',1,5,1),'открытую'))
+  await fest(...replyArgs)
+  check('один ответ на письмо',await denied(festCall,festArgs(...replyArgs),'уже есть ответ'))
+  await asUser(ALYOSHA_USER)
+  check('ребёнок видит поздравление',(await fest()).letters[0].reply==='С праздником!')
+  await festivalDate('2027-12-01')
+  check('награда и письма сохраняются, ёлка новая',(await fest()).revision===0 && (await fest()).medals.includes(2027)
+    && (await fest()).letters[0].year===2026)
   await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
