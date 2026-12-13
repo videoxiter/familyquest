@@ -96,6 +96,7 @@ async function applyAll() {
     await apply('0049_fox_house.sql')
     await apply('0050_companions_holidays.sql')
     await apply('0051_wardrobe.sql')
+    await apply('0052_living_room.sql')
     return
   }
 
@@ -1821,6 +1822,21 @@ try {
     && await denied(bookSQL,['add','Дата',null,'2026-12-13',null],'администратор'))
   await asUser(PAPA_USER)
   check('у второго профиля отдельный гардероб',(await dress()).revision===0)
+  const visitsSQL='select public.living_room($1,$2) r'
+  const visit=async (visible=null,revision=null)=>(await one(visitsSQL,[visible,revision])).r
+  check('гости скрыты по умолчанию',!(await visit()).guests.length &&
+    await denied('select * from public.room_visits',[],'permission'))
+  await asUser(ALYOSHA_USER)
+  check('разрешение защищено ревизией',(await visit(true,0)).visible &&
+    await denied(visitsSQL,[false,0],'изменилась'))
+  await asUser(PAPA_USER)
+  const visitors=(await visit()).guests
+  check('виден только активный зверёк и его наряд',visitors.length===1 && visitors[0].kind==='owl' &&
+    visitors[0].look.hat==='winter' && Object.keys(visitors[0]).length===2)
+  await asUser(ALYOSHA_USER)
+  await visit(false,1)
+  await asUser(PAPA_USER)
+  check('после отзыва спутник скрыт',!(await visit()).guests.length)
   check('у второго профиля свой выбор',(await pick()).species==='none')
   check('нельзя тянуть жребий в одиночку',await denied(bookSQL,['draw',null,null,null,null],'два участника'))
   const palCalendar=await book('add','Наша дата',null,'2028-02-29')

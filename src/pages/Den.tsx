@@ -1,3 +1,4 @@
+import { LivingRoom } from './LivingRoom'
 import { PetView } from '../components/PetView'
 import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
@@ -55,7 +56,9 @@ function History({house,id}:{house:House;id:string}) {
 }
 
 export default function Den(){
-  const {id}=useOutletContext<Profile>()
+  const me=useOutletContext<Profile>()
+  const {id}=me
+  const [room,open]=useState(false)
   const client=useQueryClient()
   const queryKey=key(id)
   const state=useQuery({queryKey,queryFn:()=>rpc<House>('fox_house'),refetchInterval:15000})
@@ -100,9 +103,11 @@ export default function Den(){
       <Link to="/today" className="inline-flex min-h-11 items-center text-accent">← Сегодня</Link>
       <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent">В лагерь →</Link>
     </div>
+    {!selected && !room && <Button onClick={()=>open(true)}>Гостиная в 3D</Button>}
+    {room && <Card><LivingRoom selected={selected} move={move} me={me} house={house} pal={pal.data} reaction={reaction} stroke={stroke} close={()=>open(false)}/></Card>}
     <div className="grid items-start gap-4 md:grid-cols-2">
       <div className="overflow-hidden rounded-3xl border border-white/10 bg-ink-900">
-        {selected ? <Cabin photo={house} edit={{selected,busy,select,move}} play={stroke}/> :
+        {room?null:selected ? <Cabin photo={house} edit={{selected,busy,select,move}} play={stroke}/> :
           <PetView kind="fox" level={house.fed} festive={house.date.slice(5,7)==='12'} night={house.phase==='night'} reaction={reaction} onPet={stroke}>
             <Cabin photo={house} reaction={reaction?.icon} play={stroke}/>
           </PetView>}
@@ -111,14 +116,14 @@ export default function Den(){
             <h1 className="text-xl font-bold text-amber-100">Домик Искры</h1>
             <span className="text-sm text-mist-300">{periods[house.phase]}</span>
           </div>
-          <p role="status">{selected?'Выбрано — '+names[selected-1]+'. Нажми на место в комнате или перетащи предмет.':reaction?.text??greetings[house.phase]}</p>
+          <p role="status">{selected?'Выбрано — '+names[selected-1]+(room?'. Выбери место в гостиной.':'. Нажми на место в комнате или перетащи предмет.'):reaction?.text??greetings[house.phase]}</p>
           {selected ? <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={()=>select(0)}>Готово</Button>
             <Button variant="soft" disabled={busy} onClick={()=>move(selected,spots[selected-1])}>{chosen?'На исходное место':'Поставить'}</Button>
             {chosen && <Button variant="ghost" disabled={busy} onClick={()=>action.mutate({p_action:'store',p_item:selected})}>Убрать</Button>}
           </div>:<div className="flex flex-wrap gap-2">
             <Button variant="soft" disabled={busy || house.taken} onClick={()=>action.mutate({p_action:'photo'})}>{house.taken?'Снимок дня сохранён ✓':'Сделать снимок'}</Button>
-            <Button variant="ghost" onClick={()=>select(1)}>Расставить мебель</Button>
+            <Button variant="ghost" onClick={()=>{select(1);if(room)document.querySelector('.living-room canvas')?.scrollIntoView({block:'center'})}}>Расставить мебель</Button>
           </div>}
           {action.isError && <p role="alert">Изменения не сохранены. Проверь связь и состояние домика, затем повтори.</p>}
           {state.isError && <p role="alert">Не удалось обновить домик. Данные могут устареть.</p>}
@@ -144,7 +149,7 @@ export default function Den(){
             return <button key={name} disabled={busy||house.fed<goal} aria-pressed={selected===i+1}
               className="den-item" onClick={()=>{
                 select(i+1)
-                requestAnimationFrame(()=>document.querySelector('.cabin')?.scrollIntoView({block:'center'}))
+                requestAnimationFrame(()=>document.querySelector(room?'.living-room canvas':'.cabin')?.scrollIntoView({block:'center'}))
               }}>
               <Furniture item={i+1}/>{name}
               <small>{goal>house.fed?'🔒 '+goal:house.items[i+1]?'В доме':'В запасе'}</small>

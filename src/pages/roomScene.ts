@@ -1,0 +1,109 @@
+import * as T from 'three'
+import { createPet } from '../components/petModel'
+import { interior } from './interior'
+import type { Point } from './Cabin'
+import type { RoomState } from './LivingRoom'
+
+export function mountRoom(canvas:HTMLCanvasElement,state:RoomState){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio))
+  const scene=new T.Scene()
+  scene.background=new T.Color(0x121e35)
+  const camera=new T.OrthographicCamera(-7,7,5,-5,.1,65)
+  const {house,guests,zone,toys,birthday}=state
+  const room=interior(scene,house,toys,birthday,zone,state.cards)
+  const actors=[createPet('fox',house.fed,!!toys,{}),...guests.map(g=>createPet(g.kind,0,false,g.look))]
+  const positions=[[0],[-1.03,1.12],[0,-1.66,1.66],[-.65,-2.16,.94,2.52]][actors.length-1]
+  const pads=actors.map((pet,i)=>{
+    const x=positions[i],z=i===0?1.38:i===3?2.45:i===1?1.96:1.04
+    pet.root.scale.setScalar(i===0?.955:.721)
+    pet.root.position.set(x,.104,z)
+    scene.add(pet.root)
+    return room.shadow(x,z,i===0?.91:.684)
+  })
+  let angle=-.116,zoom=1,t=0,last=0,frame=0,paused=false,visible=false,hit=-1,started=-5
+  const media=matchMedia('(prefers-reduced-motion: reduce)')
+  function draw(){
+    const a=canvas.clientWidth/Math.max(1,canvas.clientHeight)
+    const w=Math.max(6.94,4.54*a)/zoom
+    camera.left=-w;camera.right=w;camera.top=w/a;camera.bottom=-w/a
+    camera.position.set(20*Math.sin(angle),9.2,20*Math.cos(angle))
+    camera.lookAt(0,2.52,0);camera.updateProjectionMatrix()
+    room.animate(t)
+    actors.forEach((pet,i)=>{
+      const joy=i===hit?Math.max(0,1-(t-started)/.94):0
+      const sleep=house.phase==='night'&&!joy
+      pet.pose(t+i,-positions[i]*.139+angle*.65,Math.cos(t+i)*.3,0,Math.sin(joy*Math.PI),sleep,1)
+      const dx=sleep?0:.106*Math.sin(t*1.22+i)
+      pet.root.position.x=pads[i].position.x=positions[i]+dx
+    })
+    renderer.render(scene,camera)
+  }
+  function tick(now:number){
+    frame=requestAnimationFrame(tick)
+    if(now-last<40)return
+    t+=Math.min(.08,(now-last)/1000);last=now
+    draw()
+  }
+  function resume(){
+    cancelAnimationFrame(frame)
+    paused=media.matches||document.documentElement.dataset.motion==='off'
+    if(paused)started=-5
+    if(!visible||document.hidden)return
+    draw()
+    if(!paused)frame=requestAnimationFrame(tick)
+  }
+  const motion=new MutationObserver(resume)
+  motion.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']})
+  document.addEventListener('visibilitychange',resume)
+  media.addEventListener('change',resume)
+  const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;resume()})
+  observer.observe(canvas)
+  const resize=new ResizeObserver(()=>{
+    if(!canvas.clientWidth||!canvas.clientHeight)return
+    renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+    draw()
+  })
+  resize.observe(canvas)
+  const timer=setInterval(()=>{if(paused&&visible&&!document.hidden)draw()},30000)
+  return {
+    move(delta:number,scale=0){
+      angle=Math.max(-.59,Math.min(.59,angle+delta))
+      zoom=Math.max(.87,Math.min(1.65,zoom+scale))
+      draw()
+    },
+    reset(){angle=-.116;zoom=1;draw()},
+    stroke(i:number){if(!paused){hit=i;started=t;draw()}},
+    place(id:number,x:number,y:number):Point|null{
+      const ray=new T.Raycaster()
+      ray.setFromCamera(new T.Vector2(x,y),camera)
+      const wall=[4,5,8].includes(id)
+      const surface=wall?new T.Plane(new T.Vector3(0,0,1),1.94):new T.Plane(new T.Vector3(0,1,0),-.085)
+      const pt=ray.ray.intersectPlane(surface,new T.Vector3())
+      if(!pt||Math.abs(pt.x)>5.89||(wall?(pt.y<.3||pt.y>5.7):Math.abs(pt.z)>3.85))return null
+      return [T.MathUtils.clamp(Math.round(pt.x/.115+50),10,90),
+        T.MathUtils.clamp(Math.round(wall?(5.74-pt.y)/.062:pt.z/.093+55),18,85)]
+    },
+    pick(x:number,y:number){
+      const ray=new T.Raycaster()
+      ray.setFromCamera(new T.Vector2(x,y),camera)
+      return actors.findIndex(pet=>ray.intersectObject(pet.root,true).length>0)
+    },
+    save(){
+      draw()
+      const ratio=renderer.getPixelRatio()
+      try {
+        renderer.setPixelRatio(Math.min(4,1600/canvas.clientWidth))
+        draw()
+        const a=document.createElement('a')
+        a.href=canvas.toDataURL('image/png');a.download='FamilyQuest-'+house.date+'.png';a.click()
+      }finally{renderer.setPixelRatio(ratio);draw()}
+    },
+    dispose(){
+      clearInterval(timer);cancelAnimationFrame(frame)
+      observer.disconnect();resize.disconnect();motion.disconnect()
+      media.removeEventListener('change',resume);document.removeEventListener('visibilitychange',resume)
+      actors.forEach(p=>p.dispose());room.dispose();renderer.dispose();renderer.forceContextLoss()
+    }
+  }
+}
