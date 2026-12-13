@@ -1,0 +1,18 @@
+.pet-sky {
+  position:relative; isolation:isolate; overflow:hidden; border-radius:1.25rem;
+  background:radial-gradient(ellipse at 48% 85%,#ffb875 0%,#d87b83 23%,transparent 55%),
+    radial-gradient(ellipse at 82% 55%,#22a49e,transparent 58%),linear-gradient(155deg,#151841,#344779 52%,#102445);
+}
+.pet-sky::before,.pet-sky::after {content:"";position:absolute;inset:0;z-index:-1}
+.pet-sky::before {
+  background:radial-gradient(circle at 22% 30%,#fff5ce 1.2px,transparent 1.8px) 0 0/83px 91px,
+    radial-gradient(circle at 78% 12%,#ffffff9c .7px,transparent 1.4px) 0 0/53px 47px;
+}
+.pet-sky::after {
+  background:linear-gradient(#255475,#133854 68%,#18304c);
+  clip-path:polygon(0 60%,5% 47%,10% 62%,8% 62%,14% 75%,20% 58%,30% 80%,70% 80%,80% 63%,84% 73%,90% 57%,88% 57%,94% 39%,100% 57%,98% 57%,100% 62%,100% 100%,0 100%);
+}
+.pet-sky canvas {display:block;width:100%;height:clamp(265px,75vw,365px);touch-action:pan-y pinch-zoom;cursor:grab}
+.pet-sky canvas:active {cursor:grabbing}
+.pet-sky span,.pet-sky strong {position:absolute;top:8%;right:9%;pointer-events:none}
+.pet-sky strong {color:#ff658a;font-size:2rem;text-shadow:0 0 14px #ffe4a0}

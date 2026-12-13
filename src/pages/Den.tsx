@@ -1,3 +1,4 @@
+import { PetView } from '../components/PetView'
 import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -83,6 +84,10 @@ export default function Den(){
     onError:()=>void state.refetch()
   })
   if(!house)return state.isError?<Button onClick={()=>void state.refetch()}>Загрузить домик ещё раз</Button>:<Spinner/>
+  const stroke=()=>{
+    react({icon:'♥',text:moods[pets%moods.length]})
+    pet(pets+1)
+  }
   const busy=action.isPending
   const chosen=house.items[selected]
   const move=(item:number,[x,y]:Point)=>{
@@ -97,11 +102,10 @@ export default function Den(){
     </div>
     <div className="grid items-start gap-4 md:grid-cols-2">
       <div className="overflow-hidden rounded-3xl border border-white/10 bg-ink-900">
-        <Cabin photo={house} edit={selected?{selected,busy,select,move}:undefined}
-          reaction={reaction?.icon} play={()=>{
-            react({icon:'♥',text:moods[pets%moods.length]})
-            pet(pets+1)
-          }}/>
+        {selected ? <Cabin photo={house} edit={{selected,busy,select,move}} play={stroke}/> :
+          <PetView kind="fox" level={house.fed} festive={house.date.slice(5,7)==='12'} night={house.phase==='night'} reaction={reaction} onPet={stroke}>
+            <Cabin photo={house} reaction={reaction?.icon} play={stroke}/>
+          </PetView>}
         <div className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-xl font-bold text-amber-100">Домик Искры</h1>
@@ -140,7 +144,7 @@ export default function Den(){
             return <button key={name} disabled={busy||house.fed<goal} aria-pressed={selected===i+1}
               className="den-item" onClick={()=>{
                 select(i+1)
-                document.querySelector('.cabin')?.scrollIntoView({block:'center'})
+                requestAnimationFrame(()=>document.querySelector('.cabin')?.scrollIntoView({block:'center'}))
               }}>
               <Furniture item={i+1}/>{name}
               <small>{goal>house.fed?'🔒 '+goal:house.items[i+1]?'В доме':'В запасе'}</small>

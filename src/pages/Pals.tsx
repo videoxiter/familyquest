@@ -1,3 +1,4 @@
+import { PetView } from '../components/PetView'
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useOutletContext } from 'react-router-dom'
@@ -76,7 +77,7 @@ function Choose({data,me}:{data:PalState;me:Profile}){
   return <div className="grid items-start gap-4 md:grid-cols-2">
     <div className="space-y-3">
       <div className="pal-stage space-y-3">
-        <div className="pal-hop" key={kind}><Animal kind={kind} done={data.done}/></div>
+        <PetView kind={kind} level={data.done}><div className="pal-hop" key={kind}><Animal kind={kind} done={data.done}/></div></PetView>
         <h2 className="break-words text-xl font-bold">{names[kind]?.trim()||pals[kind][1]} · {pals[kind][0]}</h2>
         <p>{pals[kind][3]}</p>
         <input aria-label="Имя зверька" maxLength={20} className="w-full rounded-xl bg-ink-950 p-3" placeholder={'Имя по умолчанию — '+pals[kind][1]}

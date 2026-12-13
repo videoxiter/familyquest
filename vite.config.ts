@@ -19,6 +19,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
+          'three-core': [fileURLToPath(new URL('./node_modules/three/build/three.core.js', import.meta.url))],
           query: ['@tanstack/react-query'],
           supabase: ['@supabase/supabase-js'],
         },

@@ -1,0 +1,170 @@
+import * as T from 'three'
+import { pals, type Kind } from './Animal'
+
+export type Species = Kind | 'fox'
+type Point = [number, number, number]
+
+export function createPet(kind: Species, level: number, festive: boolean) {
+  const fox = kind === 'fox', bunny = kind === 'rabbit', owl = kind === 'owl'
+  const bird = owl || kind === 'penguin', cat = kind === 'cat'
+  const fur = kind === 'fox' ? '#fa7926' : pals[kind][4]
+  const dark = kind === 'fox' ? '#69312e' : pals[kind][5]
+  const cream = '#fff2d6', ink = '#27182a', gold = '#ffc235'
+  const root = new T.Group()
+  const materials = new Map<string,T.Material>()
+  const geometries = new Set<T.BufferGeometry>()
+  const sphere = new T.SphereGeometry(1,32,22)
+  function part(parent:T.Object3D, geometry:T.BufferGeometry, color:string, x:number,y:number,z:number){
+    geometries.add(geometry)
+    let material = materials.get(color)
+    if(!material){
+      material = color==='#ffffff' ? new T.MeshBasicMaterial({color}) :
+        new T.MeshStandardMaterial({color,roughness:color===ink?.23:.77})
+      materials.set(color,material)
+    }
+    const mesh = new T.Mesh(geometry,material)
+    mesh.position.set(x,y,z)
+    parent.add(mesh)
+    return mesh
+  }
+  function oval(parent:T.Object3D,c:string,x:number,y:number,z:number,w:number,h:number,d:number){
+    const o=part(parent,sphere,c,x,y,z)
+    o.scale.set(w,h,d)
+    return o
+  }
+  function group(parent:T.Object3D,x:number,y:number,z:number){
+    const g=new T.Group()
+    parent.add(g)
+    g.position.set(x,y,z)
+    return g
+  }
+  function line(parent:T.Object3D,c:string,r:number,...points:Point[]){
+    const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+    return part(parent,new T.TubeGeometry(path,24,r,8,false),c,0,0,0)
+  }
+  const body=group(root,0,0,0), head=group(body,0,1.56,.06)
+  const tail=group(body,0,.32,-.29)
+  const eyes:T.Group[]=[], ears:T.Group[]=[]
+  oval(body,fur,0,.69,0,.6,.72,.52)
+  oval(body,cream,0,.68,.26,.45,.58,.32)
+  oval(head,fur,0,0,0,.89,.73,.705)
+  if(fox || kind==='squirrel'){
+    // A continuous tapered brush, curved back towards the shoulder.
+    const path=new T.CatmullRomCurve3([new T.Vector3(),new T.Vector3(.65,.04,-.25),
+      new T.Vector3(1,.48,-.31),new T.Vector3(1.05,1,-.28),new T.Vector3(.85,1.36,-.23)])
+    const brush=new T.TubeGeometry(path,40,1,24,false)
+    const pos=brush.attributes.position, v=new T.Vector3()
+    for(let i=0;i<pos.count;i++){
+      const t=Math.floor(i/25)/40, center=path.getPointAt(t)
+      v.fromBufferAttribute(pos,i).sub(center).multiplyScalar((fox?.32:.4)*Math.sin(Math.PI*t)**.65).add(center)
+      pos.setXYZ(i,v.x,v.y,v.z)
+    }
+    brush.computeVertexNormals()
+    const base=part(tail,brush,fur,0,0,0)
+    if(fox){
+      const tip=brush.clone()
+      brush.setDrawRange(0,27*24*6)
+      tip.setDrawRange(27*24*6,13*24*6)
+      part(tail,tip,cream,0,0,0)
+    }else base.scale.y=1.13
+  }else if(cat){
+    line(tail,dark,.105,[0,0,0],[.75,0,-.08],[1,.34,-.1],[.93,.72,-.16])
+    oval(tail,cream,.93,.72,-.16,.11,.14,.11)
+  }else if(bunny) oval(tail,cream,0,.1,-.32,.27,.25,.25)
+  for(const s of [-1,1]){
+    oval(body,bird?gold:cream,s*.32,.142,.27,.235,.145,.3)
+    oval(body,bird?dark:fur,s*.48,.69,.22,.161,.36,.19).rotation.z=s*.32
+    if(!bird) oval(body,fox?dark:cream,s*.405,.44,.356,.151,.16,.15)
+    const ear=group(head,s*.52,.39,0)
+    ears.push(ear)
+    if(bunny){
+      oval(ear,fur,0,.39,0,.21,.64,.154)
+      oval(ear,'#ff9da7',0,.43,.075,.137,.49,.096)
+    }else if(!bird){
+      const shape=new T.SphereGeometry(1,32,24)
+      const p=shape.attributes.position
+      for(let i=0;i<p.count;i++){
+        const w=1-.74*p.getY(i)
+        p.setXYZ(i,p.getX(i)*w,p.getY(i),p.getZ(i)*w)
+      }
+      shape.computeVertexNormals()
+      part(ear,shape,fur,0,.19,0).scale.set(.277,.49,.222)
+      part(ear,shape,fox?'#802e35':'#ff9b98',0,.23,.09).scale.set(.186,.344,.158)
+    }else if(owl) oval(ear,dark,0,.075,0,.16,.32,.187)
+    if(bird) oval(head,cream,s*.307,.008,.485,.415,.456,.2)
+    else {
+      oval(head,cream,s*.305,-.278,.405,.48,.294,.265).rotation.z=s*.22
+      oval(head,cream,s*.099,-.187,.665,.16,.113,.113)
+    }
+    const eye=group(head,s*.344,.04,bird?.67:.635)
+    eyes.push(eye)
+    oval(eye,ink,0,0,0,bird?.161:.101,bird?.185:.139,.072)
+    oval(eye,'#ffffff',-.025,.05,.067,.034,.034,.016)
+    oval(eye,'#ffffff',.035,-.035,.069,.014,.014,.009)
+    oval(head,'#ff9991',s*.52,-.126,bird?.65:.596,.09,.045,.03)
+    if(!bird) line(head,ink,.012,[0,-.228,.757],[s*.066,-.268,.748],[s*.126,-.244,.766])
+    if(cat)for(const y of [-.24,-.31])line(head,dark,.009,[s*.48,y,.68],[s*.73,y,.66],[s*.97,y*1.1,.59])
+  }
+  if(cat)for(const s of [-1,0,1]) oval(head,dark,s*.15,.49,.48,.05,.167,.04).rotation.x=-.73
+  if(bird){
+    const bill=part(head,new T.ConeGeometry(.135,.218,16),gold,0,-.158,.772)
+    bill.rotation.x=owl?2.54:1.88
+    oval(head,gold,0,-.105,.733,.129,.072,.089)
+    if(!owl) oval(head,cream,0,-.324,.517,.362,.246,.13)
+  }else oval(head,bunny?'#dc7084':ink,0,-.147,.752,.091,.068,.081)
+  if(kind==='squirrel'){
+    for(const s of [-1,1]){
+      oval(head,'#ffffff',s*.037,-.302,.722,.036,.061,.024)
+      oval(ears[s===1?1:0],dark,0,.693,0,.048,.155,.052)
+    }
+  }
+
+  if(festive || level>=5){
+    const wool=festive?'#ce2441':'#009a95'
+    oval(body,wool,0,.991,.04,.635,.151,.56)
+    oval(body,wool,-.28,.741,.525,.122,.31,.063).rotation.z=-.33
+    oval(body,cream,-.348,.54,.53,.127,.034,.066).rotation.z=-.33
+  }
+  if(!fox && level>=15){
+    const star=new T.Shape()
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5,r=i%2?.064:.14
+      if(i)star.lineTo(Math.sin(a)*r,Math.cos(a)*r)
+      else star.moveTo(0,r)
+    }
+    star.closePath()
+    part(body,new T.ExtrudeGeometry(star,{depth:.025,bevelThickness:.012,bevelSize:.012}),gold,0,.84,.59)
+  }
+  if(fox && level>=15){
+    oval(body,'#9b4c29',0,.825,-.497,.49,.48,.26)
+    oval(body,'#e28d42',0,.985,-.622,.46,.223,.17)
+    oval(body,gold,0,.86,-.793,.063,.065,.023)
+    if(level>=25){
+      oval(body,'#ffda67',-.615,.57,.45,.136,.185,.126)
+      for(const y of [.395,.738])oval(body,dark,-.615,y,.45,.158,.048,.147)
+    }
+  }
+  if(level>=(fox?40:30)){
+    part(head,new T.CylinderGeometry(.267,.225,.139,24),gold,0,.741,0)
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3
+      part(head,new T.ConeGeometry(.115,.19,8),gold,.207*Math.sin(a),.89,.207*Math.cos(a))
+      oval(head,'#ff5262',.207*Math.sin(a),.99,.207*Math.cos(a),.035,.035,.035)
+    }
+  }
+  function pose(t:number,turn:number,lookX:number,lookY:number,joy:number,sleep:boolean){
+    root.rotation.y=turn
+    body.scale.y=(sleep?.88:1)+.012*Math.sin(2.5*t)
+    body.position.y=joy*.158
+    head.rotation.set(sleep?.26:lookY*.21-.135*joy,lookX*.4,.043*Math.sin(t*1.8)+joy*.18)
+    tail.rotation.y=.27*Math.sin(t*2.35)+joy*.41
+    tail.rotation.z=.068*Math.sin(t*3.1)+joy*.15
+    ears.forEach((g,i)=>g.rotation.z=(i?1:-1)*(-.41+.055*Math.sin(t*3+i)-joy*.22))
+    const blink=Math.max(.065,Math.min(1,Math.abs((t+1.6)%4.4-2.2)*9))
+    eyes.forEach(g=>g.scale.y=sleep||joy>.56?.076:blink)
+  }
+  return {root,pose,dispose(){
+    geometries.forEach(g=>g.dispose())
+    materials.forEach(m=>m.dispose())
+  }}
+}
