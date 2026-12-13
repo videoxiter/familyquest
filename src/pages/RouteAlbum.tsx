@@ -1,3 +1,4 @@
+import { PetMoments } from '../components/PetMoments'
 import { WinterCards } from './Winter'
 import { Link, useOutletContext } from 'react-router-dom'
 import { RouteArt } from '../components/Camp'
@@ -19,6 +20,7 @@ export default function RouteAlbum() {
         <p className="max-w-prose text-sm text-mist-300">Открытка за маршрут появляется после окончания месяца, когда за этот месяц вовремя закрыто не меньше 45 ежедневных дел.</p>
       </header>
       <Link to="/den" className="inline-flex min-h-11 items-center text-accent">Домик Искры и семейная летопись →</Link>
+      <PetMoments key={id} id={id}/>
       <WinterCards id={id} />
       {album.isLoading && <div className="py-5"><Spinner /></div>}
       {album.isError && <Card>

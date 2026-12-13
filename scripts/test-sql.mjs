@@ -97,6 +97,7 @@ async function applyAll() {
     await apply('0050_companions_holidays.sql')
     await apply('0051_wardrobe.sql')
     await apply('0052_living_room.sql')
+    await apply('0053_pet_bonds.sql')
     return
   }
 
@@ -1832,11 +1833,19 @@ try {
   await asUser(PAPA_USER)
   const visitors=(await visit()).guests
   check('виден только активный зверёк и его наряд',visitors.length===1 && visitors[0].kind==='owl' &&
-    visitors[0].look.hat==='winter' && Object.keys(visitors[0]).length===2)
+    visitors[0].look.hat==='winter' && Object.keys(visitors[0]).length===3 && !visitors[0].token.includes(ALYOSHA_USER))
+  const bondSQL='select public.room_bonds($1,$2) r', token=visitors[0].token
+  check('пара получает одно сердце, повтор и подмена закрыты',
+    Object.values((await one(bondSQL,[token,'fox'])).r)[0]===1 &&
+    Object.values((await one(bondSQL,['fox',token])).r)[0]===1 &&
+    await denied(bondSQL,['fox','fake'],'недоступна') &&
+    await denied(bondSQL,[token,token],'недоступна') &&
+    await denied('select * from public.pet_bonds',[],'permission'))
   await asUser(ALYOSHA_USER)
   await visit(false,1)
   await asUser(PAPA_USER)
-  check('после отзыва спутник скрыт',!(await visit()).guests.length)
+  check('после отзыва спутник скрыт',!(await visit()).guests.length &&
+    !Object.keys((await visit()).bonds).length && await denied(bondSQL,[token,'fox'],'недоступна'))
   check('у второго профиля свой выбор',(await pick()).species==='none')
   check('нельзя тянуть жребий в одиночку',await denied(bookSQL,['draw',null,null,null,null],'два участника'))
   const palCalendar=await book('add','Наша дата',null,'2028-02-29')

@@ -32,3 +32,31 @@ test('Мяч летит по дуге, достигает партнёра и в
   assert(pass(a,b,.5).y>pass(a,b,0).y)
   assert.deepEqual(pass(a,a,.5),{x:1,z:0,y:2.22})
 })
+import {bond,nature,rank,saveShots,shots} from '../src/lib/petFeelings.ts'
+
+test('Дружба различает двух одинаковых зверят и не зависит от порядка',()=>{
+  assert.equal(bond('fox','1:cat'),bond('1:cat','fox'))
+  assert.notEqual(bond('fox','1:cat'),bond('fox','2:cat'))
+  assert.notEqual(bond('fox','1:cat'),bond('fox','1:owl'))
+  assert.deepEqual([0,1,2,3,5,6].map(rank),['Знакомство','Приятели','Приятели','Друзья','Друзья','Неразлучные'])
+  assert.equal(new Set(Object.values(nature).map(v=>v[0])).size,6)
+})
+
+test('Альбом разделён по профилям, хранит до 12 кадров и исключает посторонние ссылки',()=>{
+  const data=new Map()
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    setItem:(key,value)=>data.set(key,value),getItem:key=>data.get(key)
+  }})
+  try{
+    saveShots('one',Array.from({length:13},(_,id)=>({id,image:'data:image/jpeg;base64,abc'})))
+    assert.equal(shots('one').length,12)
+    assert.equal(shots('one').at(-1).id,11)
+    assert.equal(shots('two').length,0)
+    saveShots('two',[{image:'https://example.org'}])
+    assert.equal(shots('two').length,0)
+  }finally{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage
+  }
+})

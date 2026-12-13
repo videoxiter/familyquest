@@ -134,6 +134,7 @@ export function interior(scene:T.Scene,house:Photo,toys:number[][]|null,birthday
     ball(-gold,4.37,3.98,-3.04,.27,.27,.035)
     for(let i=0;i<3;i++)tip(i%2?pine:teal,2.73+i*.79,2.88,-3.02,.775,1.36+i%2*.79).scale.z=.05
   }
+  const lamp:T.Mesh[]=[]
   const furniture=new Map<number,T.Group>()
   const hands:T.Group[]=[]
   for(const [key,[u,v]] of Object.entries(house.items)){
@@ -159,8 +160,7 @@ export function interior(scene:T.Scene,house:Photo,toys:number[][]|null,birthday
       }
     }else if(id===3){
       f.drum(wood,0,1.4,0,.069,2.8);f.drum(honey,0,.091,0,.43,.15)
-      f.drum(-0xffd184,0,2.71,0,.51,.74)
-      f.ball(-cream,0,2.31,0,.179)
+      lamp.push(f.drum(-0xffd184,0,2.71,0,.51,.74),f.ball(-cream,0,2.31,0,.179))
     }else if(id===4){
       f.box(honey,0,0,0,2.2,.15,.57)
       for(let i=0;i<8;i++){
@@ -247,8 +247,16 @@ export function interior(scene:T.Scene,house:Photo,toys:number[][]|null,birthday
     if(target)glow.position.copy(target.position).add(new T.Vector3(0,id===3?2.36:.52,.57))
     if(id===0)fire.intensity+=pulse*10
   }
-  return {animate,shadow,toy,furniture,interact,dispose(){
+  const dim=new T.MeshStandardMaterial({color:0x876f82})
+  const lit=lamp.map(l=>l.material)
+  const day=sun.intensity
+  function bedtime(amount:number){
+    sun.intensity=day*(1-.82*amount)
+    lamp.forEach((l,i)=>l.material=amount>.45?dim:lit[i])
+  }
+  return {bedtime,animate,shadow,toy,furniture,interact,dispose(){
     for(const g of [cube,sphere,cylinder,cone])g.dispose()
+    dim.dispose()
     mats.forEach(m=>m.dispose());shadowMat.dispose()
   }}
 }

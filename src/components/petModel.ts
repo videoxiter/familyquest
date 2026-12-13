@@ -210,6 +210,14 @@ export function createPet(kind: Species, level: number, festive: boolean, style:
       oval(head,'#ff5262',.207*Math.sin(a),.99,.207*Math.cos(a),.035,.035,.035)
     }
   }
+  const pajamas=group(body,0,0,0)
+  pajamas.visible=false
+  function dress(color:string){
+    oval(pajamas,color,0,.68,.03,.644,.698,.635)
+    for(const y of [.42,.65,.88])oval(pajamas,cream,0,y,.68,.054,.054,.035)
+    oval(pajamas,cream,0,1.02,.04,.68,.092,.606)
+    for(const s of [-1,1])oval(pajamas,color,s*.555,.81,.21,.185,.21,.235)
+  }
   function pose(t:number,turn:number,lookX:number,lookY:number,joy:number,sleep:boolean,phase:number,step=0,walk=0,wavePaw=0){
     root.rotation.y=turn
     body.scale.y=(sleep?.88:1)+.012*Math.sin(2.5*t)
@@ -239,7 +247,13 @@ export function createPet(kind: Species, level: number, festive: boolean, style:
     const blink=Math.max(.065,Math.min(1,Math.abs((t+1.6)%4.4-2.2)*9))
     eyes.forEach(g=>g.scale.y=sleep||joy>.56?.076:blink)
   }
-  return {root,pose,dispose(){
+  function clap(t:number){
+    for(const {arm,side} of limbs)arm.rotation.z=-side*(.35+.42*Math.sin(t*16))
+  }
+  function embrace(){
+    for(const {arm,side} of limbs){arm.rotation.x=-1.52;arm.rotation.z=side*.16}
+  }
+  return {root,pose,clap,embrace,pajamas,dress,dispose(){
     geometries.forEach(g=>g.dispose())
     materials.forEach(m=>m.dispose())
   }}

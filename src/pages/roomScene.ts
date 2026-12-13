@@ -1,3 +1,5 @@
+import { dreams } from './roomDreams'
+import { type Moment,type Signals } from '../lib/petFeelings'
 import { roomLife } from './roomLife'
 import * as T from 'three'
 import { createPet } from '../components/petModel'
@@ -5,7 +7,7 @@ import { interior } from './interior'
 import type { Point } from './Cabin'
 import type { RoomState } from './LivingRoom'
 
-export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:string)=>void){
+export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:string)=>void,signals:Signals,capture:(e:Moment,photo:()=>string)=>void){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio))
   const scene=new T.Scene()
@@ -22,7 +24,13 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:str
     scene.add(pet.root)
     return room.shadow(x,z,i===0?.91:.684)
   })
-  const life=roomLife(room,actors,pads,['fox',...guests.map(g=>g.kind)],!!toys,birthday,house.phase==='night',say)
+  const kinds=['fox' as const,...guests.map(g=>g.kind)]
+  const fx=dreams(scene,actors,kinds,['Искра',...guests.map(g=>g.name)])
+  let pending:Moment|undefined
+  const life=roomLife(room,actors,pads,kinds,!!toys,birthday,house.phase==='night',say,fx,{
+    ...signals,moment(event){pending=event;signals.moment(event)}
+  },house.phase==='evening')
+  let first=true
   let angle=-.116,zoom=1,t=0,last=0,frame=0,paused=false,visible=false,hit=-1,started=-5
   const media=matchMedia('(prefers-reduced-motion: reduce)')
   function draw(){
@@ -34,6 +42,20 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:str
     room.animate(t)
     life.update(t,angle,hit,Math.sin(Math.PI*Math.max(0,1-(t-started)/.94)))
     renderer.render(scene,camera)
+    if(visible&&!paused&&canvas.width&&canvas.height){
+      const photo=()=>{
+        const c=document.createElement('canvas')
+        c.width=Math.min(560,canvas.width);c.height=Math.round(c.width*canvas.height/canvas.width)
+        c.getContext('2d')!.drawImage(canvas,0,0,c.width,c.height)
+        return c.toDataURL('image/jpeg',.78)
+      }
+      if(first){
+        first=false
+        if(guests.length)capture({key:'first',title:'Первая встреча'},photo)
+        if(birthday||toys&&['12-31','01-01'].includes(house.date.slice(5)))capture({key:'holiday',title:birthday?'День рождения':'Новый год'},photo)
+      }
+      if(pending){capture(pending,photo);pending=undefined}
+    }
   }
   function tick(now:number){
     frame=requestAnimationFrame(tick)
@@ -64,6 +86,20 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:str
   const timer=setInterval(()=>{if(paused&&visible&&!document.hidden)draw()},30000)
   return {
     hold:life.hold,
+    game:life.game,
+    grab(x:number,y:number){
+      const ray=new T.Raycaster()
+      ray.setFromCamera(new T.Vector2(x,y),camera)
+      return actors.findIndex(p=>ray.intersectObject(p.root,true).length>0)
+    },
+    carry(i:number,x:number,y:number,end=false){
+      const ray=new T.Raycaster()
+      ray.setFromCamera(new T.Vector2(x,y),camera)
+      const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-1),new T.Vector3())
+      const seat=[1,6].find(id=>room.furniture.has(id)&&ray.intersectObject(room.furniture.get(id)!,true).length)
+      life.carry(i,point??actors[i].root.position,seat??-1,end)
+      draw()
+    },
     play(){if(!paused)life.play()},
     meet(){if(!paused)life.meet()},
     visit(id:number){if(!paused)life.visit(id)},
@@ -73,7 +109,7 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:str
       draw()
     },
     reset(){angle=-.116;zoom=1;draw()},
-    stroke(i:number){if(!paused){hit=i;started=t;draw()}},
+    stroke(i:number){if(!paused){hit=i;started=t;life.stroke(i);draw()}},
     place(id:number,x:number,y:number):Point|null{
       const ray=new T.Raycaster()
       ray.setFromCamera(new T.Vector2(x,y),camera)
@@ -110,7 +146,7 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:str
       clearInterval(timer);cancelAnimationFrame(frame)
       observer.disconnect();resize.disconnect();motion.disconnect()
       media.removeEventListener('change',resume);document.removeEventListener('visibilitychange',resume)
-      actors.forEach(p=>p.dispose());room.dispose();renderer.dispose();renderer.forceContextLoss()
+      fx.dispose();actors.forEach(p=>p.dispose());room.dispose();renderer.dispose();renderer.forceContextLoss()
     }
   }
 }
