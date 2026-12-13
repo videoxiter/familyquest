@@ -72,10 +72,13 @@ export function createPet(kind: Species, level: number, festive: boolean, style:
     line(tail,dark,.105,[0,0,0],[.75,0,-.08],[1,.34,-.1],[.93,.72,-.16])
     oval(tail,cream,.93,.72,-.16,.11,.14,.11)
   }else if(bunny) oval(tail,cream,0,.1,-.32,.27,.25,.25)
+  const limbs:{side:number;foot:T.Mesh;arm:T.Group}[]=[]
   for(const s of [-1,1]){
-    oval(body,bird?gold:cream,s*.32,.142,.27,.235,.145,.3)
-    oval(body,bird?dark:fur,s*.48,.69,.22,.161,.36,.19).rotation.z=s*.32
-    if(!bird) oval(body,fox?dark:cream,s*.405,.44,.356,.151,.16,.15)
+    const foot=oval(body,bird?gold:cream,s*.32,.142,.27,.235,.145,.3)
+    const arm=group(body,s*.56,.94,.18)
+    oval(arm,bird?dark:fur,-s*.08,-.25,.04,.161,.36,.19).rotation.z=s*.32
+    if(!bird) oval(arm,fox?dark:cream,-s*.155,-.5,.176,.151,.16,.15)
+    limbs.push({side:s,foot,arm})
     const ear=group(head,s*.52,.39,0)
     ears.push(ear)
     if(bunny){
@@ -207,7 +210,7 @@ export function createPet(kind: Species, level: number, festive: boolean, style:
       oval(head,'#ff5262',.207*Math.sin(a),.99,.207*Math.cos(a),.035,.035,.035)
     }
   }
-  function pose(t:number,turn:number,lookX:number,lookY:number,joy:number,sleep:boolean,phase:number){
+  function pose(t:number,turn:number,lookX:number,lookY:number,joy:number,sleep:boolean,phase:number,step=0,walk=0,wavePaw=0){
     root.rotation.y=turn
     body.scale.y=(sleep?.88:1)+.012*Math.sin(2.5*t)
     body.position.y=joy*.158
@@ -225,6 +228,13 @@ export function createPet(kind: Species, level: number, festive: boolean, style:
     if(kind==='penguin'){
       body.position.x=.43*Math.sin(phase*Math.PI*2)
       body.rotation.z=-body.position.x*.37
+    }
+    for(const {side,foot,arm} of limbs){
+      const stride=Math.sin(step)*side*walk
+      foot.position.z=.27+.189*stride
+      foot.position.y=.142+Math.max(0,side*Math.cos(step))*.123*walk
+      arm.rotation.x=stride*.52-wavePaw*1.12
+      arm.rotation.z=side*(owl?(.95+.73*Math.sin(step))*walk:.16*walk)+side*.32*wavePaw
     }
     const blink=Math.max(.065,Math.min(1,Math.abs((t+1.6)%4.4-2.2)*9))
     eyes.forEach(g=>g.scale.y=sleep||joy>.56?.076:blink)

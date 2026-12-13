@@ -1,10 +1,11 @@
+import { roomLife } from './roomLife'
 import * as T from 'three'
 import { createPet } from '../components/petModel'
 import { interior } from './interior'
 import type { Point } from './Cabin'
 import type { RoomState } from './LivingRoom'
 
-export function mountRoom(canvas:HTMLCanvasElement,state:RoomState){
+export function mountRoom(canvas:HTMLCanvasElement,state:RoomState,say:(text:string)=>void){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio))
   const scene=new T.Scene()
@@ -21,6 +22,7 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState){
     scene.add(pet.root)
     return room.shadow(x,z,i===0?.91:.684)
   })
+  const life=roomLife(room,actors,pads,['fox',...guests.map(g=>g.kind)],!!toys,birthday,house.phase==='night',say)
   let angle=-.116,zoom=1,t=0,last=0,frame=0,paused=false,visible=false,hit=-1,started=-5
   const media=matchMedia('(prefers-reduced-motion: reduce)')
   function draw(){
@@ -30,13 +32,7 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState){
     camera.position.set(20*Math.sin(angle),9.2,20*Math.cos(angle))
     camera.lookAt(0,2.52,0);camera.updateProjectionMatrix()
     room.animate(t)
-    actors.forEach((pet,i)=>{
-      const joy=i===hit?Math.max(0,1-(t-started)/.94):0
-      const sleep=house.phase==='night'&&!joy
-      pet.pose(t+i,-positions[i]*.139+angle*.65,Math.cos(t+i)*.3,0,Math.sin(joy*Math.PI),sleep,1)
-      const dx=sleep?0:.106*Math.sin(t*1.22+i)
-      pet.root.position.x=pads[i].position.x=positions[i]+dx
-    })
+    life.update(t,angle,hit,Math.sin(Math.PI*Math.max(0,1-(t-started)/.94)))
     renderer.render(scene,camera)
   }
   function tick(now:number){
@@ -67,6 +63,10 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState){
   resize.observe(canvas)
   const timer=setInterval(()=>{if(paused&&visible&&!document.hidden)draw()},30000)
   return {
+    hold:life.hold,
+    play(){if(!paused)life.play()},
+    meet(){if(!paused)life.meet()},
+    visit(id:number){if(!paused)life.visit(id)},
     move(delta:number,scale=0){
       angle=Math.max(-.59,Math.min(.59,angle+delta))
       zoom=Math.max(.87,Math.min(1.65,zoom+scale))
@@ -87,7 +87,14 @@ export function mountRoom(canvas:HTMLCanvasElement,state:RoomState){
     pick(x:number,y:number){
       const ray=new T.Raycaster()
       ray.setFromCamera(new T.Vector2(x,y),camera)
-      return actors.findIndex(pet=>ray.intersectObject(pet.root,true).length>0)
+      const actor=actors.findIndex(pet=>ray.intersectObject(pet.root,true).length>0)
+      if(actor<0&&!paused){
+        for(const [id,g] of room.furniture)if(ray.intersectObject(g,true).length){
+          life.visit(id)
+          break
+        }
+      }
+      return actor
     },
     save(){
       draw()

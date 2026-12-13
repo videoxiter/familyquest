@@ -134,6 +134,7 @@ export function interior(scene:T.Scene,house:Photo,toys:number[][]|null,birthday
     ball(-gold,4.37,3.98,-3.04,.27,.27,.035)
     for(let i=0;i<3;i++)tip(i%2?pine:teal,2.73+i*.79,2.88,-3.02,.775,1.36+i%2*.79).scale.z=.05
   }
+  const furniture=new Map<number,T.Group>()
   const hands:T.Group[]=[]
   for(const [key,[u,v]] of Object.entries(house.items)){
     const id=Number(key),wall=[4,5,8].includes(id)
@@ -141,6 +142,7 @@ export function interior(scene:T.Scene,house:Photo,toys:number[][]|null,birthday
     const g=group(x,wall?Math.max(.94,5.74-v*.062):.085,z)
     if(toys && id===5 && x>2.42 && x<4.64)g.position.x=4.75
     const f=tools(g)
+    furniture.set(id,g)
     if(!wall)shadow(x,z,id===1?1.04:.56)
     if(id===1){
       g.rotation.y=-x*.113
@@ -221,7 +223,31 @@ export function interior(scene:T.Scene,house:Photo,toys:number[][]|null,birthday
     bulbs.forEach((b,i)=>b.scale.setScalar(.091+.023*Math.sin(t*3+i)))
     flakes.forEach((f,i)=>{f.position.y=4.681-((i*.413+t*.534)%2.68)})
   }
-  return {animate,shadow,dispose(){
+  const toy=group(0,0,0)
+  const stripe=tools(toy)
+  stripe.ball(0xf04363,0,0,0,.236)
+  stripe.drum(-0xffdf77,0,0,0,.239,.088)
+  stripe.ball(-0xffffff,-.085,.109,.185,.045)
+  toy.visible=false
+  const drops=Array.from({length:5},()=>ball(-0x89eaff,0,0,0,.044,.086,.044))
+  const glow=new T.PointLight(0xffd26a,0,3.8)
+  scene.add(glow)
+  function interact(id:number,u:number){
+    const target=furniture.get(id)
+    const pulse=Math.sin(Math.PI*u)
+    for(const [key,g] of furniture){
+      g.rotation.z=id===key && [7,8].includes(key)?.24*Math.sin(4*Math.PI*u):0
+      g.scale.y=id===key&&key===2?1+.16*pulse:1
+    }
+    drops.forEach((m,i)=>{
+      m.visible=!!target&&id===2
+      if(target)m.position.set(target.position.x+(i-2)*.14,2.24-1.42*((u*2+i*.2)%1),target.position.z+.2)
+    })
+    glow.intensity=target?pulse*5:0
+    if(target)glow.position.copy(target.position).add(new T.Vector3(0,id===3?2.36:.52,.57))
+    if(id===0)fire.intensity+=pulse*10
+  }
+  return {animate,shadow,toy,furniture,interact,dispose(){
     for(const g of [cube,sphere,cylinder,cone])g.dispose()
     mats.forEach(m=>m.dispose());shadowMat.dispose()
   }}

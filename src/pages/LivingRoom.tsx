@@ -22,6 +22,17 @@ function View({snapshot,stroke,reaction,selected,move}:Edit&{snapshot:string;str
   const [failed,fail]=useState(false)
   const [ready,setReady]=useState(false)
   const [message,tell]=useState('')
+  const [frozen,freeze]=useState(false)
+  const [reduced,reduce]=useState(false)
+  useEffect(()=>{
+    const media=matchMedia('(prefers-reduced-motion: reduce)')
+    const sync=()=>reduce(media.matches||document.documentElement.dataset.motion==='off')
+    const watch=new MutationObserver(sync)
+    watch.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']})
+    media.addEventListener('change',sync);sync()
+    return ()=>{watch.disconnect();media.removeEventListener('change',sync)}
+  },[])
+  useEffect(()=>{scene.current?.hold(!!selected||frozen)},[ready,selected,frozen])
   const state:RoomState=JSON.parse(snapshot)
   useEffect(()=>{
     let cancelled=false
@@ -30,7 +41,7 @@ function View({snapshot,stroke,reaction,selected,move}:Edit&{snapshot:string;str
     el.addEventListener('webglcontextlost',onLost)
     import('./roomScene').then(({mountRoom})=>{
       if(cancelled)return
-      scene.current=mountRoom(el,JSON.parse(snapshot))
+      scene.current=mountRoom(el,JSON.parse(snapshot),tell)
       setReady(true)
     }).catch(()=>{if(!cancelled)fail(true)})
     return ()=>{
@@ -40,6 +51,10 @@ function View({snapshot,stroke,reaction,selected,move}:Edit&{snapshot:string;str
     }
   },[snapshot])
   useEffect(()=>{if(ready&&reaction)scene.current?.stroke(0)},[ready,reaction])
+  function watch(){
+    const el=canvas.current
+    if(el && el.getBoundingClientRect().top<65)el.scrollIntoView({block:'center'})
+  }
   function pet(index:number){
     if(index<0)return
     if(index===0)stroke()
@@ -91,7 +106,22 @@ function View({snapshot,stroke,reaction,selected,move}:Edit&{snapshot:string;str
       {state.guests.map((g,i)=><Button key={i} variant="soft" onClick={()=>pet(i+1)}>{pals[g.kind][0]} · {i+1}</Button>)}
       <Button disabled={!ready} onClick={()=>scene.current?.save()}>Скачать PNG</Button>
     </div>
-    <p role="status" className="text-sm text-amber-100">{message}</p>
+    {!selected&&!reduced&&<div className="space-y-2 rounded-xl bg-teal-950/60 p-3">
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={!ready||frozen} onClick={()=>{watch();scene.current?.play()}}>Играть в мяч</Button>
+        {state.guests.length>0&&<Button disabled={!ready||frozen} variant="soft" onClick={()=>{watch();scene.current?.meet()}}>Дай лапу</Button>}
+        <Button variant="soft" onClick={()=>freeze(!frozen)}>{frozen?'Продолжить прогулку':'Пауза для фото'}</Button>
+      </div>
+      <p className="text-sm text-amber-100">{frozen?'Питомцы позируют для снимка.':message||(state.house.phase==='night'?'Питомцы спят. Начни игру, чтобы разбудить их.':'Питомцы сами выбирают занятия.')}</p>
+      <details>
+        <summary className="cursor-pointer py-3 text-accent">Позвать к предмету</summary>
+        <div className="flex flex-wrap gap-2">
+          {[0,...Object.keys(state.house.items).map(Number)].map(id=>
+            <Button key={id} disabled={!ready||frozen} variant="ghost" onClick={()=>{watch();scene.current?.visit(id)}}>{names[id-1]??'Камин'}</Button>)}
+        </div>
+      </details>
+    </div>}
+    {(selected||reduced)&&<p role="status" className="text-sm text-amber-100">{selected?message:'Анимации отключены. Питомцы останутся на месте.'}</p>}
   </div>
 }
 
