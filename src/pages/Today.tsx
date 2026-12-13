@@ -60,6 +60,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
   const changeTeam = useAction(changeTeamParticipation)
   const [flash, setFlash] = useState<string | null>(null)
   const [award, setAward] = useState<Award | null>(null)
+  const [homeChanged, setHomeChanged] = useState(false)
   const [creating, setCreating] = useState(false)
 
   const [taskOrder, setTaskOrder] = useState<TaskOrder>('default')
@@ -115,6 +116,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
   function submit(task: Task) {
     void run(async () => {
       const result = await complete.mutateAsync(task.id)
+      setHomeChanged(true)
       if (result.status === 'approved') {
         showAward(task, result)
       } else {
@@ -142,6 +144,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
         void playSound('release')
       } else {
         void playFeedback(result.coins > 0 ? 'award' : 'save', 'task_done', me.login)
+        if (result.status === 'approved') setHomeChanged(true)
         say(result.status === 'approved' ? `Команда завершила «${task.title}»` : 'Твоя часть готова. Ждём остальных.')
       }
     } catch (error) {
@@ -174,7 +177,8 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
           <div><p>{dayLabel(me.today)}</p><h1>{mode === 'fox' ? 'Привет, ' + me.display_name + '!' : 'Сегодня'}</h1></div>
           <span>{tasks.filter(t => t.mine && t.status === 'approved').length} выполнено</span>
         </div>}
-        {!order && mode === 'fox' && <Companion theme={theme} />}
+          {homeChanged && <Link className="inline-flex min-h-11 items-center rounded-xl bg-teal-950 px-3 text-accent" to="/den?view=house">Посмотреть, как изменился дом →</Link>}
+          {!order && mode === 'fox' && <Companion theme={theme} />}
         <nav className="camp-shortcuts" aria-label="Перейти к списку дел">
           <button onClick={() => jumpTo('my-tasks')}>Мои · {mineOpen.length}</button>
           {needsFix.length > 0 && <button onClick={() => jumpTo('fix-tasks')}>Исправить · {needsFix.length}</button>}

@@ -1,7 +1,7 @@
 import { LivingRoom } from './LivingRoom'
 import { PetView } from '../components/PetView'
 import { useEffect, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { rpc } from '../lib/api'
 import type { Profile } from '../lib/types'
@@ -58,7 +58,9 @@ function History({house,id}:{house:House;id:string}) {
 export default function Den(){
   const me=useOutletContext<Profile>()
   const {id}=me
-  const [room,open]=useState(false)
+  const [params]=useSearchParams()
+  const [room,open]=useState(params.get('view')==='house')
+  const [big,expand]=useState(params.get('view')==='house')
   const client=useQueryClient()
   const queryKey=key(id)
   const state=useQuery({queryKey,queryFn:()=>rpc<House>('fox_house'),refetchInterval:15000})
@@ -103,8 +105,11 @@ export default function Den(){
       <Link to="/today" className="inline-flex min-h-11 items-center text-accent">← Сегодня</Link>
       <Link to="/expedition" className="inline-flex min-h-11 items-center text-accent">В лагерь →</Link>
     </div>
-    {!selected && !room && <Button onClick={()=>open(true)}>Гостиная в 3D</Button>}
-    {room && <Card><LivingRoom selected={selected} move={move} me={me} house={house} pal={pal.data} reaction={reaction} stroke={stroke} close={()=>open(false)}/></Card>}
+    {!selected && !room && <div className="flex flex-wrap gap-2">
+      <Button onClick={()=>{expand(true);open(true)}}>Большой семейный дом</Button>
+      <Button variant="soft" onClick={()=>{expand(false);open(true)}}>Гостиная в 3D</Button>
+    </div>}
+    {room && <Card><LivingRoom big={big} expand={expand} selected={selected} move={move} me={me} house={house} pal={pal.data} reaction={reaction} stroke={stroke} close={()=>open(false)}/></Card>}
     <div className="grid items-start gap-4 md:grid-cols-2">
       <div className="overflow-hidden rounded-3xl border border-white/10 bg-ink-900">
         {room?null:selected ? <Cabin photo={house} edit={{selected,busy,select,move}} play={stroke}/> :
@@ -123,7 +128,7 @@ export default function Den(){
             {chosen && <Button variant="ghost" disabled={busy} onClick={()=>action.mutate({p_action:'store',p_item:selected})}>Убрать</Button>}
           </div>:<div className="flex flex-wrap gap-2">
             <Button variant="soft" disabled={busy || house.taken} onClick={()=>action.mutate({p_action:'photo'})}>{house.taken?'Снимок дня сохранён ✓':'Сделать снимок'}</Button>
-            <Button variant="ghost" onClick={()=>{select(1);if(room)document.querySelector('.living-room canvas')?.scrollIntoView({block:'center'})}}>Расставить мебель</Button>
+            <Button variant="ghost" onClick={()=>{expand(false);select(1);if(room)document.querySelector('.living-room canvas')?.scrollIntoView({block:'center'})}}>Расставить мебель</Button>
           </div>}
           {action.isError && <p role="alert">Изменения не сохранены. Проверь связь и состояние домика, затем повтори.</p>}
           {state.isError && <p role="alert">Не удалось обновить домик. Данные могут устареть.</p>}

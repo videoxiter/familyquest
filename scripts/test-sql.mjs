@@ -98,6 +98,7 @@ async function applyAll() {
     await apply('0051_wardrobe.sql')
     await apply('0052_living_room.sql')
     await apply('0053_pet_bonds.sql')
+    await apply('0054_family_home.sql')
     return
   }
 
@@ -1824,6 +1825,55 @@ try {
   await asUser(PAPA_USER)
   check('у второго профиля отдельный гардероб',(await dress()).revision===0)
   const visitsSQL='select public.living_room($1,$2) r'
+  const homeSql='select public.family_home($1,$2,$3,$4) r'
+  const atHome=async (...args)=>(await one(homeSql,args)).r
+  const sceneCounts=async k=>(await atHome('read',null,null,null)).effects[k]??{todo:0,review:0,finished:0}
+  const dishBefore=await sceneCounts('dishes')
+  await db.query('reset role')
+  const plates=await db.query(`insert into public.assignments(family_id,assignee_id,title,kind,weight,source)
+    values($1,$2,'Помыть посуду после завтрака','duty',0,'manual'),
+    ($1,$2,'Помыть посуду после ужина','duty',0,'manual') returning id`,[FAMILY,PAPA])
+  async function changePlate(status){
+    await db.query('reset role')
+    await db.query('update public.assignments set status=$1, decided_at=now() where id=$2',[status,plates.rows[0].id])
+    await db.query('set role authenticated')
+    return sceneCounts('dishes')
+  }
+  await db.query('set role authenticated')
+  check('дом: две порции в мойке, проверка, доработка и отдельная чистая порция',
+    (await sceneCounts('dishes')).todo===dishBefore.todo+2 &&
+    (await changePlate('submitted')).review===dishBefore.review+1 &&
+    (await changePlate('rejected')).todo===dishBefore.todo+2 &&
+    (await changePlate('approved')).finished===dishBefore.finished+1 &&
+    (await sceneCounts('dishes')).todo===dishBefore.todo+1)
+  await asUser(ALYOSHA_USER)
+  const privateScene=await sceneCounts('dishes')
+  await changePlate('cancelled')
+  check('дом: изменение чужого личного дела не раскрывает тип предмета',
+    JSON.stringify(privateScene)===JSON.stringify(await sceneCounts('dishes')))
+  await asUser(PAPA_USER)
+  check('дом: чтение без записи, запрет прямых изменений и подмены рецепта',
+    (await atHome('read',null,null,null)).revision===0 &&
+    await denied('select * from public.family_homes',[],'permission') &&
+    await denied(homeSql,['cook','pie',0,['apple']],'рецепт') &&
+    await denied(homeSql,['cook','garden',0,['crop','honey']],'урожай'))
+  check('дом: готовка и защита от устаревшей версии',
+    (await atHome('cook','cookie',0,['milk','flour','honey'])).dish==='cookie' &&
+    await denied(homeSql,['dine',null,0,null],'изменился'))
+  await asUser(ALYOSHA_USER)
+  check('дом: общий ужин и посадка', (await atHome('dine',null,1,null)).dinners===1 &&
+    (await atHome('sow','berry',2,null)).seed==='berry' &&
+    (await atHome('water',null,3,null)).seconds>0 &&
+    await denied(homeSql,['collect',null,4,null],'растёт'))
+  await db.query('reset role')
+  await db.query("update public.family_homes set ripe_at=now()-interval '1 second'")
+  await db.query('set role authenticated')
+  check('дом: созревание, однократный сбор и расход порции на десерт',
+    (await atHome('collect',null,4,null)).harvest===1 &&
+    await denied(homeSql,['collect',null,5,null],'растёт') &&
+    (await atHome('cook','garden',5,['honey','crop'])).harvest===0 &&
+    await denied(homeSql,['cook','cookie',6,['milk','flour','honey']],'Сначала'))
+  await asUser(PAPA_USER)
   const visit=async (visible=null,revision=null)=>(await one(visitsSQL,[visible,revision])).r
   check('гости скрыты по умолчанию',!(await visit()).guests.length &&
     await denied('select * from public.room_visits',[],'permission'))

@@ -60,3 +60,24 @@ test('Альбом разделён по профилям, хранит до 12 
     else delete globalThis.localStorage
   }
 })
+import {season,spot,itinerary,upstairs,level,stair} from '../src/lib/homeWorld.ts'
+
+test('Дом меняет сезон на границах месяцев по дате семьи',()=>{
+  assert.deepEqual(Array.from({length:12},(_,i)=>season('2027-'+String(i+1).padStart(2,'0')+'-01')),
+    [0,0,1,1,1,2,2,2,3,3,3,0])
+})
+
+test('Все маршруты дома заканчиваются в нужной комнате и проходят лестницу без прыжков между этажами',()=>{
+  for(let i=0;i<4;i++)for(let a=1;a<8;a++)for(let b=1;b<8;b++){
+    const path=itinerary(a,b,i)
+    assert.deepEqual(path.at(-1),spot(b,i))
+    let previous=spot(a,i)
+    for(const point of path){
+      assert(point.every(Number.isFinite))
+      assert(Math.abs(previous[1]-point[1])<=level/14+.001)
+      previous=point
+    }
+    const heights=path.filter(p=>p[1]>0&&p[1]<level)
+    assert.equal(heights.length,upstairs(a)===upstairs(b)?0:stair.length-2)
+  }
+})

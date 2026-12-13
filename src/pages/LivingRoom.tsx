@@ -1,6 +1,6 @@
 import { usePetCircle,type Circle } from './usePetCircle'
 import { bond,nature,feelings,rank,type Game } from '../lib/petFeelings'
-import { useEffect, useRef, useState } from 'react'
+import { lazy,Suspense,useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { type Kind, type PalState, pals } from '../components/Animal'
@@ -11,12 +11,13 @@ import type { Profile } from '../lib/types'
 import { names,type Photo,type Point } from './Cabin'
 import type { mountRoom } from './roomScene'
 
+const BigHome=lazy(()=>import('./BigHome').then(m=>({default:m.BigHome})))
 const empty:Record<string,number>={}
 type Guest={kind:Kind;look:Look;token:string;name:string}
 type Room=Circle&{mine:string;visible:boolean;revision:number;guests:Guest[];toys:number[][]|null;cards:number[];birthday:boolean}
 export type RoomState=Pick<Room,'guests'|'toys'|'birthday'|'cards'>&{house:Photo;zone:string}
 type Edit={selected:number;move:(id:number,at:Point)=>void}
-type Props=Edit&{me:Profile;house:Photo;pal?:PalState;stroke:()=>void;reaction:unknown;close:()=>void}
+type Props=Edit&{big:boolean;expand:(b:boolean)=>void;me:Profile;house:Photo;pal?:PalState;stroke:()=>void;reaction:unknown;close:()=>void}
 
 function View({snapshot,stroke,reaction,selected,move,id,circle}:Edit&{snapshot:string;id:string;circle:Circle;stroke:()=>void;reaction:unknown}){
   const canvas=useRef<HTMLCanvasElement>(null)
@@ -180,7 +181,7 @@ function View({snapshot,stroke,reaction,selected,move,id,circle}:Edit&{snapshot:
   </div>
 }
 
-export function LivingRoom({selected,move,me,house,pal,stroke,reaction,close}:Props){
+export function LivingRoom({big,expand,selected,move,me,house,pal,stroke,reaction,close}:Props){
   const client=useQueryClient()
   const key=['living-room',me.id]
   const room=useQuery({queryKey:key,queryFn:()=>rpc<Room>('living_room'),refetchInterval:15000})
@@ -204,10 +205,11 @@ export function LivingRoom({selected,move,me,house,pal,stroke,reaction,close}:Pr
     cards:data?.cards??[],toys:data?.toys??null,birthday:data?.birthday??false})
   return <div className="living-room space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-xl font-bold text-amber-100">Семейная гостиная</h2>
+      <h2 className="text-xl font-bold text-amber-100">{big?'Большой семейный дом':'Семейная гостиная'}</h2>
+      {!selected&&<Button variant="soft" onClick={()=>expand(!big)}>{big?'Гостиная в 3D':'Большой семейный дом'}</Button>}
       <Button variant="soft" onClick={close}>В обычный домик</Button>
     </div>
-    {room.isLoading?<Spinner/>:<View id={me.id} circle={{win:data?.win??null,bonds:data?.bonds??empty}} selected={selected} move={move} key={snapshot} snapshot={snapshot} stroke={stroke} reaction={reaction}/>}
+    {room.isLoading?<Spinner/>:big?<Suspense fallback={<Spinner/>}><BigHome snapshot={snapshot} id={me.id} enter={()=>expand(false)}/></Suspense>:<View id={me.id} circle={{win:data?.win??null,bonds:data?.bonds??empty}} selected={selected} move={move} key={snapshot} snapshot={snapshot} stroke={stroke} reaction={reaction}/>}
     {room.isError && <Button onClick={()=>void room.refetch()}>Обновить гостей</Button>}
     {guests.length>size && <Button variant="soft" onClick={()=>show((current+1)%Math.ceil(guests.length/size))}>Другие гости · {current+1} / {Math.ceil(guests.length/size)}</Button>}
     <div className="space-y-2 text-sm">
