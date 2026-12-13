@@ -135,6 +135,12 @@ export function createPet(kind: Species, level: number, festive: boolean) {
     star.closePath()
     part(body,new T.ExtrudeGeometry(star,{depth:.025,bevelThickness:.012,bevelSize:.012}),gold,0,.84,.59)
   }
+  if(!fox && level>=30){
+    const cape=part(body,new T.CylinderGeometry(.49,.83,.94,40,1,true,Math.PI*.42,Math.PI*1.16),'#7248b9',0,.58,0)
+    cape.material.side=T.DoubleSide
+    const trim=part(body,new T.CylinderGeometry(.825,.843,.045,40,1,true,Math.PI*.42,Math.PI*1.16),gold,0,.108,0)
+    trim.material.side=T.DoubleSide
+  }
   if(fox && level>=15){
     oval(body,'#9b4c29',0,.825,-.497,.49,.48,.26)
     oval(body,'#e28d42',0,.985,-.622,.46,.223,.17)
@@ -152,7 +158,7 @@ export function createPet(kind: Species, level: number, festive: boolean) {
       oval(head,'#ff5262',.207*Math.sin(a),.99,.207*Math.cos(a),.035,.035,.035)
     }
   }
-  function pose(t:number,turn:number,lookX:number,lookY:number,joy:number,sleep:boolean){
+  function pose(t:number,turn:number,lookX:number,lookY:number,joy:number,sleep:boolean,phase:number){
     root.rotation.y=turn
     body.scale.y=(sleep?.88:1)+.012*Math.sin(2.5*t)
     body.position.y=joy*.158
@@ -160,6 +166,17 @@ export function createPet(kind: Species, level: number, festive: boolean) {
     tail.rotation.y=.27*Math.sin(t*2.35)+joy*.41
     tail.rotation.z=.068*Math.sin(t*3.1)+joy*.15
     ears.forEach((g,i)=>g.rotation.z=(i?1:-1)*(-.41+.055*Math.sin(t*3+i)-joy*.22))
+    const wave=Math.sin(phase*Math.PI)
+    body.position.x=0
+    body.rotation.z=0
+    if(bunny)body.position.y+=.19*Math.abs(Math.sin(phase*2*Math.PI))
+    if(owl)head.rotation.x+=.68*wave
+    if(kind==='squirrel')tail.rotation.y+=wave*Math.sin(phase*6*Math.PI)*.89
+    if(cat){body.scale.y+=wave*.105;head.rotation.x-=wave*.32}
+    if(kind==='penguin'){
+      body.position.x=.43*Math.sin(phase*Math.PI*2)
+      body.rotation.z=-body.position.x*.37
+    }
     const blink=Math.max(.065,Math.min(1,Math.abs((t+1.6)%4.4-2.2)*9))
     eyes.forEach(g=>g.scale.y=sleep||joy>.56?.076:blink)
   }

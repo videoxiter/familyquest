@@ -21,3 +21,23 @@
 @keyframes pal-blink {0%,93%,99%,100%{transform:none}96%{transform:scaleY(.08)}}
 @keyframes pal-bounce {35%{transform:translateY(-13px) rotate(7deg)}70%{transform:scale(1.09,.92)}}
 @keyframes pal-pause {50%{transform:scale(1.4)}}
+.pal-stage[data-legend=true],.pet-sky[data-legend=true] {
+  background:radial-gradient(ellipse at 92% 23%,#297673,transparent 52%),radial-gradient(ellipse at 5% 22%,#753daf,transparent 50%),linear-gradient(150deg,#1d2556,#0b304b 60%,#171e39);
+  box-shadow:inset 0 0 0 2px #f4d284;
+}
+.pal-stage[data-legend=true] .pal-art {filter:drop-shadow(0 0 12px #fff3a788)}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) .friend-trick .pal-hop {animation:none}
+  :root:not([data-motion=off]) .friend-trick[data-kind=rabbit] {animation:friend-jump 650ms ease-in-out 2}
+  :root:not([data-motion=off]) .friend-trick[data-kind=owl] {animation:friend-bow 1.4s ease-in-out}
+  :root:not([data-motion=off]) .friend-trick[data-kind=squirrel] .pal-tail {animation:pal-nod .17s ease-in-out alternate 8}
+  :root:not([data-motion=off]) .friend-trick[data-kind=cat] {animation:friend-stretch 1.4s ease-in-out}
+  :root:not([data-motion=off]) .friend-trick[data-kind=penguin] {animation:friend-glide 1.4s ease-in-out}
+}
+@keyframes friend-jump {50%{transform:translateY(-13px)}}
+@keyframes friend-bow {50%{transform:translateY(12px) scaleY(.82)}}
+@keyframes friend-stretch {50%{transform:scale(.88,1.12)}}
+@keyframes friend-glide {25%{transform:translateX(10%) rotate(9deg)}75%{transform:translateX(-10%) rotate(-9deg)}}
+:root[data-motion=off] .friend-action {display:none}
+@media(prefers-reduced-motion:reduce){.friend-action {display:none}}
+.pal-stage button:disabled {opacity:.85}

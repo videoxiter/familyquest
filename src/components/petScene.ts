@@ -25,9 +25,10 @@ export function mountPet(canvas:HTMLCanvasElement,kind:Species,level:number,fest
   scene.add(base,snow,shade)
   const media=matchMedia('(prefers-reduced-motion: reduce)')
   let angle=-.23,x=0,y=0,time=0,last=0,frame=0,visible=false,paused=false,sleep=false,happy=-10
+  let started=-10
   function draw(){
     const joy=Math.max(0,1-(time-happy)*1.44)
-    pet.pose(time,angle,x,y,Math.sin(joy*Math.PI),sleep && !joy)
+    pet.pose(time,angle,x,y,Math.sin(joy*Math.PI),sleep && !joy,Math.min(1,(time-started)/1.4))
     renderer.render(scene,camera)
   }
   function tick(now:number){
@@ -40,7 +41,7 @@ export function mountPet(canvas:HTMLCanvasElement,kind:Species,level:number,fest
   function refresh(){
     cancelAnimationFrame(frame)
     paused=media.matches || document.documentElement.dataset.motion==='off'
-    if(paused){ x=y=0; happy=-10 }
+    if(paused){ x=y=0; happy=started=-10 }
     if(!visible || document.hidden)return
     draw()
     if(!paused)frame=requestAnimationFrame(tick)
@@ -63,6 +64,7 @@ export function mountPet(canvas:HTMLCanvasElement,kind:Species,level:number,fest
   })
   resize.observe(canvas)
   return {
+    trick(){if(!paused)started=time},
     turn(delta:number){angle=delta?angle+delta:-.23;draw()},
     gaze(a:number,b:number){if(!paused){x=a;y=b}},
     react(asleep:boolean,active:boolean){

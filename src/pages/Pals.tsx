@@ -1,3 +1,6 @@
+import { Bond, Play } from '../components/Friendship'
+import { ExtraPower } from '../components/ExtraPower'
+import { traits } from '../lib/friendship'
 import { PetView } from '../components/PetView'
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -76,17 +79,23 @@ function Choose({data,me}:{data:PalState;me:Profile}){
   const unchanged=chosen && (names[kind]??'').trim()===(data.names[kind]??'')
   return <div className="grid items-start gap-4 md:grid-cols-2">
     <div className="space-y-3">
-      <div className="pal-stage space-y-3">
+      <div className="pal-stage space-y-3" data-legend={data.done>=50}>
         <PetView kind={kind} level={data.done}><div className="pal-hop" key={kind}><Animal kind={kind} done={data.done}/></div></PetView>
         <h2 className="break-words text-xl font-bold">{names[kind]?.trim()||pals[kind][1]} · {pals[kind][0]}</h2>
+        {data.done>=5 && <p className="text-teal-100">«{traits[kind][0]}»</p>}
         <p>{pals[kind][3]}</p>
+        <Button className="md:hidden" variant="ghost" onClick={()=>document.querySelector<HTMLButtonElement>('.pal-choice[aria-pressed=true]')?.focus()}>К списку зверьков ↓</Button>
+        <p className="text-sm text-amber-100">{data.done>=10?'Вторая способность':'С уровня 10'} · {traits[kind][3]}</p>
         <input aria-label="Имя зверька" maxLength={20} className="w-full rounded-xl bg-ink-950 p-3" placeholder={'Имя по умолчанию — '+pals[kind][1]}
           value={names[kind]??''} onChange={e=>rename({...names,[kind]:e.target.value})}/>
-        <Button className="w-full" disabled={change.isPending||unchanged} onClick={()=>change.mutate(kind)}>
+        <Button className="w-full" variant={unchanged?'soft':'primary'} disabled={change.isPending||unchanged} onClick={()=>change.mutate(kind)}>
           {chosen?unchanged?'Мой спутник ✓':'Сохранить имя':'Выбрать спутника'}</Button>
         {change.isError && <p role="alert">Выбор не сохранён. Проверь связь и повтори.</p>}
       </div>
+      <Bond done={data.done}/>
       {chosen && <Power kind={kind} coins={me.coins}/>}
+      {chosen && data.done>=10 && <ExtraPower kind={kind} coins={me.coins}/>}
+      {chosen && data.done>=15 && <Play key={kind} kind={kind} done={data.done}/>}
     </div>
     <div className="space-y-3">
       <div className="grid gap-2">{(Object.keys(pals) as Kind[]).map(k=><button key={k} className="pal-choice" aria-pressed={kind===k}
@@ -98,9 +107,7 @@ function Choose({data,me}:{data:PalState;me:Profile}){
         <span><strong>{pals[k][0]} {k===data.species?'✓':''}</strong><br/>{pals[k][2]}</span>
       </button>)}</div>
       <Card className="space-y-2">
-        <h2 className="font-bold">Дружба · одобрено дел {data.done}</h2>
-        <p>Все твои спутники получают украшения за личные дела. Смена зверька сохраняет имена и прогресс.</p>
-        {[[5,'Шарф'],[15,'Звезда'],[30,'Корона']].map(([n,title])=><p key={n}>{data.done>=Number(n)?'✓ ':''}{title} · {n}</p>)}
+        <p>Смена зверька сохраняет имена и прогресс. Для способностей и игр нажми «Выбрать спутника».</p>
         {data.species!=='none' && <Button variant="ghost" disabled={change.isPending} onClick={()=>change.mutate('none')}>Гулять без спутника</Button>}
       </Card>
     </div>

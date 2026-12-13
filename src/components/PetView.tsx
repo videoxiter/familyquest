@@ -1,3 +1,4 @@
+import { traits } from '../lib/friendship'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Species } from './petModel'
 import type { mountPet } from './petScene'
@@ -9,8 +10,12 @@ type Props={kind:Species; level:number; festive?:boolean; night?:boolean; reacti
 export function PetView({children,...props}:Props){
   const [open,show]=useState(false)
   const [failed,fail]=useState(false)
+  const [trick,play]=useState(0)
   return <div className="text-center">
-    {open?<Stage key={props.kind} {...props} fallback={()=>{show(false);fail(true)}}/>:children}
+    {open?<Stage key={props.kind} {...props} fallback={()=>{show(false);fail(true)}}/>:
+      <div key={trick} className={trick?'friend-trick':''} data-kind={props.kind}>{children}</div>}
+    {!open && props.kind!=='fox' && props.level>=20 &&
+      <Button className="friend-action m-1" variant="ghost" onClick={()=>play(trick+1)}>Трюк «{traits[props.kind][5]}»</Button>}
     {failed && <p role="status" className="p-2 text-sm">Не удалось открыть 3D. Доступен обычный вид.</p>}
     <Button className="my-1" variant="soft" onClick={()=>{fail(false);show(!open)}}>
       {open?'Вернуться в 2D':props.kind==='fox'?'Искра в 3D':'Зверёк в 3D'}
@@ -55,7 +60,7 @@ function Stage({kind,level,festive=false,night=false,reaction,onPet,fallback}:Om
     return ()=>clearTimeout(timer)
   },[joy])
   return <div className="pet-view">
-    <div className="pet-sky">
+    <div className="pet-sky" data-legend={kind!=='fox' && level>=50}>
       <canvas key={level+"-"+festive} ref={ref} aria-label={kind==='fox'?'Искра в объёме':'Объёмный спутник'} role="img"
         onPointerDown={e=>{
           if(!e.isPrimary)return
@@ -87,6 +92,7 @@ function Stage({kind,level,festive=false,night=false,reaction,onPet,fallback}:Om
       <Button variant="ghost" onClick={()=>scene.current?.turn(0)}>Прямо</Button>
       <Button variant="ghost" aria-label="Повернуть вправо" onClick={()=>scene.current?.turn(Math.PI/4)}>↷</Button>
       <Button variant="ghost" onClick={()=>{pet(n=>n+1);onPet?.()}}>Погладить</Button>
+      {kind!=='fox' && level>=20 && <Button className="friend-action" variant="ghost" onClick={()=>{setRest(false);scene.current?.trick()}}>Трюк «{traits[kind][5]}»</Button>}
       <Button variant="ghost" onClick={()=>{pet(0);setRest(!rest)}}>{rest?'Разбудить':'Уложить спать'}</Button>
     </div>
   </div>

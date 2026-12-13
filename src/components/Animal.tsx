@@ -1,3 +1,4 @@
+import { friendship, traits } from '../lib/friendship'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -24,6 +25,7 @@ export function Animal({kind,done=0}:{kind:Kind;done?:number}){
     <ellipse cx="80" cy="147" rx="56" ry="8" fill="#04132755"/>
     {kind==='squirrel' && <g className="pal-tail"><path d="M92 141Q152 153 157 93C160 25 101 37 112 74Q135 56 136 89Q135 111 92 116" fill={fur}/><path d="M109 138Q148 133 152 98Q139 122 104 120" fill="#ffd7a3"/></g>}
     {kind==='cat' && <path className="pal-tail" d="M98 140Q147 145 146 117Q146 97 136 107" fill="none" stroke={fur} strokeWidth="14" strokeLinecap="round"/>}
+    {done>=30 && <path d="M48 91Q36 105 18 135Q80 156 142 135Q124 105 112 91" fill="#7045b0" stroke="#ffd076" strokeWidth="3"/>}
     <path d="M44 138Q25 84 80 75Q135 84 116 138Q80 156 44 138" fill={fur}/>
     <ellipse cx="80" cy="121" rx="25" ry="24" fill="#ffefdb"/>
     {[1,-1].map(n=><g key={n} transform={'translate(80 0) scale('+n+' 1)'}>
@@ -61,6 +63,7 @@ export function Animal({kind,done=0}:{kind:Kind;done?:number}){
 export function PalLink({id}:{id:string}){
   const {data}=usePal(id)
   const [jump,bounce]=useState(0)
+  const [pat,touch]=useState(false)
   const previous=useRef<number|undefined>(undefined)
   const [happy,celebrate]=useState(false)
   useEffect(()=>{
@@ -76,13 +79,19 @@ export function PalLink({id}:{id:string}){
     const timer=setTimeout(()=>celebrate(false),4500)
     return ()=>clearTimeout(timer)
   },[happy])
+  useEffect(()=>{
+    if(!pat)return
+    const timeout=setTimeout(()=>touch(false),3500)
+    return ()=>clearTimeout(timeout)
+  },[jump,pat])
   if(!data || data.species==='none') return <Link className="mb-3 inline-flex min-h-11 items-center text-accent" to="/pals">🐾 Выбрать своего зверька →</Link>
   const kind=data.species
   return <div className="pal-strip">
-    <button aria-label="Погладить спутника" onClick={()=>bounce(jump+1)}>
+    <button aria-label="Погладить спутника" onClick={()=>{bounce(jump+1);touch(true)}}>
       <span className={jump?'pal-hop':''} key={jump}><Animal kind={kind} done={data.done}/></span>
     </button>
     <Link to="/pals"><strong>{data.names[kind]||pals[kind][1]}</strong> · {pals[kind][2]} →
-      {happy && <span role="status" className="text-sm text-amber-100">Ещё одно дело готово! Дай лапу!</span>}</Link>
+      <span className="text-sm text-teal-100">Дружба · {friendship(data.done).level} / 50</span>
+      {(happy||pat) && <span role="status" className="text-sm text-amber-100">{traits[kind][pat?2:1]}</span>}</Link>
   </div>
 }
