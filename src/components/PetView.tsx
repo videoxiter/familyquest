@@ -1,3 +1,4 @@
+import type { Look } from '../lib/wardrobe'
 import { traits } from '../lib/friendship'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Species } from './petModel'
@@ -5,7 +6,7 @@ import type { mountPet } from './petScene'
 import { Button } from './ui'
 import './petView.css'
 
-type Props={kind:Species; level:number; festive?:boolean; night?:boolean; reaction?:unknown; children:ReactNode; onPet?:()=>void}
+type Props={kind:Species;look?:Look; level:number; festive?:boolean; night?:boolean; reaction?:unknown; children:ReactNode; onPet?:()=>void}
 
 export function PetView({children,...props}:Props){
   const [open,show]=useState(false)
@@ -23,13 +24,17 @@ export function PetView({children,...props}:Props){
   </div>
 }
 
-function Stage({kind,level,festive=false,night=false,reaction,onPet,fallback}:Omit<Props,'children'> & {fallback:()=>void}){
+function Stage({kind,level,look,festive=false,night=false,reaction,onPet,fallback}:Omit<Props,'children'> & {fallback:()=>void}){
   const ref=useRef<HTMLCanvasElement>(null)
   const scene=useRef<ReturnType<typeof mountPet>|null>(null)
   const [ready,setReady]=useState(false)
   const [joy,pet]=useState(0)
   const [rest,setRest]=useState(night)
   const drag=useRef<{start:number;previous:number;moved:boolean}|null>(null)
+  const style=JSON.stringify(look??{})
+  const latest=useRef(style)
+  latest.current=style
+  useEffect(()=>{scene.current?.dress(JSON.parse(style))},[style])
   const fail=useRef(fallback)
   fail.current=fallback
   useEffect(()=>{
@@ -40,7 +45,7 @@ function Stage({kind,level,festive=false,night=false,reaction,onPet,fallback}:Om
     setReady(false)
     import('./petScene').then(({mountPet})=>{
       if(cancelled)return
-      scene.current=mountPet(canvas,kind,level,festive)
+      scene.current=mountPet(canvas,kind,level,festive,JSON.parse(latest.current))
       setReady(true)
     }).catch(()=>{if(!cancelled)fail.current()})
     return ()=>{
@@ -60,7 +65,7 @@ function Stage({kind,level,festive=false,night=false,reaction,onPet,fallback}:Om
     return ()=>clearTimeout(timer)
   },[joy])
   return <div className="pet-view">
-    <div className="pet-sky" data-legend={kind!=='fox' && level>=50}>
+    <div className="pet-sky" data-legend={look?.sky==='aurora'}>
       <canvas key={level+"-"+festive} ref={ref} aria-label={kind==='fox'?'Искра в объёме':'Объёмный спутник'} role="img"
         onPointerDown={e=>{
           if(!e.isPrimary)return

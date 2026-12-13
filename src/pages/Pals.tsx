@@ -1,7 +1,8 @@
 import { Bond, Play } from '../components/Friendship'
 import { ExtraPower } from '../components/ExtraPower'
 import { traits } from '../lib/friendship'
-import { PetView } from '../components/PetView'
+import { Model, Fitting } from '../components/Fitting'
+import { outfit, useWardrobe, worn } from '../lib/wardrobe'
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useOutletContext } from 'react-router-dom'
@@ -66,6 +67,9 @@ function Power({kind,coins}:{kind:Kind;coins:number}){
 function Choose({data,me}:{data:PalState;me:Profile}){
   const client=useQueryClient()
   const [kind,pick]=useState<Kind>(data.species==='none'?'rabbit':data.species)
+  const closet=useWardrobe(me.id)
+  const [fitting,open]=useState(false)
+  const look=outfit(data.done,worn(closet.data,kind))
   const [names,rename]=useState(data.names)
   const change=useMutation({
     mutationFn:(species:Kind|'none')=>rpc<PalState>('my_familiar',{p_species:species,p_name:names[kind]?.trim()??'',p_revision:data.revision}),
@@ -79,8 +83,12 @@ function Choose({data,me}:{data:PalState;me:Profile}){
   const unchanged=chosen && (names[kind]??'').trim()===(data.names[kind]??'')
   return <div className="grid items-start gap-4 md:grid-cols-2">
     <div className="space-y-3">
-      <div className="pal-stage space-y-3" data-legend={data.done>=50}>
-        <PetView kind={kind} level={data.done}><div className="pal-hop" key={kind}><Animal kind={kind} done={data.done}/></div></PetView>
+      <div className="pal-stage space-y-3" data-legend={look.sky==='aurora'}>
+        <Button variant="soft" aria-expanded={fitting} onClick={()=>open(!fitting)}>{fitting?'Закрыть гардероб':'Гардероб'}</Button>
+        {fitting && closet.data?<Fitting key={kind} kind={kind} done={data.done} id={me.id} data={closet.data}/>:<>
+          <Model kind={kind} done={data.done} look={look}/>
+          {fitting && (closet.isLoading?<Spinner/>:<Button onClick={()=>void closet.refetch()}>Загрузить гардероб ещё раз</Button>)}
+        </>}
         <h2 className="break-words text-xl font-bold">{names[kind]?.trim()||pals[kind][1]} · {pals[kind][0]}</h2>
         {data.done>=5 && <p className="text-teal-100">«{traits[kind][0]}»</p>}
         <p>{pals[kind][3]}</p>
@@ -103,7 +111,7 @@ function Choose({data,me}:{data:PalState;me:Profile}){
           pick(k)
           document.querySelector('.pal-stage')?.scrollIntoView({block:'center'})
         }}>
-        <Animal kind={k} done={data.done}/>
+        <Animal kind={k} done={data.done} look={worn(closet.data,k)}/>
         <span><strong>{pals[k][0]} {k===data.species?'✓':''}</strong><br/>{pals[k][2]}</span>
       </button>)}</div>
       <Card className="space-y-2">

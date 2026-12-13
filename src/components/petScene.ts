@@ -1,13 +1,14 @@
+import type { Look } from '../lib/wardrobe'
 import * as T from 'three'
 import { createPet, type Species } from './petModel'
 
-export function mountPet(canvas:HTMLCanvasElement,kind:Species,level:number,festive:boolean){
-  const pet=createPet(kind,level,festive)
+export function mountPet(canvas:HTMLCanvasElement,kind:Species,level:number,festive:boolean,look:Look){
+  let pet=createPet(kind,level,festive,look)
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(window.devicePixelRatio,2))
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-2,2,2,-2,.1,30)
-  const center=kind==='rabbit'?1.54:1.38
+  const center=kind==='rabbit'?1.54:kind==='fox'?1.38:1.46
   camera.position.set(0,center+1,8)
   camera.lookAt(0,center,0)
   const sun=new T.DirectionalLight('#fff0d3',2.24)
@@ -55,7 +56,7 @@ export function mountPet(canvas:HTMLCanvasElement,kind:Species,level:number,fest
   const resize=new ResizeObserver(()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
-    const half=Math.max(kind==='rabbit'?1.94:1.75,1.62*h/w)
+    const half=Math.max(kind==='rabbit'?1.94:kind==='fox'?1.75:1.84,1.62*h/w)
     camera.top=half;camera.bottom=-half
     camera.right=half*w/h;camera.left=-camera.right
     camera.updateProjectionMatrix()
@@ -64,6 +65,13 @@ export function mountPet(canvas:HTMLCanvasElement,kind:Species,level:number,fest
   })
   resize.observe(canvas)
   return {
+    dress(style:Look){
+      scene.remove(pet.root)
+      pet.dispose()
+      pet=createPet(kind,level,festive,style)
+      scene.add(pet.root)
+      draw()
+    },
     trick(){if(!paused)started=time},
     turn(delta:number){angle=delta?angle+delta:-.23;draw()},
     gaze(a:number,b:number){if(!paused){x=a;y=b}},

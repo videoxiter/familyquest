@@ -95,6 +95,7 @@ async function applyAll() {
     await apply('0048_winter_wish_author.sql')
     await apply('0049_fox_house.sql')
     await apply('0050_companions_holidays.sql')
+    await apply('0051_wardrobe.sql')
     return
   }
 
@@ -1785,6 +1786,32 @@ try {
   const bookSQL='select public.holiday_book($1,2026,$2,$3,$4,$5) h'
   const book=async (op='read',msg=null,wrap=null,d=null,id=null)=>(await one(bookSQL,[op,msg,wrap,d,id])).h
   await asUser(ALYOSHA_USER)
+  const dressSQL='select public.my_wardrobe($1,$2,$3,$4) w'
+  const dress=async (kind=null,slot=null,look=null,rev=null)=>(await one(dressSQL,[kind,slot,look,rev])).w
+  check('гардероб пуст и закрыт от прямого чтения',(await dress()).revision===0 &&
+    await denied('select * from public.member_wardrobes',[],'permission'))
+  check('проверка предметов и номера комплекта',
+    await denied(dressSQL,['rabbit',1,{hat:'missing'},0],'Неизвестный') &&
+    await denied(dressSQL,['rabbit',1,{eyes:['sun']},0],'Неизвестный') &&
+    await denied(dressSQL,['rabbit',4,{},0],'Проверь'))
+  await dress('cat',1,{eyes:'round'},0)
+  await dress('cat',2,{hat:'beret'},1)
+  const closet=await dress('owl',3,{back:'wings'},2)
+  check('разные комплекты и защита от устаревшей записи',closet.outfits.cat[1].eyes==='round' &&
+    closet.worn.cat===2 && closet.worn.owl===3 && await denied(dressSQL,['cat',2,{},1],'изменился'))
+  const wardrobeSQL=readFileSync(join(root,'supabase','migrations','0051_wardrobe.sql'),'utf8')
+  async function dressMonth(month){
+    await db.query('reset role')
+    await db.exec(wardrobeSQL.replace('extract(month from now() at time zone f.timezone)',String(month)))
+    await db.query('set role authenticated')
+    await asUser(ALYOSHA_USER)
+  }
+  await dressMonth(2)
+  check('в феврале колпак закрыт',await denied(dressSQL,['cat',3,{hat:'winter'},3],'не открыт'))
+  await dressMonth(12)
+  check('колпак получен в декабре',(await dress('cat',3,{hat:'winter'},3)).winter)
+  await dressMonth(1)
+  check('колпак остаётся после праздника',(await dress('owl',1,{hat:'winter'},4)).winter)
   check('спутник выбирается для профиля',(await pick('cat','Рыжик',0)).species==='cat'
     && await denied(petSQL,['owl','Сова',0],'изменился') && await denied(petSQL,['unknown','Ник',1],'Проверь'))
   check('имена сохраняются при смене',(await pick('owl','Соня',1)).names.cat==='Рыжик')
@@ -1793,6 +1820,7 @@ try {
     await denied(bookSQL,['draw',null,null,null,null],'администратор')
     && await denied(bookSQL,['add','Дата',null,'2026-12-13',null],'администратор'))
   await asUser(PAPA_USER)
+  check('у второго профиля отдельный гардероб',(await dress()).revision===0)
   check('у второго профиля свой выбор',(await pick()).species==='none')
   check('нельзя тянуть жребий в одиночку',await denied(bookSQL,['draw',null,null,null,null],'два участника'))
   const palCalendar=await book('add','Наша дата',null,'2028-02-29')

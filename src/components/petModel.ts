@@ -1,10 +1,11 @@
+import { scarves, type Look } from '../lib/wardrobe'
 import * as T from 'three'
 import { pals, type Kind } from './Animal'
 
 export type Species = Kind | 'fox'
 type Point = [number, number, number]
 
-export function createPet(kind: Species, level: number, festive: boolean) {
+export function createPet(kind: Species, level: number, festive: boolean, style:Look) {
   const fox = kind === 'fox', bunny = kind === 'rabbit', owl = kind === 'owl'
   const bird = owl || kind === 'penguin', cat = kind === 'cat'
   const fur = kind === 'fox' ? '#fa7926' : pals[kind][4]
@@ -119,13 +120,61 @@ export function createPet(kind: Species, level: number, festive: boolean) {
     }
   }
 
-  if(festive || level>=5){
-    const wool=festive?'#ce2441':'#009a95'
+  if(!fox && style.eyes && style.eyes!=='none'){
+    const z=bird?.79:.738
+    for(const s of [-1,1]){
+      part(head,new T.TorusGeometry(.242,.025,10,40),ink,s*.344,.04,z)
+      if(style.eyes==='sun'){
+        oval(head,'#223253',s*.344,.04,z,.246,.246,.03)
+        oval(head,'#b4e8ff',s*.344-.09,.142,z+.03,.032,.069,.009).rotation.z=-.66
+      }
+      line(head,ink,.023,[s*.58,.04,z],[s*.78,.04,.48],[s*.875,.04,0])
+    }
+    line(head,ink,.023,[-.11,.04,z],[0,.079,z+.02],[.11,.04,z])
+  }
+  if(!fox && style.hat==='beret'){
+    oval(head,'#d93659',0,.667,0,.544,.17,.469).rotation.z=.15
+    oval(head,'#ac2550',-.021,.848,0,.058,.058,.058)
+  }
+  if(!fox && style.hat==='wizard'){
+    oval(head,'#55279d',0,.635,0,.65,.074,.537)
+    part(head,new T.ConeGeometry(.431,.706,32),'#8244da',0,.991,0)
+    oval(head,gold,0,.907,.285,.087,.089,.034)
+    oval(head,gold,0,1.346,0,.067,.067,.067)
+  }
+  if(!fox && style.hat==='winter'){
+    oval(head,'#eb2747',0,.711,0,.51,.36,.48)
+    oval(head,cream,0,.631,0,.595,.115,.56)
+    oval(head,'#eb2747',.344,.903,0,.361,.131,.163).rotation.z=-.41
+    oval(head,cream,.674,.752,.083,.167,.167,.167)
+  }
+  if(!fox && style.back==='wings'){
+    for(const s of [-1,1]){
+      oval(body,'#c6a9ff',s*.825,.905,-.379,.268,.665,.144).rotation.z=-s*.69
+      oval(body,'#a5f8ee',s*.871,.568,-.368,.193,.431,.129).rotation.z=-s*1.03
+    }
+  }
+  if(!fox && style.back==='bag'){
+    oval(body,'#b15528',0,.768,-.542,.688,.476,.276)
+    for(const s of [-1,1])oval(body,'#ed9844',s*.566,.679,-.407,.157,.257,.206)
+    oval(body,'#e28d42',0,.936,-.675,.534,.223,.171)
+    oval(body,gold,0,.827,-.841,.068,.071,.023)
+  }
+  if(!fox && style.coat==='sweater'){
+    oval(body,'#bf2346',0,.69,0,.621,.751,.61)
+    oval(body,cream,0,.545,0,.624,.057,.612)
+  }
+  if(fox?festive || level>=5:style.scarf && style.scarf!=='none'){
+    const wool=fox?(festive?'#ce2441':'#009a95'):scarves[style.scarf!]
     oval(body,wool,0,.991,.04,.635,.151,.56)
     oval(body,wool,-.28,.741,.525,.122,.31,.063).rotation.z=-.33
     oval(body,cream,-.348,.54,.53,.127,.034,.066).rotation.z=-.33
   }
-  if(!fox && level>=15){
+  if(!fox && style.badge==='bow'){
+    for(const s of [-1,1])oval(body,'#ee3674',s*.125,.815,.627,.129,.117,.069)
+    oval(body,'#ffb3cc',0,.815,.681,.071,.071,.049)
+  }
+  if(!fox && style.badge==='star'){
     const star=new T.Shape()
     for(let i=0;i<10;i++){
       const a=i*Math.PI/5,r=i%2?.064:.14
@@ -135,7 +184,7 @@ export function createPet(kind: Species, level: number, festive: boolean) {
     star.closePath()
     part(body,new T.ExtrudeGeometry(star,{depth:.025,bevelThickness:.012,bevelSize:.012}),gold,0,.84,.59)
   }
-  if(!fox && level>=30){
+  if(!fox && style.coat==='cape'){
     const cape=part(body,new T.CylinderGeometry(.49,.83,.94,40,1,true,Math.PI*.42,Math.PI*1.16),'#7248b9',0,.58,0)
     cape.material.side=T.DoubleSide
     const trim=part(body,new T.CylinderGeometry(.825,.843,.045,40,1,true,Math.PI*.42,Math.PI*1.16),gold,0,.108,0)
@@ -150,7 +199,7 @@ export function createPet(kind: Species, level: number, festive: boolean) {
       for(const y of [.395,.738])oval(body,dark,-.615,y,.45,.158,.048,.147)
     }
   }
-  if(level>=(fox?40:30)){
+  if(fox?level>=40:style.hat==='crown'){
     part(head,new T.CylinderGeometry(.267,.225,.139,24),gold,0,.741,0)
     for(let i=0;i<6;i++){
       const a=i*Math.PI/3

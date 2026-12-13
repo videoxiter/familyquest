@@ -1,0 +1,17 @@
+.dress-chip {border:1px solid #ffffff36;min-height:44px;padding:5px 8px;border-radius:12px;font-size:14px;overflow-wrap:anywhere}
+.dress-chip[aria-pressed=true] {background:#9df2dd;color:#10273d;border-color:#a6f7ee;font-weight:650}
+.dress-scene {position:relative;isolation:isolate;border-radius:20px}
+.dress-scene[data-sky=forest],.dress-scene[data-sky=forest] .pet-sky {
+  background:radial-gradient(circle at 75% 23%,#fbdb88 0 7%,transparent 7.5%),linear-gradient(165deg,#48828c,#29826c 50%,#11382e 85%)}
+.dress-scene[data-sky=forest] .pet-sky::after {background:#114536}
+.dress-scene[data-sky=space],.dress-scene[data-sky=space] .pet-sky {
+  background:radial-gradient(circle at 20% 27%,#efa18e 0 7%,transparent 7.5%),radial-gradient(#ffeaff 1px,transparent 1.5px) 0 0/42px 45px,linear-gradient(135deg,#402458,#191634 70%)}
+.dress-scene[data-sky=space] .pet-sky::after {display:none}
+.dress-scene[data-sky=aurora] {background:linear-gradient(145deg,#4c237e,#056676,#182853)}
+.dress-scene:is([data-spark=snow],[data-spark=lights])::after {
+  content:"✧  ✦  ✧";position:absolute;inset:10% 5% auto;pointer-events:none;white-space:pre;word-spacing:1em;font-size:21px;color:#ffdf72;text-shadow:0 0 9px #ffbd24,18px 64px 10px #ffe66c,-35px 102px 6px #ffa22d}
+.dress-scene[data-spark=snow]::after {content:"❄  ❅  ❄";color:white;text-shadow:45px 70px 1px #ffffff90,-40px 95px 1px #ffffff70}
+@media (prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off]) .dress-scene::after {animation:dress-float 3s ease-in-out infinite alternate}
+}
+@keyframes dress-float {from{opacity:.55;transform:translateY(-12px)}to{opacity:.95;transform:translateY(25px)}}
