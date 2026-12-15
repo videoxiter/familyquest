@@ -1,3 +1,4 @@
+import {seat,type Stop} from '../lib/exploreLayout'
 import * as T from 'three'
 import {wingCenters} from '../lib/homeWorld'
 import type {createPet} from '../components/petModel'
@@ -144,7 +145,71 @@ export function togetherArt(scene:T.Scene){
       if(k>.73)for(const side of [-1,1])shape(red,cx+side*.13,y+1.93+offset,z,.16,.29,.12,true,-side*.67)
     }
   }
-  return {clear,solo,meeting,dispose(){
+  function explore(pet:Pet,stop:Stop,t:number){
+    const {kind,turn}=stop
+    const p=pet.root.position
+    const angle=turn*Math.PI/2,dx=Math.sin(angle),dz=Math.cos(angle)
+    const phase=Math.min(1,t/.8,(6-t)/.8)
+    const bob=Math.sin(t*4)
+    if(seat(kind)){
+      const cushion=kind===6||kind===15
+      const u=phase*phase*(3-2*phase)
+      p.x+=dx*1.93*u;p.z+=dz*1.93*u
+      p.y+=(cushion?.57:kind===7?.65:.78)*u+Math.sin(phase*Math.PI)*.82
+      pet.pose(t,angle+Math.PI*u,0,0,.2,cushion&&phase===1,1)
+      return
+    }
+    const floor=p.y
+    p.x+=dx*.42*phase;p.z+=dz*.42*phase
+    pet.pose(t,kind===0?Math.sin(t*2)*1.6:angle,.3*bob,0,.26,false,1,0,0,.48)
+    const prop=(color:number,d:number,h:number,size:number,side=0)=>
+      shape(color,p.x+dx*d+dz*side,floor+h,p.z+dz*d-dx*side,size,size,size,true)
+    switch(kind){
+      case 2:case 3:{
+        const book=kind===3,h=floor+.88+.1*bob
+        const mesh=shape(book?red:gold,p.x+dx*.53,h,p.z+dz*.53,book?.73:.33,book?.46:.34,book?.12:.33)
+        pet.reach(mesh)
+        if(book)shape(cream,mesh.x,h+.22,mesh.z,.64,.06,.1)
+        else for(let j=0;j<3;j++)prop(cream,.53,1.14+(t+j/3)%.73,.04,.06*bob)
+        break
+      }
+      case 4:case 8:case 9:{
+        const fountain=kind===9
+        if(!fountain)pet.reach(prop(blue,.55,.98+.11*bob,.24))
+        for(let j=0;j<7;j++){
+          const u=(t*1.3+j/7)%1
+          const drop=prop(blue,fountain?1.52-u:.68+u*.88,1.03+.94*u*(1-u)-.33*u,.055,.16*Math.sin(j))
+          if(fountain&&j===0)pet.reach(drop)
+        }
+        break
+      }
+      case 5:case 11:
+        pet.reach(prop(gold,.69,1+.17*bob,.08))
+        for(let j=0;j<7;j++)prop(gold,1.58+.59*Math.sin(j+t),2+.45*Math.cos(j+t),.064+.025*bob,.56*Math.cos(j+t))
+        break
+      case 10:
+        pet.reach(prop(0x935039,.56,.81+Math.abs(bob)*.98,.16))
+        break
+      case 12:p.y+=.61*Math.abs(bob);break
+      default:pet.clap(t)
+    }
+  }
+  function playOutside(a:Pet,b:Pet,t:number,jumping:boolean){
+    const p=a.root.position,q=b.root.position
+    const yaw=Math.atan2(q.x-p.x,q.z-p.z)
+    for(const [j,pet] of [a,b].entries()){
+      const bounce=Math.max(0,Math.sin(t*4+j*Math.PI))
+      pet.pose(t,yaw+j*Math.PI,0,0,.58,false,1,0,0,bounce)
+      if(jumping){pet.root.position.y+=bounce*.71;pet.clap(t)}
+    }
+    if(jumping)return
+    const u=(1-Math.cos(t*Math.PI))/2
+    const k=.23+.54*u
+    const ball=shape(red,p.x+(q.x-p.x)*k,p.y+.83+3.8*u*(1-u),p.z+(q.z-p.z)*k,.22,.22,.22,true)
+    if(u<.23)a.reach(ball)
+    if(u>.77)b.reach(ball)
+  }
+  return {clear,solo,meeting,explore,playOutside,dispose(){
     pool.forEach(m=>scene.remove(m));palette.forEach(m=>m.dispose());cube.dispose();sphere.dispose()
   }}
 }

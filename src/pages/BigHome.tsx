@@ -1,3 +1,4 @@
+import {reachable} from './homeExplore'
 import {useLayoutEditor} from './LayoutEditor'
 import type {Layouts} from '../lib/homeLayout'
 import {HomeLifePanel} from './HomeLifePanel'
@@ -131,6 +132,14 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
     try{localStorage.setItem(bedKey(pet),JSON.stringify(next));notify('Комплект сохранён на устройстве.')}
     catch{notify('Комплект действует до выхода. Браузер не разрешил сохранение.')}
   }
+  const map=reachable(layouts,zone,Object.keys(state.house.items).map(Number))
+  const [hint,explain]=useState('')
+  useEffect(()=>explain(''),[zone,editing,life?.speech])
+  function explore(pair:boolean){
+    follow(-1)
+    if(scene.current?.explore(zone,pet,pair)){explain('');show()}
+    else explain('Дождись конца прогулки. Для новой прогулки включи движение и сними паузу.')
+  }
   const busy=action.isPending
   const selected=actors[pet]
   const career=new URLSearchParams(location.search).get('career')
@@ -174,6 +183,16 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
     </div>
     <div className="grid gap-1 sm:grid-cols-2">{actors.map((a,i)=><Button key={i} variant={pet===i?'primary':'soft'} aria-pressed={pet===i} onClick={()=>{choose(i);if(watch>=0)follow(i)}}>
       {a.name} · {tasks[i]??'Заселяется'}</Button>)}</div>
+    {!!layouts[zone]?.cells.length&&<section className="space-y-2 rounded-xl bg-teal-950/60 p-3 text-sm">
+      <strong>Прогулки · {rooms[zone]}</strong>
+      {map.walks.length?<><p>Доступно клеток · {map.walks.length}. Предметов рядом · {map.objects.length}. Днём питомцы гуляют сами.</p>
+        <div className="flex flex-wrap gap-1">
+          <Button variant="soft" disabled={!ready||paused} onClick={()=>explore(false)}>Исследовать · {selected.name}</Button>
+          {actors.length>1&&<Button variant="soft" disabled={!ready||paused||!map.pairs.length} onClick={()=>explore(true)}>Играть вдвоём</Button>}
+        </div>
+        {!map.pairs.length&&<p>Для игры оставь две соседние клетки с проходом к ним.</p>}
+        {hint&&<p role="status">{hint}</p>}</>:<p>{zone===5?'Освободи четвёртую клетку первого ряда у калитки.':'Оставь проход в первом ряду пристройки.'} По плитке тоже можно ходить.</p>}
+    </section>}
     {zone>0&&<div className="flex flex-wrap gap-1">
         {career&&<Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Показать занятие · {career.slice(0,24)}</Button>}
       <Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Позвать · {selected.name}</Button>

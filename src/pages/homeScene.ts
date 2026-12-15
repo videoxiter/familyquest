@@ -1,3 +1,4 @@
+import {approach,excursion,reachable,type Trip} from './homeExplore'
 import {centers,columns} from '../lib/homeLayout'
 import {activities,outdoors,wingCenters} from '../lib/homeWorld'
 import {advance,addHearts,choosePartner,familyClock,gatherings,initialNeeds,nightHour,plan,readyToParty,type Entry,type Needs} from '../lib/homeLife'
@@ -43,7 +44,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     const zone=night?3:[1,2,4,3][i]
     const p=new T.Vector3(...spot(zone,i))
     scene.add(pet.root,shadow)
-    return {pet,p,kind,zone,shadow,steps:[] as Point3[],action:labels[zone],
+    return {pet,p,kind,zone,shadow,returning:false,steps:[] as Point3[],action:labels[zone],
       needs:initialNeeds(i),visits:rooms.map(()=>0),wait:2.4+i*1.41,turn:1,yaw:0,stride:0,planned:null as Call|null}
   })
   let info=initial,art=decorate(initial)
@@ -79,6 +80,91 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   function updateTime(){
     hour=clockMode===-2?(6+(t-fastStart)/75)%24:clockMode>=0?clockMode:clock(Date.now())
   }
+  const owned=Object.keys(state.house.items).map(Number)
+  let trip:Trip|undefined,exploreAt=4,tripCount=0,placeIndex=-1
+  const turns=new Map<number,number>()
+  function visitor(i:number){return trip?.members.find(m=>m.i===i)}
+  function endTrip(reset=false){
+    if(!trip)return
+    for(const [index,{i,points}] of trip.members.entries()){
+      const a=actors[i]
+      if(a.planned?.activity===approach)a.planned=null
+      if(a.action!==approach)continue
+      if(trip.stage!=='approach'){
+        if(reset){
+          a.p.set(...spot(trip.zone,i));a.steps=[];a.returning=false
+        }else if(trip.stage==='play'||index<trip.cursor){
+          const visited=points.slice(0,points.length-a.steps.length)
+          a.steps=visited.reverse()
+          a.returning=a.steps.length>0
+        }
+      }
+      a.action=activities[a.zone];a.wait=2
+    }
+    trip=undefined;speech='';exploreAt=t+16;meetAt=t+4
+  }
+  function beginTrip(place:number,i:number,pair:boolean){
+    if(stop||quiet()||info.editing||!actors[i])return false
+    const map=reachable(info.layouts,place,owned)
+    const key=pair&&map.pairs.length?place+20:place
+    const turn=turns.get(key)??0
+    const candidate=excursion(place,map,i,buddy(i),turn,pair)
+    if(!candidate)return false
+    resetGroup();trip=candidate
+    turns.set(key,turn+1)
+    speech=rooms[place]+' · '+(trip.members.length===2?'Поиграем вместе?':'Что здесь нового?')
+    for(const m of trip.members)go(m.i,{zone:place,activity:approach})
+    return true
+  }
+  function exploreFrame(dt:number){
+    if(!dt||stop||quiet()||film||info.editing||gathering)return
+    if(!trip){
+      if(t<exploreAt||nightHour(hour))return
+      exploreAt=t+6
+      const options=Object.keys(info.layouts).map(Number).filter(n=>info.layouts[n].cells.length)
+      if(!options.length)return
+      const i=tripCount%actors.length
+      if(actors[i].needs.energy<18)return
+      const start=placeIndex<0?Math.max(0,options.indexOf(zone)):(placeIndex+1)%options.length
+      for(let k=0;k<options.length;k++){
+        const place=options[(start+k)%options.length]
+        const pair=actors.length>1&&((turns.get(place)??0)>(turns.get(place+20)??0))
+        if(beginTrip(place,i,pair)){placeIndex=options.indexOf(place);tripCount++;break}
+      }
+      return
+    }
+    const g=trip
+    if(g.members.some(({i})=>actors[i].steps.length||actors[i].planned))return
+    if(g.stage==='approach'){g.stage='enter';g.cursor=0}
+    if(g.stage==='enter'){
+      if(g.cursor<g.members.length){
+        const m=g.members[g.cursor++]
+        actors[m.i].steps=m.points.slice()
+        return
+      }
+      g.stage='play';speech=rooms[g.zone]+' · '+g.title
+      for(const {i} of g.members)actors[i].visits[g.zone]++
+    }
+    if(g.stage==='play'){
+      g.time+=dt
+      if(g.time<6)return
+      diary.record(rooms[g.zone]+' · '+g.title)
+      speech='';g.stage='leave'
+    }
+    if(g.cursor){
+      const m=g.members[--g.cursor]
+      actors[m.i].steps=m.points.slice(0,-1).reverse()
+      if(g.cursor)actors[m.i].steps.push(g.zone===5?[1,0,8.08]:[spot(g.zone,m.i)[0],m.points[0][1],1.68])
+    }else{
+      for(const {i} of g.members){
+        const a=actors[i]
+        a.steps=[spot(g.zone,i)]
+        a.returning=true
+        a.action=activities[g.zone];a.wait=2
+      }
+      endTrip()
+    }
+  }
   function buddy(i:number){return choosePartner(tokens,bonds,i,round)}
   function resetGroup(){
     if(!gathering)return
@@ -94,7 +180,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     if(!gatherings[kind])return
     const j=buddy(i)
     if(kind!==5&&j===undefined)return
-    resetGroup()
+    endTrip();resetGroup()
     bondNotice=''
     const members=kind===5?actors.map((_,n)=>n):[i,j!]
     gathering={kind,members,time:0,started:false,manual}
@@ -109,6 +195,8 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   function life(dt:number){
     if(!dt||stop||quiet()||film)return
     if(t-lastFrame>=1){lastFrame=t;updateTime()}
+    exploreFrame(dt)
+    if(trip)return
     if(!gathering&&t>=meetAt){
       meetAt=t+23
       if(hour>=18&&hour<22&&readyToParty(info.home.effects)&&!diary.celebrated(info.home.day)&&clockMode===-1){
@@ -184,13 +272,22 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   function go(i:number,call:Call){
     const a=actors[i]
     if(a.steps.length&&!quiet()&&!stop){
-      if(a.zone===call.zone&&a.zone<=4&&!gathering){a.action=call.activity;a.planned=null;a.wait=call.activity==='Сон'?14:20}
+      if(a.zone===call.zone&&a.zone<=4&&!gathering&&call.activity!==approach&&a.p.z<3){a.action=call.activity;a.planned=null;a.wait=call.activity==='Сон'?14:20}
       else a.planned=call
       return
     }
     a.planned=null
+    a.returning=false
     a.action=call.activity
     a.steps=itinerary(a.zone,call.zone,i,a.action)
+    if(call.activity===approach){
+      const slot=trip?.members.findIndex(m=>m.i===i)??0
+      if(call.zone===5)a.steps[a.steps.length-1]=[1,0,9.81-slot*1.73]
+      else {
+        const [x,y]=spot(call.zone,i)
+        a.steps[a.steps.length-1]=[x,y,1.98]
+      }
+    }
     if(gathering&&gathering.kind!==5&&call.zone===gatherings[gathering.kind][0]){
       const slot=gathering.members.indexOf(i)
       if(slot>=0&&call.activity===gatherings[gathering.kind][1])a.steps[a.steps.length-1]=pairedSpot(call.zone,slot)
@@ -210,7 +307,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   function next(i:number){
     const a=actors[i]
     if(a.planned){const call=a.planned;a.planned=null;go(i,call);return}
-    if(gathering?.members.includes(i))return
+    if(visitor(i)||gathering?.members.includes(i))return
     if(nightHour(hour)&&a.zone===3&&a.action==='Сон'){a.wait=5;return}
     const n=a.turn++
     const dest=plan(a.kind,a.needs,hour,n,i,info.weather&&info.season!==0,info.season===0,info.home.greenhouse,habitOf(a.visits))
@@ -221,6 +318,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   }
   function draw(dt=0){
     if(quiet()){
+      if(trip)endTrip(true)
       cancel()
       if(gathering&&!gathering.started&&gathering.members.every(i=>!actors[i].steps.length)){
         gathering.started=true
@@ -235,13 +333,14 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
     const speed=quiet()?1:1-Math.exp(-dt*6.4)
     const director=viewMode===-2
-    const tracked=director?(gathering?.members[0]??Math.floor(t/10)%actors.length):viewMode
+    const tracked=director?(trip?.members[0].i??gathering?.members[0]??Math.floor(t/10)%actors.length):viewMode
     const subject=actors[tracked]
     const meetZone=gathering?gatherings[gathering.kind][0]:0
     const close=!info.editing&&gathering?.started&&gathering.kind!==5&&(director||(viewMode===-1&&zone===meetZone))
     const target=close?[views[meetZone][0],(meetZone===4||meetZone===11?5:0)+1.4,meetZone===14?7.4:1.55,5.86,4.12]:viewMode===-3?[4,4.36,2,48.6,20]:subject&&!quiet()?(director&&gathering?.started?views[gatherings[gathering.kind][0]]:
       [subject.p.x,subject.p.y+1.29,subject.p.z,7.48,5.25]):views[zone]
-    const cameraZone=viewMode===-3?0:subject&&!quiet()?(subject.p.z>3?5:1):zone
+    const following=subject&&visitor(tracked)&&trip?.stage!=='approach'
+    const cameraZone=viewMode===-3?0:following?subject.zone:subject&&!quiet()?(subject.p.z>3?5:1):zone
     cameraView=film?.view??cameraView.map((v,i)=>v+(target[i]-v)*(subject?1-Math.exp(-dt*3.1):speed))
     const cinematic=!!film||!!subject||!!close
     const depth=art.extra
@@ -260,6 +359,16 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       frameView=info.editing?[centers[zone],floor+.55,2.94+size/2,9.3,size+1.9]:
         [centers[zone],floor+1.7,size/2+1,10.1,7+size*.35]
       pitchOverride=info.editing?53:18
+    }
+    if(!film&&trip?.stage==='play'&&(following||viewMode===-1&&zone===trip.zone)){
+      const [a,b]=trip.members.map(m=>actors[m.i].p)
+      const u=T.MathUtils.smoothstep(Math.min(trip.time,6-trip.time),0,.86)
+      const end=trip.members[0].stop
+      const targetX=b?(a.x+b.x)/2:a.x+(end.kind?Math.sin(end.turn*Math.PI/2):0)
+      const targetZ=b?(a.z+b.z)/2:a.z+(end.kind?Math.cos(end.turn*Math.PI/2):0)
+      const detail=[targetX,a.y+1,targetZ,6,4.7]
+      frameView=frameView.map((value,i)=>T.MathUtils.lerp(value,detail[i],u))
+      pitchOverride=T.MathUtils.lerp(pitchOverride||18,b&&b.x===a.x?40:23,u)
     }
     const [x,y,z,w,h]=frameView,half=Math.max(w/2,h*ratio/2)/(film?1:zoom)
     camera.left=-half;camera.right=half;camera.top=half/ratio;camera.bottom=-half/ratio
@@ -287,7 +396,8 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       }
       if(!steps.length&&dt>0&&(a.planned||(a.wait-=dt)<=0))next(i)
       const moving=steps.length>0
-      advance(a.needs,a.zone,moving,!!gathering?.started&&gathering.members.includes(i),dt)
+      const visit=visitor(i)
+      advance(a.needs,a.zone,moving,!!visit&&trip?.stage==='play'&&trip.members.length===2||!!gathering?.started&&gathering.members.includes(i),dt)
       let yaw=0,jump=0,paw=0,joy=0
       if(moving){
         const [tx,ty,tz]=steps[0]
@@ -301,17 +411,19 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
         p.x+=(tx-p.x)*step/(d||1);p.y+=(ty-p.y)*step/(d||1);p.z+=(tz-p.z)*step/(d||1)
         if(step>=d-.001){
           steps.shift()
-          if(!steps.length){
+          if(!steps.length&&!visit&&!a.returning){
             a.visits[a.zone]++
             if(a.zone>=8&&!gathering?.members.includes(i))diary.record(activities[a.zone])
           }
+          if(!steps.length)a.returning=false
         }
         a.stride+=step*6.5
         jump=Math.abs(Math.sin(a.stride))*(kind==='rabbit'?.24:.08)+(kind==='owl'?.43:0)
       }
-      pet.root.visible=a.shadow.visible=cameraZone===0||outdoors(cameraZone)||p.z<3
+      const exploring=visit&&trip?.stage!=='approach'||a.returning
+      pet.root.visible=a.shadow.visible=exploring?cameraZone===0||cameraZone===a.zone:cameraZone===0||outdoors(cameraZone)||p.z<3
       pet.root.position.copy(p)
-      const asleep=!moving&&a.zone===3
+      const asleep=!moving&&a.zone===3&&!visit
       pet.pajamas.visible=asleep
       const action=a.action
       if(!moving){
@@ -344,22 +456,30 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       }
       pet.root.position.y+=jump
       a.shadow.position.copy(p);a.shadow.position.y+=.078;a.shadow.visible=pet.root.visible&&!asleep
-      if(offset){
+      if(offset&&(!exploring||a.zone===5)){
         const dz=offset*THREEClamp((p.z-2.8)/.55,0,1)
         pet.root.position.z+=dz;a.shadow.position.z+=dz
       }
       a.yaw+=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))*(quiet()?1:Math.min(1,dt*11))
       pet.pose(t+i,a.yaw,.28*Math.cos(t+i),action==='Наклон'?2.35:0,joy,asleep&&action!=='Сказка',1,a.stride,moving?1:0,paw)
       if(!moving&&pet.root.visible&&action===labels[a.zone]&&!gathering?.members.includes(i))social.solo(pet,a.zone,t+i,i)
-      notes.push(moving?(p.y>0&&p.y<5?'На лестнице':'Идёт · '+rooms[a.zone]):action)
+      if(visit&&trip?.stage==='play'&&pet.root.visible&&trip.members.length===1){
+        social.explore(pet,visit.stop,trip.time)
+        a.shadow.position.x=pet.root.position.x;a.shadow.position.z=pet.root.position.z
+      }
+      notes.push(visit&&trip?.stage==='play'?trip.title:moving?(p.y>0&&p.y<5?'На лестнице':'Идёт · '+rooms[a.zone]):action)
     })
+    if(!film&&trip?.stage==='play'&&trip.members.length===2){
+      const [a,b]=trip.members.map(m=>actors[m.i].pet)
+      if(a.root.visible&&b.root.visible)social.playOutside(a,b,trip.time,trip.title==='Прыжки вдвоём')
+    }
     if(message!==notes.join('|')){message=notes.join('|');report(notes)}
     if(!film&&gathering?.started&&actors[gathering.members[0]].pet.root.visible){
       social.meeting(gathering.kind,gathering.members.map(i=>actors[i].pet),gathering.time)
       for(const i of gathering.members)actors[i].shadow.position.x=actors[i].pet.root.position.x
     }
     if(dt)sound.frame(t,film?.zone??subject?.zone??zone,!film&&actors.some(a=>a.steps.length),film?.key==='dishes'||film?.key==='garden'||info.weather&&outdoors(cameraZone))
-    art.animate(t,info.weather,effect,film?.zone??cameraZone,film?.key==='laundry'||actors.some(a=>a.zone===9&&!a.steps.length),offset,cinematic)
+    art.animate(t,info.weather,effect,film?.zone??cameraZone,film?.key==='laundry'||actors.some(a=>a.zone===9&&!a.steps.length),offset,cinematic&&!following)
     renderer.render(scene,camera)
   }
   function tick(now:number){
@@ -397,6 +517,12 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     },
     speed(n:number){clockMode=n;fastStart=t;updateTime();lastInfo=-1;meetAt=t+4;draw()},
     sound:sound.enable,
+    explore(place:number,i:number,pair:boolean){
+      if(trip||stop||quiet())return false
+      cancel()
+      const started=beginTrip(place,i,pair)
+      draw();return started
+    },
     gather(kind:number,i:number){cancel();invite(kind,i,true);lastInfo=-1;draw()},
     photo(){
       draw()
@@ -415,6 +541,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       if(next.season!==0&&info.season===0)actors.forEach((a,i)=>{
         if(['Санки','Коньки','Снежки'].includes(a.action))go(i,{zone:5,activity:'На прогулке'})
       })
+      if(trip&&(next.editing||next.home.day!==info.home.day||JSON.stringify(info.layouts[trip.zone])!==JSON.stringify(next.layouts[trip.zone])))endTrip(true)
       const before=info.home
       if(before.day!==next.home.day){cancel();resetGroup()}
       if(film&&completed(next.home,film.key)<film.count)finish()
@@ -424,7 +551,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       enqueue(before);draw()
     },
     call(call:Call){
-      cancel();resetGroup();meetAt=t+45
+      cancel();endTrip(stop||quiet());resetGroup();meetAt=t+45;exploreAt=t+24
       actors.forEach((a,i)=>{
         if(call.pet===undefined||call.pet===i)go(i,call)
         else if(a.zone===5&&call.zone===5&&a.action===call.activity)go(i,{zone:5,activity:'На прогулке'})
