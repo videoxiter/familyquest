@@ -354,7 +354,11 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   const motion=new MutationObserver(resume)
   motion.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']})
   document.addEventListener('visibilitychange',resume);media.addEventListener('change',resume)
-  const watch=new IntersectionObserver(([e])=>{visible=e.isIntersecting;resume()})
+  // При быстром возврате к сцене браузер может прислать выход и вход одной пачкой.
+  const watch=new IntersectionObserver(entries=>{
+    visible=entries.at(-1)?.isIntersecting??false
+    resume()
+  })
   watch.observe(canvas)
   const resize=new ResizeObserver(()=>{
     if(!canvas.clientWidth||!canvas.clientHeight)return
