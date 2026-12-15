@@ -127,6 +127,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
   function submit(task: Task) {
     void run(async () => {
       const result = await complete.mutateAsync(task.id)
+      if(result.status==='queued'){say('Выполнение сохранено на устройстве. Награда после синхронизации.');return}
       rememberHome()
       if (result.status === 'approved') {
         showAward(task, result)
@@ -148,6 +149,7 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
   async function actOnTeam(task: TogetherTask, action: TeamAction) {
     try {
       const result = await changeTeam.mutateAsync({ id: task.id, action })
+      if(result.status==='queued'){say('Сохранено на устройстве');return}
       if (action === 'join') {
         void playFeedback('claim', 'task_claimed', me.login)
         say(`Ты в команде · «${task.title}»`)

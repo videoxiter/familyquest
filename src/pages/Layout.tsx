@@ -1,4 +1,5 @@
 import {LifeBell} from '../components/LifeBell'
+import {SyncPanel} from '../components/SyncPanel'
 import { usePreferences, tints } from '../lib/preferences'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch, useLocation } from 'react-router-dom'
@@ -145,6 +146,7 @@ export default function Layout() {
             <NavLink to="/progress" className="block rounded text-xs text-mist-300 hover:underline">{me.xp_total} опыта</NavLink>
           </div>
         </div>
+        <SyncPanel key={me.id} member={me.id}/>
       </header>
 
       <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : pals || holidays || den || winter || life || pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>

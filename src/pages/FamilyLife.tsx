@@ -329,16 +329,6 @@ function Workspace({ me, tab, params }: { me: Profile; tab: string; params: URLS
       value,
       extra,
     }
-    if (!navigator.onLine) {
-      try {
-        localStorage.setItem(draftKey, JSON.stringify(payload))
-        remember(JSON.stringify(payload))
-        info('Черновик сохранён на устройстве. После подключения проверь и отправь.')
-      } catch {
-        info('Не удалось сохранить черновик')
-      }
-      return
-    }
     if (await run(() => (editing ? post(editing.id, 'edit', editing.revision, { title, note }) : add(payload)))) {
       edit(undefined)
       name('')

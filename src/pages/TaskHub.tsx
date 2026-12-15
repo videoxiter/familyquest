@@ -18,6 +18,7 @@ import { HubSeries, describe, type Series } from './HubSeries'
 import './hub.css'
 
 type Item = Task & {
+  offline?:boolean
   created_by?: string
   created_at?: string
   author?: string
@@ -79,6 +80,7 @@ const icons = ['⌂', '✓', '♧', '▤', '✎', '↻', '◎', '∞', '♡', '�
 const presets = { self: 'Себе', other: 'Другому', queue: 'В бэклог', together: 'Вместе' }
 const active = (t: Item) => t.status === 'pending' || t.status === 'rejected'
 const state = (t: Item) =>
+  t.offline?'Ждёт синхронизации':
   (
     ({
       submitted: 'На проверке',

@@ -104,6 +104,7 @@ async function applyAll() {
     await apply('0057_family_days.sql')
     await apply('0058_village.sql')
     await apply('0059_family_media.sql')
+    await apply('0060_offline.sql')
     return
   }
 
@@ -2105,6 +2106,43 @@ try {
   check('удаление аудио',await denied(voiceSql,playArgs,'недоступна'))
   await db.query('reset role')
   check('запись удалена из хранилища и не попала в пуши',(await one("select not exists(select from voice_notes) and not exists(select from family_push_outbox where body like $1 or body like $2) ok",['%'+sound.slice(0,40)+'%','%'+sampleJPEG+'%'])).ok)
+  await db.query('set role authenticated')
+  const syncSql='select sync_action($1,$2,$3,$4) d'
+  const syncArgs=(method,args,key=crypto.randomUUID())=>[ALYOSHA,key,method,JSON.stringify(args)]
+  const offlineStep=syncArgs('hub_detail',{p_id:extraDay.id,p_op:'Шаг',p_value:'Автономно'})
+  const replay=async args=>(await one(syncSql,args)).d
+  const firstStep=await replay(offlineStep)
+  check('потерянный ответ не дублирует шаг',(await replay(offlineStep)).entry===firstStep.entry &&
+    (await one(noteSql,[extraDay.id,'read',null])).items.filter(x=>x.body==='Автономно').length===1)
+  check('другие данные под тем же номером отклонены',await denied(syncSql,syncArgs('hub_detail',{},offlineStep[1]),'использован'))
+  await replay(syncArgs('hub_detail',{p_id:extraDay.id,p_op:'toggle',localRef:offlineStep[1],expected:false}))
+  check('конфликт шага не меняет отметку',await denied(syncSql,syncArgs('hub_detail',{p_id:extraDay.id,p_op:'toggle',localRef:offlineStep[1],expected:false}),'изменился'))
+  const offlineItem=crypto.randomUUID()
+  await replay(syncArgs('life_change',{p_id:offlineItem,p_op:'create',p_rev:0,p_data:{kind:'list',title:'Список'}}))
+  const offlinePhoto=syncArgs('shopping_media',{p_item:offlineItem,p_board:false,p_op:'save',p_data:sampleJPEG})
+  const savedPhoto=await replay(offlinePhoto)
+  check('повтор синхронизации фото',(await replay(offlinePhoto)).version===savedPhoto.version)
+  await replay(syncArgs('shopping_media',{p_item:offlineItem,p_board:false,p_op:'remove',localRef:offlinePhoto[1]}))
+  const offlineVoice=syncArgs('task_voice',{p_task:extraDay.id,p_op:'send',p_data:sound,p_request:crypto.randomUUID()})
+  const savedVoice=await replay(offlineVoice)
+  check('повтор голосового комментария',(await replay(offlineVoice)).entry===savedVoice.entry)
+  await replay(syncArgs('task_voice',{p_task:extraDay.id,p_op:'remove',localRef:offlineVoice[1]}))
+  const offlineTask=crypto.randomUUID()
+  check('создание задания без сети',await replay(syncArgs('hub_create',{p_id:offlineTask,p_title:'Проверка',p_category:'дом',p_image:'home',p_mode:'self',p_date:(await lifeRead()).day,p_assignee:ALYOSHA,p_duration:5,p_effect:'home'}))===offlineTask)
+  const offlineDone=syncArgs('complete_assignment',{p_id:offlineTask})
+  const offlineRev=(await one('select focus_state() d')).d.revision
+  const clockJob=syncArgs('change_focus',{p_task:offlineTask,p_revision:offlineRev,p_action:'start',localClock:{until:Date.now()-1000}})
+  const clockReply=await replay(clockJob)
+  check('таймер не запускается заново после поездки',clockReply.timer.until<=clockReply.now && (await replay(clockJob)).revision===offlineRev+1)
+  check('конфликт таймера',await denied(syncSql,syncArgs('change_focus',{p_task:offlineTask,p_revision:offlineRev,p_action:'pause',localClock:{paused:15}}),'изменился'))
+  check('изменённое задание не закрывается автоматически',await denied(syncSql,syncArgs('complete_assignment',{p_id:offlineTask,expected:{title:'Старое'}}),'изменилось'))
+  const firstDone=await replay(offlineDone)
+  check('повтор завершения возвращает одну квитанцию',(await replay(offlineDone)).status===firstDone.status)
+  check('произвольная команда из очереди запрещена',await denied(syncSql,syncArgs('redeem_reward',{}),'подключения'))
+  await asUser(PAPA_USER)
+  check('очередь другого профиля отклоняется',await denied(syncSql,offlineDone,'профиль'))
+  check('квитанции закрыты',await denied('select * from sync_receipts',[],'permission'))
+  await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
   if (failed > 0) {

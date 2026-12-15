@@ -1,4 +1,5 @@
 import { createVerificationClient, supabase } from './supabase'
+import { offlineRpc, beforeLogout } from './offline'
 import type {
   Achievement,
   AdminQueue,
@@ -144,9 +145,8 @@ export function emailFor(login: string): string {
 }
 
 export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(fn, args)
-  if (error) throw new Error(prettyError(error.message))
-  return data as T
+  try { return await offlineRpc(fn,args) as T }
+  catch(error){throw new Error(prettyError(error))}
 }
 
 function ensure<T>(result: { data: T; error: { message: string } | null }): T {
@@ -233,6 +233,7 @@ export async function signUpWithInvite(input: {
 }
 
 export async function signOut(): Promise<void> {
+  if(!await beforeLogout())return
   await supabase.auth.signOut()
 }
 
@@ -260,13 +261,7 @@ export async function createPersonalTask(task: NewPersonalTask): Promise<string>
     p_duration: task.duration,
   }
   const method = task.effect ? 'hub_create' : 'create_timed_family_task'
-  const first = await supabase.rpc(method, args)
-  // При потере ответа сервер мог уже сохранить дело. Повтор с тем же p_id вернёт его ID.
-  const result = first.status === 0 ? await supabase.rpc(method, args) : first
-  if (result.status === 0) {
-    throw new Error('Сохранение не подтверждено. Проверь связь и нажми кнопку ещё раз.')
-  }
-  return ensure(result) as string
+  return rpc<string>(method,args)
 }
 export const editFamilyTask = (task: TaskRouteUpdate) => rpc<null>('update_timed_task_details', {
   p_title: task.title, p_category: task.category, p_image: task.image,

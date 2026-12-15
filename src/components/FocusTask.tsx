@@ -94,6 +94,7 @@ export function FocusTask({ tasks }: { tasks: Task[] }) {
         return
       }
       const response = await finish.mutateAsync(item.id)
+      if(response.status==='queued'){setResult('Сохранено на устройстве');return}
       setResult(response.status === 'approved'
         ? 'Готово! +' + response.coins + ' монет · +' + response.xp + ' опыта'
         : 'Дело отправлено на проверку')

@@ -1,4 +1,5 @@
 import { HomeSettings } from '../components/HomeSettings'
+import { OfflineSettings } from '../components/SyncPanel'
 import { Link, useOutletContext } from 'react-router-dom'
 import { Appearance } from '../components/Appearance'
 import { PasswordSettings } from '../components/PasswordSettings'
@@ -11,6 +12,7 @@ export default function Settings() {
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">Настройки</h1>
+      <OfflineSettings/>
       <Appearance key={profile.id} memberId={profile.id} />
       <HomeSettings key={profile.id} id={profile.id}/>
       <Link to="/how-to-play" className="inline-flex min-h-11 items-center text-accent">Все инструкции и поиск</Link>

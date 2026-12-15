@@ -10,7 +10,9 @@ import './styles.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {
+    mutations: {networkMode:'always'},
     queries: {
+      networkMode:'always',
       retry: 1,
       refetchOnWindowFocus: true,
       staleTime: 15_000,
