@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { createPet, type Species } from '../components/petModel'
 
+import { workshop, type Activity, type Visitor } from './villageActivities'
+
 const sites = [
   [0, 0],
   [-6, 0],
@@ -18,6 +20,7 @@ export function makeVillage(
   species: Species,
   stars: number,
   unlocked: number,
+  job: number | null,
   onPick: (i: number) => void,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
@@ -37,6 +40,9 @@ export function makeVillage(
   ]
   const batches = new Map<number, T.Matrix4[]>()
   const dummy = new T.Object3D()
+  // На крупном плане убираем целое здание перед героями, оставляя дорожки.
+  let building = -1
+  const owners = new Map<T.Matrix4, number>()
   function part(
     shape: number,
     c: number,
@@ -55,7 +61,9 @@ export function makeVillage(
     dummy.updateMatrix()
     const key = shape * 0x1000000 + c
     if (!batches.has(key)) batches.set(key, [])
-    batches.get(key)!.push(dummy.matrix.clone())
+    const matrix = dummy.matrix.clone()
+    batches.get(key)!.push(matrix)
+    if (building >= 0) owners.set(matrix, building)
   }
   type Dimensions = [
     color: number,
@@ -131,6 +139,7 @@ export function makeVillage(
     const roof = roofs[i]
     box(0xf4d597, x, 0.03, z + 1.85, 1.23, 0.035, 2.18)
     tube(unlocked >= i * 3 ? cream : ink, x, 0.055, z + 2.17, 1.04, 0.05, 1.04)
+    building = i
     if (i === 1) {
       for (const [dx, dz] of [
         [-1.6, -1.3],
@@ -211,6 +220,7 @@ export function makeVillage(
       ball(0xffde80, px, 1.55, z + 1.82, 0.39, 0.45, 0.39)
       part(4, ink, px, 1.84, z + 1.82, 0.54, 0.27, 0.54)
     }
+    building = -1
     if (unlocked < i * 3) {
       box(ink, x, 0.55, z + 1.71, 1, 0.53, 0.18)
       box(cream, x, 0.55, z + 1.83, 0.56, 0.11, 0.07)
@@ -221,6 +231,27 @@ export function makeVillage(
     tube(wood, x, 0.42, 9.73, 0.052, 0.86, 0.052)
     box(n % 2 ? 0xf16a51 : gold, x + 0.15, 0.81, 9.73, 0.32, 0.28, 0.05)
   }
+  const buildings = sites.map(() => ({
+    hidden: false,
+    parts: [] as { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4 }[],
+  }))
+  const below = new T.Matrix4().makeTranslation(0, -20, 0)
+  function clearView() {
+    const dx = Math.sin(angle),
+      dz = Math.cos(angle)
+    sites.forEach(([x, z], i) => {
+      const b = buildings[i],
+        along = (x - p.x) * dx + (z - p.z) * dz,
+        side = (x - p.x) * dz - (z - p.z) * dx
+      const hide = zoom > 1 && along > 1 && along < 7 && Math.abs(side) < 4
+      if (hide === b.hidden) return
+      b.hidden = hide
+      for (const { mesh, index, matrix } of b.parts) {
+        mesh.setMatrixAt(index, hide ? below : matrix)
+        mesh.instanceMatrix.needsUpdate = true
+      }
+    })
+  }
   for (const [key, transforms] of batches) {
     const geo = geometries[Math.floor(key / 0x1000000)]
     const mesh = new T.InstancedMesh(
@@ -228,7 +259,12 @@ export function makeVillage(
       new T.MeshStandardMaterial({ color: key % 0x1000000, roughness: 0.84 }),
       transforms.length,
     )
-    transforms.forEach((v, i) => mesh.setMatrixAt(i, v))
+    transforms.forEach((v, i) => {
+      mesh.setMatrixAt(i, v)
+      const owner = owners.get(v)
+      if (owner !== undefined) buildings[owner].parts.push({ mesh, index: i, matrix: v })
+    })
+    mesh.computeBoundingSphere()
     scene.add(mesh)
   }
   const pet = createPet(species, 0, false, {})
@@ -245,6 +281,29 @@ export function makeVillage(
   )
   shadow.rotation.x = -Math.PI / 2
   scene.add(marker, pointer, pet.root, shadow)
+  const props = workshop(scene, job)
+  let mode: Activity = 'walk'
+  const guests: { pet: ReturnType<typeof createPet>; shade: T.Mesh; path: T.Vector3[]; side: number }[] = []
+  function clearGuests() {
+    for (const g of guests) {
+      scene.remove(g.pet.root, g.shade)
+      g.pet.dispose()
+    }
+    guests.length = 0
+  }
+  function company(list: Visitor[]) {
+    clearGuests()
+    list.forEach(({ kind, look }, i) => {
+      const friend = createPet(kind, 0, false, look || {})
+      friend.root.scale.setScalar(0.61)
+      const shade = shadow.clone()
+      scene.add(friend.root, shade)
+      const side = i ? 1 : -1
+      friend.root.position.copy(marker.position).x += side * 1.38
+      guests.push({ pet: friend, shade, path: [], side })
+    })
+    dirty = true
+  }
   const ray = new T.Raycaster(),
     aim = new T.Vector3(),
     camAim = new T.Vector3()
@@ -262,16 +321,13 @@ export function makeVillage(
     previous = 0,
     raf = 0,
     dirty = true
-  function pick(i: number) {
-    if (i < 0 || i >= sites.length || i * 3 > unlocked) return
-    active = i
-    const [x, z] = sites[i]
+  function path(p: T.Vector3, x: number, z: number) {
     const end = new T.Vector3(x, 0.1, z + 2.17)
     const road = Math.round((p.z - 3) / 6) * 6 + 3
     const left = Math.floor((p.x - 3) / 6) * 6 + 3
     const across = Math.abs(p.x - left) < 0.01 || x < p.x ? left : left + 6
     const onVertical = Math.abs(across - p.x) < 0.01
-    route = onVertical ? [] : [new T.Vector3(p.x, 0.1, road), new T.Vector3(across, 0.1, road)]
+    let route = onVertical ? [] : [new T.Vector3(p.x, 0.1, road), new T.Vector3(across, 0.1, road)]
     if (!onVertical && road === z + 3) route.pop()
     route.push(
       new T.Vector3(onVertical || road !== z + 3 ? across : p.x, 0.1, z + 3),
@@ -283,6 +339,15 @@ export function makeVillage(
       p.copy(end)
       route = []
     }
+    return route
+  }
+  function pick(i: number) {
+    if (i < 0 || i >= sites.length || i * 3 > unlocked) return
+    active = i
+    const [x, z] = sites[i]
+    const end = new T.Vector3(x, 0.1, z + 2.17)
+    route = path(p, x, z)
+    for (const g of guests) g.path = path(g.pet.root.position, x + 1.38 * g.side, z)
     marker.position.copy(end)
     pointer.position.set(x, 2.4, end.z)
     dirty = true
@@ -321,13 +386,63 @@ export function makeVillage(
     pet.root.position.copy(p)
     shadow.position.set(p.x, 0.096, p.z)
     pet.pose(time, turn, 0, 0, target ? 0 : 0.25, false, 1, stride, target ? 1 : 0, target ? 0 : 0.38)
+    const gathering = !!route.length || guests.some((g) => g.path.length)
+    const playing = mode === 'ball' && !gathering
+    const working = mode === 'work' && !gathering && job !== null
+    props.ball.visible = playing
+    props.bench.visible = working
+    pointer.visible = !playing && !working
+    if (working) {
+      pet.pose(time, angle + 0.48, 0, 0.37, 0.16, false, 1)
+      props.work(pet, time)
+    }
+    const beat = time * 1.18
+    const cycle = guests.length === 2 ? [-1, 0, 1, 0] : guests.length ? [-1, 0] : [0]
+    const from = cycle[Math.floor(beat) % cycle.length],
+      to = cycle[(Math.floor(beat) + 1) % cycle.length]
+    const f = beat % 1
+    if (playing) {
+      props.ball.position.set(p.x + 1.38 * (from + (to - from) * f), p.y + 0.7 + 4 * f * (1 - f), p.z + 0.64)
+      props.ball.rotation.z = beat * 5
+      pet.pose(time, 0, props.ball.position.x - p.x, -0.4, 0.31, false, 1, 0, 0, 0.8)
+      pet.reach(props.ball.position)
+    }
+    for (const g of guests) {
+      const pos = g.pet.root.position,
+        next = g.path[0]
+      let facing = -g.side * 0.77
+      if (next) {
+        facing = Math.atan2(next.x - pos.x, next.z - pos.z)
+        const distance = pos.distanceTo(next)
+        if (distance <= dt * 4.55) {
+          pos.copy(next)
+          g.path.shift()
+        } else pos.lerp(next, (dt * 4.55) / distance)
+      }
+      const cheer = working || playing
+      g.pet.pose(
+        time,
+        facing,
+        0,
+        playing ? -0.3 : 0,
+        next ? 0 : 0.32,
+        false,
+        1,
+        time * 14 + g.side,
+        next ? 1 : 0,
+        next ? 0 : 0.52,
+      )
+      if (!next && playing && (from === g.side || to === g.side)) g.pet.reach(props.ball.position)
+      else if (!next && cheer) g.pet.clap(time)
+      g.shade.position.set(pos.x, 0.096, pos.z)
+    }
     pointer.rotation.y = time * 2
     pointer.position.y = 2.35 + 0.14 * Math.sin(time * 3)
-    const [x, z] = sites[active]
-    aim.set(x, 0.85, z + 0.72).multiplyScalar(Math.min(1, (zoom - 1) * 0.84))
+    aim.set(p.x, 0.85, p.z).multiplyScalar(Math.min(1, (zoom - 1) * 0.84))
     camAim.lerp(aim, dirty || still ? 1 : 1 - Math.exp(-dt * 5))
     camera.position.set(Math.sin(angle) * 27, 25, Math.cos(angle) * 27).add(camAim)
     camera.lookAt(camAim)
+    if (dirty || target) clearView()
     renderer.render(scene, camera)
     dirty = false
   }
@@ -359,6 +474,11 @@ export function makeVillage(
   raf = requestAnimationFrame(frame)
   return {
     pick,
+    company,
+    activity(next: Activity) {
+      mode = next
+      dirty = true
+    },
     view(delta: number, scale: number) {
       angle += delta
       zoom = scale
@@ -374,6 +494,7 @@ export function makeVillage(
       observer.disconnect()
       canvas.removeEventListener('click', tap)
       motion.removeEventListener('change', reduce)
+      clearGuests()
       scene.remove(pet.root)
       pet.dispose()
       scene.traverse((m) => {

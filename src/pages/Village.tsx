@@ -6,6 +6,17 @@ import { useAction } from '../lib/queries'
 import type { Species } from '../components/petModel'
 import type { makeVillage } from './villageScene'
 
+import type { Activity, Visitor } from './villageActivities'
+const lessons = [
+  'Подбросить блин',
+  'Вырастить цветок',
+  'Подмести дорожку',
+  'Провести опыт',
+  'Написать картину',
+  'Сколотить ящик',
+  'Сыграть на барабане',
+  'Осмотреть окрестности',
+]
 export const jobs = [
   'Повар',
   'Садовник',
@@ -48,6 +59,8 @@ export function VillageSummary({ id }: { id: string }) {
   )
 }
 function Walk({
+  id,
+  job,
   species,
   stars,
   unlocked,
@@ -55,6 +68,8 @@ function Walk({
   visit,
   places,
 }: {
+  id: string
+  job: number | null
   species: Species
   stars: number
   unlocked: number
@@ -63,8 +78,26 @@ function Walk({
   places: string[]
 }) {
   const [enabled, enable] = useState(false)
+  const [since, refresh] = useState(0)
+  const [solo, alone] = useState(false)
+  const [page, show] = useState(0)
+  const [activity, act] = useState<Activity>('walk')
+  const room = useQuery({
+    queryKey: ['living-room', id],
+    queryFn: () => rpc<{ guests: Visitor[] }>('living_room'),
+    enabled: enabled && !solo,
+    staleTime: 0,
+    retry: false,
+    refetchInterval: 15000,
+  })
+  const visitors =
+    room.isError || room.isPaused || solo || room.dataUpdatedAt < since || !room.isFetchedAfterMount
+      ? undefined
+      : room.data?.guests
+  const count = visitors?.length ?? 0
+  const start = page < count ? page : 0
   const [failed, fail] = useState(false)
-  const [ready, loaded] = useState(false)
+  const [ready, loaded] = useState<ReturnType<typeof makeVillage> | null>(null)
   const [paused, pause] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [hint, say] = useState('')
@@ -86,11 +119,11 @@ function Walk({
       fail(true)
     }
     surface?.addEventListener('webglcontextlost', lost)
-    loaded(false)
+    loaded(null)
     import('./villageScene')
       .then(({ makeVillage }) => {
         if (!live || !canvas.current) return
-        scene.current = makeVillage(canvas.current, species, stars, unlocked, (i) => {
+        scene.current = makeVillage(canvas.current, species, stars, unlocked, job, (i) => {
           if (i * 3 > unlocked) say(places[i] + ' · осталось дел до открытия ' + (i * 3 - unlocked))
           else {
             visit(i)
@@ -98,7 +131,7 @@ function Walk({
           }
         })
         if (current.current) scene.current.pick(current.current)
-        loaded(true)
+        loaded(scene.current)
       })
       .catch(() => {
         if (live) {
@@ -112,13 +145,23 @@ function Walk({
       scene.current?.dispose()
       scene.current = null
     }
-  }, [enabled, species, stars, unlocked, visit])
+  }, [enabled, species, stars, unlocked, visit, job])
   useEffect(() => {
     if (ready) {
       scene.current?.pause(paused)
       scene.current?.view(0, zoom)
     }
   }, [ready, paused, zoom])
+  useEffect(() => {
+    if (ready) scene.current?.company(visitors?.slice(start, start + 2) ?? [])
+  }, [ready, visitors, start])
+  useEffect(() => {
+    if (ready) scene.current?.activity(activity)
+  }, [ready, activity])
+  function choose(mode: Activity) {
+    act(mode)
+    setZoom(mode === 'walk' ? 1 : 3.55)
+  }
   return (
     <div className="hpanel space-y-3">
       <div className="hrow justify-between">
@@ -127,6 +170,11 @@ function Walk({
           className="hc prime"
           onClick={() => {
             fail(false)
+            loaded(null)
+            setZoom(1)
+            act('walk')
+            pause(false)
+            refresh(Date.now())
             enable(!enabled)
           }}
         >
@@ -142,20 +190,60 @@ function Walk({
             aria-label="Объёмный посёлок. Места также можно выбрать кнопками под сценой."
           />
           {ready ? (
-            <div className="hrow">
-              <button className="hc" onClick={() => scene.current?.view(-Math.PI / 6, zoom)}>
-                ↶ Влево
-              </button>
-              <button className="hc" onClick={() => scene.current?.view(Math.PI / 6, zoom)}>
-                Вправо ↷
-              </button>
-              <button className="hc" onClick={() => setZoom(zoom === 1 ? 2.45 : 1)}>
-                {zoom === 1 ? 'Приблизить' : 'Весь посёлок'}
-              </button>
-              <button className="hc" onClick={() => pause(!paused)}>
-                {paused ? 'Продолжить' : 'Пауза'}
-              </button>
-            </div>
+            <>
+              <div className="hrow">
+                <button className="hc" aria-pressed={activity === 'walk'} onClick={() => choose('walk')}>
+                  Прогулка
+                </button>
+                <button className="hc" aria-pressed={activity === 'ball'} onClick={() => choose('ball')}>
+                  Играть в мяч
+                </button>
+                {job !== null && (
+                  <button className="hc" aria-pressed={activity === 'work'} onClick={() => choose('work')}>
+                    {lessons[job]}
+                  </button>
+                )}
+                <button
+                  className="hc"
+                  onClick={() => {
+                    refresh(Date.now())
+                    alone(!solo)
+                  }}
+                >
+                  {solo ? 'Позвать друзей' : 'Гулять одному'}
+                </button>
+                {count > 2 && (
+                  <button className="hc" onClick={() => show((start + 2) % (Math.ceil(count / 2) * 2))}>
+                    Другие гости
+                  </button>
+                )}
+              </div>
+              <div className="hrow">
+                <button className="hc" onClick={() => scene.current?.view(-Math.PI / 6, zoom)}>
+                  ↶ Влево
+                </button>
+                <button className="hc" onClick={() => scene.current?.view(Math.PI / 6, zoom)}>
+                  Вправо ↷
+                </button>
+                <button className="hc" onClick={() => setZoom(zoom === 1 ? 2.45 : 1)}>
+                  {zoom === 1 ? 'Приблизить' : 'Весь посёлок'}
+                </button>
+                <button className="hc" onClick={() => pause(!paused)}>
+                  {paused ? 'Продолжить' : 'Пауза'}
+                </button>
+              </div>
+              <small>
+                {solo
+                  ? 'Одиночная прогулка'
+                  : room.isError
+                    ? 'Гости недоступны'
+                    : count
+                      ? 'Гостей рядом · ' + Math.min(count - start, 2)
+                      : 'Пока без гостей'}{' '}
+                ·{' '}
+                {activity === 'work' && job !== null ? jobs[job] : activity === 'ball' ? 'Игра в мяч' : 'Прогулка'}
+              </small>
+            </>
           ) : (
             <p>Строим посёлок…</p>
           )}
@@ -165,7 +253,8 @@ function Walk({
         </>
       )}
       <small>
-        Для прогулки используется твой спутник или Искра. Другие участники не видят выбор питомца и профессию.
+        С тобой гуляет твой спутник или Искра. Гости видны по разрешению семьи в гостиной. Игра и занятие проходят
+        на этом устройстве, без начисления опыта. Профессия видна только тебе.
       </small>
     </div>
   )
@@ -203,7 +292,11 @@ export function Village({
   const next = levels[rank + 1]
   return (
     <>
-      <Walk {...{ species: data.species, stars: data.stars, unlocked, place, visit, places }} />
+      <Walk
+        id={id}
+        job={data.job}
+        {...{ species: data.species, stars: data.stars, unlocked, place, visit, places }}
+      />
       <details className="hpanel">
         <summary>★ {data.stars} · Семейная коллекция</summary>
         <p>
