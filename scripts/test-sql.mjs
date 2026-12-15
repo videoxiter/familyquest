@@ -103,6 +103,7 @@ async function applyAll() {
     await apply('0056_family_life.sql')
     await apply('0057_family_days.sql')
     await apply('0058_village.sql')
+    await apply('0059_family_media.sql')
     return
   }
 
@@ -2053,7 +2054,57 @@ try {
   check('подтверждённое дело даёт очко выбранной профессии',(await village()).points[2]===practiceBefore+1)
   await one("select public.return_assignment($1,'work','approved')",[practiceTask.id])
   check('возврат снимает очко профессии',(await village()).points[2]===practiceBefore)
+  const foreignItem=crypto.randomUUID()
+  await one("insert into family_days(id,family_id,author,kind,title) select $1,family_id,id,'list','Чужая покупка' from members where login='comparison_outsider'",[foreignItem])
+  const mediaBoard=crypto.randomUUID()
+  await one("select add_board_item($1,'shopping','Фото на доске','{}',null)",[mediaBoard])
+  const photoSql='select shopping_media($1,$2,$3,$4,$5) d'
+  const voiceSql='select task_voice($1,$2,$3,$4,$5) d'
+  const sampleJPEG=Buffer.from('ffd8ff'+'12'.repeat(60)+'ffd9','hex').toString('base64')
+  const sound=Buffer.alloc(32000,42).toString('base64'), requestKey=crypto.randomUUID()
+  await db.query('set role authenticated')
+  check('нельзя сохранить фото в другой семье',await denied(photoSql,[false,foreignItem,'save',null,sampleJPEG],'недоступен'))
+  check('проверяем формат товара',await denied(photoSql,[false,listId,'save',null,sound],'JPEG'))
+  await one(photoSql,[false,listId,'save',null,sampleJPEG])
+  await one(photoSql,[true,mediaBoard,'save',null,sampleJPEG])
+  await asUser(ALYOSHA_USER)
+  const version=(await one("select shopping_media(false) d")).d[listId]
+  check('семья видит фото покупки',(await one(photoSql,[false,listId,'read',version,null])).d===sampleJPEG)
+  check('защита от перезаписи',await denied(photoSql,[false,listId,'save',null,sampleJPEG],'изменилось'))
+  const boardVersion=(await one("select shopping_media(true) d")).d[mediaBoard]
+  check('изменение фото доски защищено',await denied(photoSql,[true,mediaBoard,'remove',boardVersion,null],'автор'))
+  await one(photoSql,[false,listId,'remove',version,null])
+  check('после удаления снимок недоступен',await denied(photoSql,[false,listId,'read',version,null],'изменилось'))
+  check('короткая запись отклоняется',await denied(voiceSql,[extraDay.id,'send',null,requestKey,'AAAA'],'запись'))
+  const voiceArgs=[extraDay.id,'send',null,requestKey,sound]
+  await one(voiceSql,voiceArgs)
+  await one(voiceSql,voiceArgs)
+  const clips=(await one(noteSql,[extraDay.id,'read',null])).items.filter(x=>x.kind==='Голос')
+  check('повтор отправки не дублирует запись, в истории только длительность',clips.length===1&&clips[0].body==='1')
+  const playArgs=[extraDay.id,'read',clips[0].id,null,null]
+  await asUser(mamaUser)
+  check('посторонний не получает запись или уведомление',await denied(voiceSql,playArgs,'недоступна')&&!(await inbox()).some(x=>x.body.includes('голосовой')))
+  await asUser(PAPA_USER)
+  check('автор дела может прослушать запись и получает одно уведомление',(await one(voiceSql,playArgs)).d===sound&&(await inbox()).filter(x=>x.body.includes('голосовой')).length===1)
+  const eraseArgs=[extraDay.id,'remove',clips[0].id,null,null]
+  check('удаление только своей записи',await denied(voiceSql,eraseArgs,'свою'))
+  await asUser(ALYOSHA_USER)
+  const handVoice=async target=>{
+    const offer=crypto.randomUUID()
+    await lifeAction(offer,'create',0,{kind:'offer',task:extraDay.id,title:'Передача',target})
+    await asUser(target===MAMA?mamaUser:ALYOSHA_USER)
+    await lifeAction(offer,'accept',0)
+  }
+  await handVoice(MAMA)
+  check('новый исполнитель слышит историю',(await one(voiceSql,playArgs)).d===sound)
+  await asUser(ALYOSHA_USER)
+  check('бывший исполнитель теряет доступ к записи',await denied(voiceSql,playArgs,'недоступна'))
+  await asUser(mamaUser)
+  await handVoice(ALYOSHA)
+  await one(voiceSql,eraseArgs)
+  check('удаление аудио',await denied(voiceSql,playArgs,'недоступна'))
   await db.query('reset role')
+  check('запись удалена из хранилища и не попала в пуши',(await one("select not exists(select from voice_notes) and not exists(select from family_push_outbox where body like $1 or body like $2) ok",['%'+sound.slice(0,40)+'%','%'+sampleJPEG+'%'])).ok)
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
   if (failed > 0) {

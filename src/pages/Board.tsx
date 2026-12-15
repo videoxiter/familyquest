@@ -1,4 +1,5 @@
 import { usePreferences } from '../lib/preferences'
+import { ProductPhoto, usePhotos } from '../components/ProductPhoto'
 import { useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -64,6 +65,7 @@ export default function Board() {
   const me = useOutletContext<Profile>()
   const mail = usePreferences(me.id).data?.mail
   const [kind, select] = useState<Kind>('shopping')
+  const photos = usePhotos(me.id, true, kind === 'shopping')
   const board = useQuery({ queryKey: ['family-board', me.family.id], queryFn: () => rpc<Item[]>('family_board'), refetchInterval: 10000 })
   const change = useAction(({ id, action, choice }: { id: string; action: string; choice?: number }) =>
     rpc<null>('change_board_item', { p_id: id, p_action: action, p_choice: choice ?? null }))
@@ -98,6 +100,7 @@ export default function Board() {
             {kind === 'shopping' && <input className="size-6 shrink-0" type="checkbox" checked={item.done} onChange={() => act(item.done ? 'restore' : 'buy')} />}
             <span className={'min-w-0 whitespace-pre-wrap break-words font-medium ' + (item.done ? 'line-through opacity-60' : '')}>{item.pinned && '📌 '}{item.title}</span>
           </label>
+          {kind === 'shopping' && <ProductPhoto board editable={item.editable} item={item.id} title={item.title} version={photos.data?.[item.id]} />}
           <p className="text-xs text-mist-300">{item.author}
             {item.expired ? ' · Голосование завершено' : item.expires_at && ' · до ' + new Date(item.expires_at).toLocaleString('ru-RU',{timeZone:me.family.timezone,dateStyle:'short',timeStyle:'short'})}</p>
           {item.options.map((option,index) => <Button className="w-full break-all" key={index} variant={item.mine === index + 1 ? 'primary' : 'soft'}

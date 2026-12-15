@@ -7,6 +7,7 @@ import type { Task, Profile } from '../lib/types'
 import { rooms } from '../lib/homeWorld'
 import { Inbox } from '../components/LifeBell'
 import { DayGuide } from './DayGuide'
+import { ProductPhoto, usePhotos } from '../components/ProductPhoto'
 import { jobs, Village, VillageSummary } from './Village'
 import { dayLabel, timeOf } from '../lib/format'
 import './hub.css'
@@ -214,6 +215,7 @@ export default function FamilyLife() {
 }
 function Workspace({ me, tab, params }: { me: Profile; tab: string; params: URLSearchParams }) {
   const [span, setSpan] = useState(7)
+  const photos = usePhotos(me.id, false, tab === 'list')
   const query = useQuery({
     queryKey: ['life', me.id, span],
     queryFn: () => rpc<Data>('life_state', { p_span: span }),
@@ -772,6 +774,7 @@ function Workspace({ me, tab, params }: { me: Profile; tab: string; params: URLS
         </small>
         {x.details.otherTitle && <p>В обмен на «{x.details.otherTitle}»</p>}
         {multi ? mission(x) : <p className="whitespace-pre-wrap">{x.note}</p>}
+        {tab === 'list' && x.state !== 'closed' && <ProductPhoto item={x.id} title={x.title} version={photos.data?.[x.id]} />}
         {tab === 'skill' && (
           <div>
             <progress className="accent-teal-300" max={5} value={x.details.level || 0} />

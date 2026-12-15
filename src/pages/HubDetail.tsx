@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { VoiceComment, VoiceMessage } from '../components/VoiceComment'
 import { rpc, prettyError } from '../lib/api'
 import { useAction } from '../lib/queries'
 import type { Profile } from '../lib/types'
@@ -47,6 +48,7 @@ export function HubDetail({
     queryKey: ['journal', me.id, id],
     queryFn: () => rpc<EventRow[]>('hub_detail', { p_id: id }),
     gcTime: 0,
+    refetchInterval: 20000,
     retry: false,
   })
   const action = useAction(({ op, value }: { op: string; value: string }) =>
@@ -101,6 +103,7 @@ export function HubDetail({
           ♡ Спасибо
         </button>
       </div>
+      {query.isSuccess && <VoiceComment key={id} task={id} />}
       {mine && (
         <label className="block">
           Фото результата · до трёх
@@ -122,34 +125,37 @@ export function HubDetail({
         </label>
       )}
       {(error || query.isError) && <p role="alert">{error || 'История недоступна'}</p>}
-      {query.data?.map((x) => (
-        <div key={x.id} className="border-t border-white/10 py-2">
-          <small>
-            {x.name || 'Система'} · {new Date(x.stamp).toLocaleString('ru', { timeZone: me.family.timezone })} ·{' '}
-            {x.kind}
-          </small>
-          {x.kind === 'Фото' ? (
-            <img src={x.body} alt="Результат дела" className="max-h-64" />
-          ) : x.kind === 'Шаг' ? (
-            <label className="block py-2">
-              <input
-                type="checkbox"
-                checked={x.checked}
-                disabled={!open}
-                onChange={() => void send('toggle', String(x.id))}
-              />{' '}
-              {x.body}
-            </label>
-          ) : (
-            <p>{x.body}</p>
-          )}
-          {x.own && ['Шаг', 'Комментарий', 'Фото'].includes(x.kind) && (
-            <button className="underline min-h-11" onClick={() => void send('remove', String(x.id))}>
-              Удалить
-            </button>
-          )}
-        </div>
-      ))}
+      {query.isSuccess &&
+        query.data?.map((x) => (
+          <div key={x.id} className="border-t border-white/10 py-2">
+            <small>
+              {x.name || 'Система'} · {new Date(x.stamp).toLocaleString('ru', { timeZone: me.family.timezone })} ·{' '}
+              {x.kind}
+            </small>
+            {x.kind === 'Голос' ? (
+              <VoiceMessage task={id} entry={x.id} seconds={x.body} own={x.own} />
+            ) : x.kind === 'Фото' ? (
+              <img src={x.body} alt="Результат дела" className="max-h-64" />
+            ) : x.kind === 'Шаг' ? (
+              <label className="block py-2">
+                <input
+                  type="checkbox"
+                  checked={x.checked}
+                  disabled={!open}
+                  onChange={() => void send('toggle', String(x.id))}
+                />{' '}
+                {x.body}
+              </label>
+            ) : (
+              <p>{x.body}</p>
+            )}
+            {x.own && ['Шаг', 'Комментарий', 'Фото'].includes(x.kind) && (
+              <button className="underline min-h-11" onClick={() => void send('remove', String(x.id))}>
+                Удалить
+              </button>
+            )}
+          </div>
+        ))}
     </fieldset>
   )
 }
