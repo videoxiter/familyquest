@@ -6,6 +6,7 @@ import { useAction, useTaskAssignees } from '../lib/queries'
 import { prettyError, rpc } from '../lib/api'
 import { timeOf, dayLabel } from '../lib/format'
 import { PersonalTaskForm } from '../components/PersonalTaskForm'
+import { QuickReminder } from './DayGuide'
 import { TaskRouting } from '../components/TaskRouting'
 import { TaskReturnActions } from '../components/TaskReturnActions'
 import { TaskArtFor } from '../components/TaskArtwork'
@@ -160,6 +161,27 @@ export function TaskHub(p: Props) {
   const [filter, set] = useState(blank)
   const [saved, setSaved] = useState(() => read(key + 'filters'))
   const [swipe, setSwipe] = useState('')
+  const [pinned, pin] = useState(() =>
+    read(key + 'pinned')
+      .split(',')
+      .filter(Boolean),
+  )
+  const [onlyPins, filterPins] = useState(false)
+  const [tag, filterTag] = useState('')
+  const [tags, setTags] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(read(key + 'tags', '{}'))
+    } catch {
+      return {}
+    }
+  })
+  const [after, depend] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(read(key + 'after', '{}'))
+    } catch {
+      return {}
+    }
+  })
   const touch = useRef(0)
   const go = (v: string) => setParams({ view: v })
   useEffect(() => {
@@ -168,8 +190,10 @@ export function TaskHub(p: Props) {
       if (first !== 'home' && Object.hasOwn(labels, first)) setParams({ view: first }, { replace: true })
     } else if (view !== 'create' && view !== 'more') save(key + 'last', view)
     set(blank)
+    filterPins(false)
+    filterTag('')
     setLimit(24)
-    show('')
+    show(params.get('item') || '')
     setEditing(undefined)
     window.scrollTo(0, 0)
     if (view !== 'create') {
@@ -243,7 +267,9 @@ export function TaskHub(p: Props) {
                 ? 5
                 : 6
   const sort = (a: Item, b: Item) =>
-    priority(a) - priority(b) || (a.due_at || a.due_date || 'z').localeCompare(b.due_at || b.due_date || 'z')
+    Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)) ||
+    priority(a) - priority(b) ||
+    (a.due_at || a.due_date || 'z').localeCompare(b.due_at || b.due_date || 'z')
   const solo = all.filter((t) => t.personal_work_mode !== 'together')
   const open = solo.filter(active).sort(sort)
   const mine = open.filter((t) => t.mine)
@@ -268,6 +294,9 @@ export function TaskHub(p: Props) {
   const tasks = lists[view] ?? []
   const filtered = tasks.filter(
     (t) =>
+      (!params.get('item') || t.id === params.get('item')) &&
+      (!onlyPins || pinned.includes(t.id)) &&
+      (!tag || tags[t.id] === tag) &&
       (!filter.q ||
         [t.title, t.description, t.category, t.author, t.assignee_name]
           .join(' ')
@@ -359,6 +388,26 @@ export function TaskHub(p: Props) {
   ]
   const controls = (
     <div className="space-y-2">
+      {params.get('item') && (
+        <button className="hc" onClick={() => go(view)}>
+          Показать весь список
+        </button>
+      )}
+      <div className="hrow">
+        {pinned.length > 0 && (
+          <button className="hc" aria-pressed={onlyPins} onClick={() => filterPins(!onlyPins)}>
+            ★ Избранные
+          </button>
+        )}
+        {Object.keys(tags).length > 0 && (
+          <select className="hc" aria-label="Папка" value={tag} onChange={(e) => filterTag(e.target.value)}>
+            <option value="">Все папки</option>
+            {[...new Set(tasks.map((t) => tags[t.id]).filter(Boolean))].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        )}
+      </div>
       <div className="hrow">
         <input
           className="hc grow min-w-0"
@@ -440,6 +489,8 @@ export function TaskHub(p: Props) {
     </div>
   )
   function card(t: Item) {
+    const first = open.find((x) => x.id === after[t.id])
+    const star = pinned.includes(t.id)
     const access = t.mine || t.created_by === me.id || me.role === 'admin'
     const own = active(t) && t.mine && available(t) && t.personal_work_mode !== 'together'
     const free = t.in_pool && available(t)
@@ -462,7 +513,8 @@ export function TaskHub(p: Props) {
         onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           const dx = e.changedTouches[0].clientX - touch.current
-          if (Math.abs(dx) > 70) setSwipe(dx < 0 ? t.id : '')
+          if (dx > 95 && own && !busy && confirm('Завершить «' + t.title + '»?')) p.finish(t)
+          else if (Math.abs(dx) > 70) setSwipe(dx < 0 ? t.id : '')
         }}
       >
         <div className="flex items-start gap-3">
@@ -522,7 +574,14 @@ export function TaskHub(p: Props) {
             </button>
           )}
           {own && (
-            <button className="hc prime" disabled={busy} onClick={() => p.finish(t)}>
+            <button
+              className="hc prime"
+              disabled={busy}
+              onClick={() => {
+                if (!first || confirm('Сначала запланировано «' + first.title + '». Завершить текущее дело?'))
+                  p.finish(t)
+              }}
+            >
               {t.status === 'rejected'
                 ? 'Отправить повторно'
                 : t.approval === 'review'
@@ -535,6 +594,19 @@ export function TaskHub(p: Props) {
               К команде
             </Link>
           )}
+          <button
+            className="hc"
+            aria-label={star ? 'Открепить' : 'Закрепить'}
+            aria-pressed={star}
+            onClick={() => {
+              const ids = star ? pinned.filter((x) => x !== t.id) : [t.id, ...pinned]
+              save(key + 'pinned', ids.join())
+              pin(ids)
+              if (!ids.length) filterPins(false)
+            }}
+          >
+            {star ? '★' : '☆'}
+          </button>
           <button className="hc" aria-expanded={detail === t.id} onClick={() => show(detail === t.id ? '' : t.id)}>
             {detail === t.id ? 'Свернуть' : 'Детали'}
           </button>
@@ -562,6 +634,11 @@ export function TaskHub(p: Props) {
               </Link>
             )}
             {own && p.request(t)}
+            {t.mine && t.status === 'pending' && (
+              <Link className="hc" to={'/life?tab=offer&task=' + t.id}>
+                Предложить обмен
+              </Link>
+            )}
             {own && t.focus && (
               <button className="hc" disabled={busy} onClick={() => run(t, 'stop')}>
                 Сбросить таймер
@@ -577,6 +654,48 @@ export function TaskHub(p: Props) {
                 'Создано ' + new Date(t.created_at).toLocaleDateString('ru', { timeZone: me.family.timezone })}
             </small>
             <p className="whitespace-pre-wrap">{t.description}</p>
+            <details>
+              <summary>Моя папка и порядок выполнения</summary>
+              <p>Личные подсказки для этого устройства.</p>
+              <label>
+                Папка{' '}
+                <input
+                  className="hc"
+                  placeholder="Например, дача"
+                  maxLength={32}
+                  value={tags[t.id] || ''}
+                  onChange={(e) => {
+                    const next = { ...tags, [t.id]: e.target.value }
+                    setTags(next)
+                    save(key + 'tags', JSON.stringify(next))
+                  }}
+                />
+              </label>
+              {own && (
+                <label>
+                  Сначала{' '}
+                  <select
+                    className="hc"
+                    value={first?.id || ''}
+                    onChange={(e) => {
+                      const next = { ...after, [t.id]: e.target.value }
+                      depend(next)
+                      save(key + 'after', JSON.stringify(next))
+                    }}
+                  >
+                    <option value="">Без условия</option>
+                    {mine
+                      .filter((x) => x.id !== t.id)
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.title}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+            </details>
+            {active(t) && <QuickReminder task={t} zone={me.family.timezone} />}
             <TaskRouting task={t} profile={me} together={t.personal_work_mode === 'together'} />
             <TaskReturnActions task={t} profile={me} onReturned={p.say} />
             {access && (
@@ -842,6 +961,17 @@ export function TaskHub(p: Props) {
               )}
             </div>
             <div className="htiles">{blocks.map((x) => nav(x, true))}</div>
+            <div className="hrow">
+              <Link className="hc" to="/life">
+                Жизнь семьи →
+              </Link>
+              <Link className="hc" to="/life?tab=mission">
+                Уборка вместе
+              </Link>
+              <Link className="hc" to="/life?tab=list">
+                Покупки
+              </Link>
+            </div>
           </>
         )}
         {view === 'tasks' && (
@@ -1077,6 +1207,9 @@ export function TaskHub(p: Props) {
         )}
         {view === 'world' && (
           <>
+            <Link className="hc" to="/life?tab=story">
+              Карта посёлка и профессии →
+            </Link>
             <Link className="hworld" to="/den?view=house">
               <img src="./art/living-family.png" alt="" />
               <span>Большой 3D-дом →</span>
@@ -1096,6 +1229,9 @@ export function TaskHub(p: Props) {
         )}
         {view === 'more' && (
           <>
+            <Link className="hc" to="/life">
+              Жизнь семьи →
+            </Link>
             {links({
               '/family': 'Участники семьи',
               '/board': 'Семейная доска',

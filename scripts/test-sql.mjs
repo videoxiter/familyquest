@@ -100,6 +100,8 @@ async function applyAll() {
     await apply('0053_pet_bonds.sql')
     await apply('0054_family_home.sql')
     await apply('0055_task_hub.sql')
+    await apply('0056_family_life.sql')
+    await apply('0057_family_days.sql')
     return
   }
 
@@ -1963,6 +1965,75 @@ try {
   check('материализация совпадает с планом',(await hubData()).tasks.find(x=>x.template_id===seriesId)?.assignee_id===PAPA)
   await one('select hub_series($1,null)',[seriesId])
   check('остановка сохраняет созданное дело',(await hubData()).tasks.some(x=>x.template_id===seriesId))
+  const lifeSql='select life_change($1,$2,$3,$4)'
+  const lifeAction=async(id,op,rev,data={})=>one(lifeSql,[id,op,rev,JSON.stringify(data)])
+  const lifeRead=async()=> (await one('select life_state() d')).d
+  const inbox=async()=> (await one('select life_notifications() d')).d.events
+  const missionId=crypto.randomUUID(), offerId=crypto.randomUUID()
+  await lifeAction(missionId,'create',0,{kind:'mission',title:'Тест уборки',note:'Стол\nСтулья',minutes:15})
+  await lifeAction(missionId,'start',0)
+  await lifeAction(offerId,'create',0,{kind:'offer',task:sceneTask.id,title:'Тест',target:ALYOSHA})
+  check('чужие предложения скрыты',await denied('select * from family_days',[],'permission'))
+  await asUser(mamaUser)
+  check('приватная передача',!(await lifeRead()).items.some(x=>x.id===offerId)
+    && await denied(lifeSql,[offerId,'accept',0,{}],'изменилась'))
+  await asUser(ALYOSHA_USER)
+  check('приглашение и уведомление о старте',(await inbox()).filter(x=>x.url==='./#/life?tab=mission').length===2)
+  await lifeAction(offerId,'accept',0)
+  check('передача после согласия',(await hubData()).tasks.some(x=>x.mine&&x.id===sceneTask.id))
+  await lifeAction(missionId,'join',1)
+  await lifeAction(missionId,'step',2,{index:0})
+  check('устаревший шаг запрещён',await denied(lifeSql,[missionId,'step',2,JSON.stringify({index:1})],'изменилась'))
+  await asUser(PAPA_USER)
+  await lifeAction(missionId,'step',3,{index:1})
+  check('общий прогресс',(await lifeRead()).items.find(x=>x.id===missionId).state==='done')
+  await asUser(ALYOSHA_USER)
+  await one(noteSql,[sceneTask.id,'Комментарий','Закрытый текст'])
+  await asUser(PAPA_USER)
+  check('комментарий без текста в ленте',(await inbox()).some(x=>x.body==='Новый комментарий к делу'))
+  await asUser(mamaUser)
+  check('нет сообщения о чужом комментарии',!(await inbox()).some(x=>x.body.includes('Закрытый текст')||x.body==='Новый комментарий к делу'))
+  await db.query('reset role')
+  check('пуш на устройства участников', (await one("select count(*)>0 ok from family_push_outbox where url='./#/life?tab=mission' and member_id=$1",[ALYOSHA])).ok)
+  check('закрытый текст не попал в очередь', (await one("select count(*)=0 ok from family_push_outbox where body like '%Закрытый текст%'")).ok)
+  await asUser(PAPA_USER)
+  await one("select set_my_family_push_mode('all')")
+  await one("select life_brief(true,'08:30',null)")
+  const overview="select life_summaries((current_date+time '08:31') at time zone (select timezone from families where id=$1)) n"
+  check('личный план однократно',(await one(overview,[FAMILY])).n>0 && (await one(overview,[FAMILY])).n===0)
+  const extraDay=await one("insert into public.assignments(family_id,title,created_by) values($1,'Новый план',$2) returning id",[FAMILY,PAPA])
+  const distribute='select life_distribute($1)'
+  const proposals=[{task:extraDay.id,member:ALYOSHA}]
+  check('план откатывается целиком',await denied(distribute,[JSON.stringify([...proposals,...proposals])],'уже взял'))
+  await one(distribute,[JSON.stringify(proposals)])
+  check('назначено по плану',(await hubData()).tasks.find(x=>x.id===extraDay.id)?.assignee_id===ALYOSHA)
+  const quiet="select life_notifications(null,jsonb_build_object('start',(localtime-interval '1 hour')::text,'end',(localtime+interval '1 hour')::text,'own',false))"
+  await one(quiet.replaceAll('localtime',"(now() at time zone (select timezone from families where id=$1))::time"),[FAMILY])
+  await asUser(ALYOSHA_USER)
+  const listId=crypto.randomUUID()
+  await lifeAction(listId,'create',0,{kind:'list',title:'Тест тихих часов'})
+  check('пуш в тихие часы отложен',(await one("select count(*)>0 ok from family_push_outbox where member_id=$1 and dedupe_key like $2 and next_attempt_at>now() and attempts=0",[PAPA,'life:'+listId+'%'])).ok)
+  const previousClock=(await one('select focus_state() d')).d
+  if(previousClock.timer)await one(timerSQL,[previousClock.revision,previousClock.timer.id,'stop',0])
+  await db.query('delete from family_push_outbox')
+  const clockRevision=(await one('select focus_state() d')).d.revision
+  for(const [i,op] of ['start','pause','resume','stop'].entries()){
+    await one(timerSQL,[clockRevision+i,extraDay.id,op,600])
+  }
+  const subCount=(await one('select count(*)::int n from push_subscriptions where member_id=$1',[PAPA])).n
+  const eventCount=async member=>(await one('select count(*)::int n from family_push_outbox where member_id=$1',[member])).n
+  check('таймер даёт четыре отдельных пуша на каждом устройстве другого участника',subCount>0 && await eventCount(PAPA)===4*subCount && await eventCount(ALYOSHA)===0)
+  const stepNotice=(await one(noteSql,[extraDay.id,'Шаг','Личное содержание'])).items[0]
+  await one(noteSql,[extraDay.id,'toggle',String(stepNotice.id)])
+  await one(noteSql,[extraDay.id,'Спасибо','Отличная работа'])
+  await one(noteSql,[extraDay.id,'Фото','data:image/jpeg;base64,/9j/AAAA'])
+  await one(noteSql,[extraDay.id,'remove',String(stepNotice.id)])
+  check('шаг, отметка, спасибо, фото и удаление с отдельной доставкой',await eventCount(PAPA)===9*subCount)
+  check('в уведомлениях нет вложений и содержания шагов',(await one("select count(*)=0 ok from family_push_outbox where body like '%base64%' or body like '%Личное содержание%'")).ok)
+  await asUser(PAPA_USER)
+  const lastEntry=(await inbox())[0]
+  const marked=(await one('select life_notifications($1) d',[lastEntry.id])).d
+  check('отметка прочтения без нового пуша',marked.seen===lastEntry.id && await eventCount(PAPA)===9*subCount)
   await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

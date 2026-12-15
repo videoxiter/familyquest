@@ -1,3 +1,4 @@
+import {LifeBell} from '../components/LifeBell'
 import { usePreferences, tints } from '../lib/preferences'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch, useLocation } from 'react-router-dom'
@@ -26,6 +27,7 @@ export default function Layout() {
   const hub=camp && view!=='game'
   const expedition = useMatch('/expedition')
   const album = useMatch('/album')
+  const life = useMatch('/life')
   const news = useMatch('/whats-new')
   const levelMap = useMatch('/levels')
   const queryClient = useQueryClient()
@@ -134,7 +136,7 @@ export default function Layout() {
           </div>
           <SectionHelp />
           <NavLink to="/feed" className="top-icon" aria-label="Лента событий">💬</NavLink>
-          <NavLink to="/reminders" className="top-icon" aria-label="Напоминания">🔔</NavLink>
+          <LifeBell id={me.id}/>
           <NavLink to="/settings" aria-label="Настройки" className="flex min-h-11 shrink-0 items-center rounded-lg px-2 text-accent hover:bg-accent-soft">
             <span aria-hidden="true">⚙</span>
           </NavLink>
@@ -145,9 +147,9 @@ export default function Layout() {
         </div>
       </header>
 
-      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : pals || holidays || den || winter || pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
+      <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : pals || holidays || den || winter || life || pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
         {isAdmin && camp && !hub && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
-        {!news && !hub && <WhatsNewBanner key={me.id} memberId={me.id} />}
+        {!news && !hub && !life && <WhatsNewBanner key={me.id} memberId={me.id} />}
         {camp && !!prefs?.mail && <NavLink className="mb-3 block rounded-xl bg-accent-soft p-3 text-accent" to="/mail">✉ Можно открыть · {prefs.mail}</NavLink>}
         {!hub && (camp || expedition) && (me.today.slice(5,7)==='12' || me.today.slice(5)<='01-07') && <NavLink className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-teal-900 to-indigo-950 px-4 font-semibold text-amber-100" to="/winter">🎄 Новогодняя ёлка <span>{me.today.slice(5,7)==='12'?'К подаркам →':'К салюту →'}</span></NavLink>}
         {camp && !hub && <PalLink key={me.id} id={me.id} />}

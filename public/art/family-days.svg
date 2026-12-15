@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 560">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#153653"/><stop offset="1" stop-color="#16928c"/></linearGradient>
+<linearGradient id="roof" x2="0.5" y2="1"><stop stop-color="#ffac59"/><stop offset="1" stop-color="#c54c3c"/></linearGradient>
+<g id="tree"><path d="M0 0v140" stroke="#573943" stroke-width="24"/><path d="M0-144L-77 8h29l-55 80h206L48 8h29Z" fill="#115656"/><path d="M0-144L-77 8h29l-55 80H0Z" fill="#1e7771"/></g>
+<g id="window"><rect width="91" height="96" rx="14" fill="#ffdd80" stroke="#793e34" stroke-width="10"/><path d="M45 0v96M0 46h91" stroke="#a35437" stroke-width="8"/></g>
+<g id="pet"><path d="M-65 0Q-85-70-65-84L-28-58Q0-68 28-58L65-84Q85-70 65 0C87 87-87 87-65 0" fill="currentColor"/><path d="M-64 4Q-43-16 0 19Q43-16 64 4C51 68-51 68-64 4" fill="#fff1d2"/><g fill="#382436"><circle cx="-28" cy="-14" r="7"/><circle cx="28" cy="-14" r="7"/><ellipse cy="12" rx="9" ry="6"/></g><path d="M-14 23Q0 38 14 23" fill="none" stroke="#663444" stroke-width="5"/></g>
+</defs>
+<rect width="840" height="560" fill="url(#sky)"/>
+<circle cx="647" cy="111" r="66" fill="#ffe5a0"/><path d="M0 320L212 109L441 348L705 156L840 251V560H0" fill="#326575"/>
+<g fill="#fff4b6"><circle cx="134" cy="87" r="5"/><circle cx="482" cy="59" r="5"/><circle cx="757" cy="83" r="4"/><circle cx="62" cy="138" r="4"/></g>
+<path d="M0 390Q202 290 409 352T840 307V560H0" fill="#348c76"/>
+<use href="#tree" x="125" y="286"/><use href="#tree" x="731" y="266"/>
+<rect x="232" y="242" width="370" height="197" rx="11" fill="#ffc47c"/>
+<path d="M179 255L383 85Q412 63 439 82L658 255Z" fill="url(#roof)"/>
+<path d="M182 252L402 76Q416 64 432 78L654 252" fill="none" stroke="#ffe0a2" stroke-width="24" stroke-linecap="round"/>
+<use href="#window" x="259" y="289"/><use href="#window" x="488" y="289"/>
+<path d="M379 437V318A40 40 0 0 1 459 318V437Z" fill="#16565c"/><circle cx="441" cy="366" r="6" fill="#ffe085"/>
+<circle cx="414" cy="177" r="45" fill="#fcde86"/><path d="M393 177l15 16 28-34" stroke="#127166" fill="none" stroke-width="12" stroke-linecap="round"/>
+<path d="M0 464Q272 386 426 451T840 412V560H0" fill="#124b4e"/>
+<use href="#pet" x="243" y="433" color="#f59148"/><use href="#pet" x="396" y="471" color="#c7a6eb"/><use href="#pet" x="567" y="425" color="#89cce1"/>
+</svg>

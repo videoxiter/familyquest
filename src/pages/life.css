@@ -1,0 +1,137 @@
+.life {
+  color: #eef6ff;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.lifehero {
+  background: linear-gradient(120deg, #14364c, #13655e);
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  padding-left: clamp(16px, 4vw, 36px);
+  min-height: 120px;
+}
+.lifehero img {
+  width: 42%;
+  max-height: 210px;
+  object-fit: cover;
+  mask-image: linear-gradient(to right, transparent, #000 25%);
+}
+.life h1 {
+  font-size: clamp(22px, 4vw, 38px);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.life h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.life h3 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.life small {
+  display: block;
+  color: #b9d1e2;
+  font-size: 13px;
+  margin: 4px 0;
+}
+.lifehero small {
+  color: #91f5d6;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  font-size: 11px;
+}
+.life summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding: 10px 0;
+  color: #9befdc;
+}
+.life input.hc,
+.life select.hc,
+.life textarea {
+  background: #0b1c2f;
+  display: inline-block;
+  font-size: 16px;
+  min-width: 0;
+  border: 1px solid #c1e0f52b;
+}
+.life :disabled {
+  opacity: 0.55;
+}
+.life button:hover:enabled,
+.life a:hover {
+  filter: brightness(1.15);
+}
+.lifegrid,
+.lifeMap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+}
+.lifegrid .htile {
+  background: linear-gradient(125deg, #203954, #132335);
+  min-height: 62px;
+  padding: 14px;
+}
+.lifegrid .htile b {
+  color: #9befdc;
+}
+.lifeMap {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 20px;
+  background: linear-gradient(165deg, #314a73, #17665d);
+  border-radius: 24px;
+}
+.lifeMap .hc {
+  min-height: 78px;
+  font-size: 18px;
+}
+.lifeclock {
+  font-size: clamp(24px, 5vw, 58px);
+  color: #aff7dc;
+  font-variant-numeric: tabular-nums;
+}
+.lifeTV {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  background: #091628;
+  padding: max(1rem, env(safe-area-inset-top)) 4vw max(2rem, env(safe-area-inset-bottom));
+  font-size: clamp(18px, 2.4vw, 35px);
+}
+.lifeTV .hc,
+.lifeTV h3 {
+  font-size: inherit;
+}
+.life .hpanel {
+  scroll-margin: 88px;
+}
+@media (max-width: 550px) {
+  .lifegrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lifeMap {
+    padding: 9px;
+    gap: 6px;
+  }
+  .lifeMap .hc {
+    font-size: 13px;
+    padding: 5px;
+  }
+  .life textarea {
+    width: 100%;
+  }
+  .lifegrid .htile {
+    font-size: 14px;
+    padding: 10px;
+  }
+  .life .hrow > * {
+    min-width: 0;
+  }
+}

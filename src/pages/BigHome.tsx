@@ -1,7 +1,7 @@
 import {HomeLifePanel} from './HomeLifePanel'
 import type {LifeInfo} from './homeScene'
 import {activities} from '../lib/homeWorld'
-import {useLocation} from 'react-router-dom'
+import {Link,useLocation} from 'react-router-dom'
 import {useEffect,useRef,useState} from 'react'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {Button,Spinner} from '../components/ui'
@@ -42,7 +42,10 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
   const el=useRef<HTMLCanvasElement>(null)
   const scene=useRef<ReturnType<typeof mountHome>|null>(null)
   const [failed,fail]=useState(false),[ready,loaded]=useState(false)
-  const [paused,pause]=useState(false),[zone,focus]=useState(0),[pet,choose]=useState(0)
+  const [paused,pause]=useState(false),[zone,focus]=useState(()=>{
+    const n=Number(new URLSearchParams(location.search).get('zone'))
+    return Number.isInteger(n)&&n>=0&&n<rooms.length&&(n!==7||home.greenhouse)?n:0
+  }),[pet,choose]=useState(0)
   const [tasks,tell]=useState<string[]>([])
   const [preview,setSeason]=useState(-1),[weather,rain]=useState(true)
   const current=season(home.day),time=preview===-1?current:preview
@@ -125,13 +128,15 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
   }
   const busy=action.isPending
   const selected=actors[pet]
+  const career=new URLSearchParams(location.search).get('career')
   const need=recipes[dish].slice(1) as Part[]
   const canCook=parts.length===need.length&&need.every(v=>parts.includes(v))
   const status=zone===2?home.dish?'Готово · '+recipes[home.dish][0]:'Выберите рецепт':zone===6?'Урожай · '+home.harvest:rooms[zone]
   const field='min-h-11 max-w-full rounded-xl bg-slate-900 px-2 text-sm'
   if(failed)return <p role="alert">3D не загрузилось. Нажми «В обычный домик» для лёгкого режима.</p>
   return <section className="space-y-3">
-    <div className="flex flex-wrap gap-1">{rooms.map((title,i)=>
+      <Link className="inline-flex min-h-11 items-center text-accent" to={'/life?tab=room&zone='+zone}>Дела и порядок · {rooms[zone]} →</Link>
+      <div className="flex flex-wrap gap-1">{rooms.map((title,i)=>
       <Button key={i} variant={zone===i?'primary':'soft'} aria-pressed={zone===i} disabled={i===7&&!home.greenhouse} onClick={()=>{follow(-1);scene.current?.skip();focus(i)}}>{title}{i===7&&!home.greenhouse?' · 15 дел':''}</Button>)}</div>
     <div className="flex flex-wrap gap-1">
       <Button variant={watch===-3?'primary':'soft'} disabled={!ready} onClick={()=>{follow(watch===-3?-1:-3);show()}}>Панорама</Button>
@@ -159,6 +164,7 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
     <div className="grid gap-1 sm:grid-cols-2">{actors.map((a,i)=><Button key={i} variant={pet===i?'primary':'soft'} aria-pressed={pet===i} onClick={()=>{choose(i);if(watch>=0)follow(i)}}>
       {a.name} · {tasks[i]??'Заселяется'}</Button>)}</div>
     {zone>0&&<div className="flex flex-wrap gap-1">
+        {career&&<Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Показать занятие · {career.slice(0,24)}</Button>}
       <Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Позвать · {selected.name}</Button>
       <Button variant="soft" onClick={()=>call(activities[zone])}>Собрать всех</Button>
     </div>}

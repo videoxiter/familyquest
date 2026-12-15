@@ -24,6 +24,7 @@ const Winter = lazy(() => import('./pages/Winter'))
 const RouteAlbum = lazy(() => import('./pages/RouteAlbum'))
 const Pulse = lazy(() => import('./pages/Pulse'))
 const Goals = lazy(() => import('./pages/Goals'))
+const FamilyLife = lazy(()=>import('./pages/FamilyLife'))
 const Calendar = lazy(() => import('./pages/Calendar'))
 const HowToPlay = lazy(() => import('./pages/HowToPlay'))
 const WhatsNew = lazy(() => import('./pages/WhatsNew'))
@@ -63,6 +64,7 @@ export default function App() {
         <Route path="/pulse" element={<Suspense fallback={<Spinner />}><Pulse /></Suspense>} />
         <Route path="/goals" element={<Suspense fallback={<Spinner />}><Goals /></Suspense>} />
         <Route path="/board" element={<Suspense fallback={<Spinner />}><Board /></Suspense>} />
+        <Route path="/life" element={<Suspense fallback={<Spinner />}><FamilyLife /></Suspense>} />
         <Route path="/calendar" element={<Suspense fallback={<Spinner />}><Calendar /></Suspense>} />
         <Route path="/feed" element={<Suspense fallback={<Spinner />}><Feed /></Suspense>} />
         <Route path="/family" element={<Family />} />
