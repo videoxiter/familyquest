@@ -18,6 +18,7 @@ function snapshot(method: string, a: Fields) {
       'my_familiar',
       'my_wardrobe',
       'family_home',
+      'home_layout',
       'winter_adventure',
       'winter_festival',
       'fox_house',

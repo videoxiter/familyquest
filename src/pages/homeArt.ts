@@ -1,3 +1,5 @@
+import {extension} from './layoutArt'
+import {originals,type Layouts} from '../lib/homeLayout'
 import {wings,grounds} from './homeWings'
 import {outdoors} from '../lib/homeWorld'
 import {chores} from './homeChores'
@@ -8,7 +10,9 @@ const cream=0xffefc6,wood=0x9b5038,dark=0x492e46,peach=0xf6b167,
   red=0xe34c53,green=0x218879,mint=0x81daca,blue=0x4267be,yellow=0xffc442,
   plum=0x9964bf,pink=0xf289a6,snow=0xfffaff
 const colors=[red,yellow,mint,plum,blue,pink]
-export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],night:boolean,items:number[]){
+export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],night:boolean,items:number[],layouts:Layouts,editing:number){
+  const owned=items
+  items=items.filter(id=>!layouts[1]?.cells.some(v=>v%20===13+originals.indexOf(id)&&originals.includes(id)))
   const group=new T.Group()
   scene.add(group)
   const outside=new T.Group(),orchard=new T.Group()
@@ -17,8 +21,10 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
   const drum=new T.CylinderGeometry(1,1,1,18),cone=new T.ConeGeometry(1,1,16)
   const matte=new T.MeshStandardMaterial({roughness:.88})
   const batches=new Map<T.BufferGeometry,{matrix:T.Matrix4;color:T.Color}[]>()
+  let transform:T.Matrix4|undefined
   function shape(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,b:number,d:number,r=0){
     const matrix=new T.Matrix4().makeRotationZ(r).scale(new T.Vector3(w,b,d)).setPosition(x,y,z)
+    if(transform)matrix.premultiply(transform)
     const batch=batches.get(geo)??[]
     batch.push({matrix,color:new T.Color(c)})
     batches.set(geo,batch)
@@ -57,7 +63,9 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
   }
   // Timber frame and cutaway floors
   box(0x714441,0,-.58,3,22.94,1.02,16)
-  box(ground,4,-.105,3,47,.18,15.92)
+  const extra=2*Math.max(0,...Object.entries(layouts).map(([k,v])=>Number(k)===5?0:v.cells.length/4))
+  box(ground,4,-.105,3+extra/2,47,.18,15.92+extra)
+  if(extra)box(0x714441,0,-.58,11+extra/2,22.94,1.02,extra)
   box(wood,0,4.92,-3.12,22,10.22,.44)
   for(const [x,y,c] of [[-6.5,0,0x267d80],[6.5,0,0xf3b465],[-6.5,level,0x7267a6],[6.5,level,0x438bbc],[0,0,0x585175],[0,level,0x524569]]){
     const width=x?8.6:4.45
@@ -217,13 +225,28 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
   chores({box,oval,cyl},h.effects??{})
   wings({box,oval,cyl,tip})
   bake(group)
+  const additions=new Map<number,T.Group>()
+  for(const [key,room] of Object.entries(layouts)){
+    const zone=Number(key)
+    if(!room.cells.length)continue
+    const part=new T.Group()
+    part.userData.zone=zone
+    additions.set(zone,part)
+    group.add(part)
+    const cells=room.cells.map(v=>v%20>=13&&!owned.includes(originals[v%20-13])?0:v)
+    extension(zone,cells,ground,{box,oval,cyl,tip},(x,y,z,angle)=>{
+      transform=new T.Matrix4().makeRotationY(angle).setPosition(x,y,z)
+    },editing===zone)
+    transform=undefined
+    bake(part)
+  }
   // Snow or grass, garden and play yard
   for(let i=0;i<30;i++){
     const x=-10.89+i*.75
-    if(Math.abs(x-1)>1.65)box(cream,x,.36,10.64,.42,.83,.14)
+    if(Math.abs(x-1)>1.65&&(!layouts[5]?.cells.length||Math.abs(x)>6))box(cream,x,.36,10.64,.42,.83,.14)
   }
   for(const x of [-19,19])for(let i=0;i<10;i++)box(cream,x,.47,3.54+i*.73,.14,1,.43)
-  for(const x of [-7.3,6.96])box(wood,x,.37,10.62,8.52,.12,.19)
+  for(const x of [-7.3,6.96])box(wood,layouts[5]?.cells.length?Math.sign(x)*8.55:x,.37,10.62,layouts[5]?.cells.length?5:8.52,.12,.19)
   for(let i=0;i<9;i++)oval(0xd3aaa1,1+Math.sin(i)*.27,.018,3+i*.86,.64,.04,.35)
   for(const x of [-9.97,-8.22]){
     box(wood,x,1.56,5.25,.17,3.11,.22)
@@ -302,12 +325,14 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
       if(h.seconds===0)oval(h.seed==='berry'?red:h.seed==='carrot'?0xff9734:0xf9b52b,tx,.76,9.19,.36,h.seed==='carrot'?.42:.28,.28)
     }
   }
+  bake(outside)
   for(let i=0;i<22;i++){
     const x=-19+i*1.8,z=-6-i%3
     cyl(wood,x,1,z,.23,2)
     for(let j=0;j<3;j++){tip(leaf,x,2.3+j*1.52,z,2.04-j*.38,3.54)
       if(winter)tip(snow,x,2.84+j*1.52,z,1.69-j*.38,3.04)}
   }
+  bake(group)
   const moving=(g:T.BufferGeometry,c:number,w:number,b:number,d:number)=>{
     const mesh=new T.Mesh(g,new T.MeshBasicMaterial({color:c}))
     mesh.scale.set(w,b,d);group.add(mesh);return mesh
@@ -335,7 +360,12 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
   const flakes=Array.from({length:68},()=>moving(winter?sphere:cube,winter?snow:season===3?0xff9635:0x83dcff,.062,winter?.062:season===3?.16:.36,.056))
   outside.add(sled,...runners,swing,...ropes,snowball,...flakes)
   const textiles=Array.from({length:10},(_,i)=>moving(sphere,colors[i%6],.19,.137,.09))
-  function animate(t:number,weather:boolean,activity:string,zone:number,washing=false){
+  function animate(t:number,weather:boolean,activity:string,zone:number,washing=false,offset=0,cinematic=false){
+    outside.position.z=offset
+    for(const [n,g] of additions){
+      g.visible=!cinematic&&(zone===0||n===zone)
+      if(n===5)g.position.z=offset
+    }
     textiles.forEach((v,i)=>{
       const a=i*1.257+(washing?t*5:0)
       v.position.set((i<5?13:15.28)+.48*Math.sin(a),1.11+.48*Math.cos(a),-.46)
@@ -388,8 +418,7 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     const k=(Math.sin(t*4)+1)/2
     snowball.position.set(-2.16+3*k,1.02+6*k*(1-k),5.37)
   }
-  bake(outside)
-  return {animate,swing,dispose(){
+  return {animate,swing,extra,dispose(){
     group.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose();else if(o instanceof T.Mesh)o.material.dispose()})
     for(const geo of [cube,sphere,drum,cone])geo.dispose()
     matte.dispose();scene.remove(group)

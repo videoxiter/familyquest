@@ -1,3 +1,5 @@
+import {useLayoutEditor} from './LayoutEditor'
+import type {Layouts} from '../lib/homeLayout'
 import {HomeLifePanel} from './HomeLifePanel'
 import type {LifeInfo} from './homeScene'
 import {activities} from '../lib/homeWorld'
@@ -11,7 +13,7 @@ import type {RoomState} from './LivingRoom'
 import {HomeGames} from './HomeGames'
 import type {mountHome} from './homeScene'
 
-export type Decor={home:Home;season:number;weather:boolean;beds:Bedding[]}
+export type Decor={layouts:Layouts;editing:number;home:Home;season:number;weather:boolean;beds:Bedding[]}
 const furniture={
   bed:['Каркас','Дерево','Облако','Океан'],blanket:['Одеяло','Малина','Мята','Сирень'],
   pillow:['Подушка','Сливки','Лагуна','Лимон'],lamp:['Ночник','Золотой','Мятный','Розовый'],
@@ -84,7 +86,10 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
     },1000)
     return ()=>clearInterval(timer)
   },[home.seconds,id,client])
-  const decor={home,season:time,weather,beds}
+  const {layouts,editing,tap,controls}=useLayoutEditor(id,zone,Object.keys(state.house.items).map(Number),n=>{
+    follow(-1);scene.current?.focus(n);focus(n);show()
+  })
+  const decor={layouts,editing,home,season:time,weather,beds}
   const fingerprint=JSON.stringify({...decor,home:{...home,seconds:home.seconds?1:home.seconds}})
   useEffect(()=>{
     let cancelled=false
@@ -114,7 +119,7 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
       if(location.state?.viewer===id&&location.state.before)scene.current?.start(location.state.before)
     }
   },[zone,ready])
-  useEffect(()=>{scene.current?.pause(paused)},[paused,ready])
+  useEffect(()=>{scene.current?.pause(paused||!!editing)},[paused,ready,editing])
   function call(activity:string,one=false,target=zone){
     const command:Call={zone:target,activity,pet:one?pet:undefined}
     scene.current?.call(command)
@@ -135,6 +140,7 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
   const field='min-h-11 max-w-full rounded-xl bg-slate-900 px-2 text-sm'
   if(failed)return <p role="alert">3D не загрузилось. Нажми «В обычный домик» для лёгкого режима.</p>
   return <section className="space-y-3">
+    {!editing&&<>
       <Link className="inline-flex min-h-11 items-center text-accent" to={'/life?tab=room&zone='+zone}>Дела и порядок · {rooms[zone]} →</Link>
       <div className="flex flex-wrap gap-1">{rooms.map((title,i)=>
       <Button key={i} variant={zone===i?'primary':'soft'} aria-pressed={zone===i} disabled={i===7&&!home.greenhouse} onClick={()=>{follow(-1);scene.current?.skip();focus(i)}}>{title}{i===7&&!home.greenhouse?' · 15 дел':''}</Button>)}</div>
@@ -143,14 +149,19 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
       <Button variant={watch===-2?'primary':'soft'} disabled={!ready} onClick={()=>{follow(watch===-2?-1:-2);show()}}>{watch===-2?'Закончить наблюдение':'Наблюдать'}</Button>
       <Button variant={watch>=0?'primary':'soft'} disabled={!ready} onClick={()=>{follow(watch>=0?-1:pet);show()}}>{watch>=0?'Отпустить камеру':'Следить · '+selected.name}</Button>
     </div>
+    </>}
     {!ready&&<Spinner/>}
     <div className="relative">
     <canvas className="block aspect-[5/4] w-full rounded-2xl sm:aspect-[3/2]" role="img" aria-label="Два этажа семейного дома, двор и сад" ref={el}
-      onClick={e=>{const b=e.currentTarget.getBoundingClientRect();scene.current?.tap((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height)}}/>
-    {life?.speech&&!caption&&<div className="pointer-events-none absolute inset-x-2 top-2 rounded-xl bg-slate-950/85 px-3 py-2 text-center text-sm text-amber-100">💬 {life.speech}</div>}
+      onClick={e=>{const b=e.currentTarget.getBoundingClientRect();const x=(e.clientX-b.left)*2/b.width-1,y=1-(e.clientY-b.top)*2/b.height
+        if(editing)tap(scene.current?.cell(x,y)??-1)
+        else scene.current?.tap(x,y)}}/>
+    {!editing&&life?.speech&&!caption&&<div className="pointer-events-none absolute inset-x-2 top-2 rounded-xl bg-slate-950/85 px-3 py-2 text-center text-sm text-amber-100">💬 {life.speech}</div>}
     {caption&&<button className="mt-1 w-full min-h-11 rounded-xl bg-slate-950/90 px-2 text-sm text-amber-100" onClick={()=>scene.current?.skip()}>
       {caption} · Пропустить ×</button>}
     </div>
+    {ready&&controls}
+    {!editing&&<>
     <div className="flex flex-wrap items-center justify-between gap-1">
       <strong className="text-amber-100">{status}</strong>
       <div className="flex flex-wrap gap-1">
@@ -250,6 +261,7 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
       <Button variant={!weather?'primary':'soft'} onClick={()=>rain(false)}>Ясно</Button>
     </div>
     <p className="text-xs text-mist-300">Погода игровая. Просмотр сезона меняет пейзаж и игры, даты сбора определяет календарь семьи.</p>
+    </>}
   </section>
 }
 

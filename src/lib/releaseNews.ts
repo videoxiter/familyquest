@@ -1,7 +1,7 @@
 import type { RouteTheme } from './routeThemes'
 
 export const RELEASE_NEWS: { id: string; title: string; illustration: string; scene?: RouteTheme } = {
-  id: 'offline-sync',
-  title: 'FamilyQuest без интернета. Отмечай дела и покупки в дороге. Когда связь вернётся, изменения отправятся автоматически.',
-  illustration: './art/offline.svg',
+  id: 'home-layout',
+  title: 'Больше места в 3D-доме! Расширяйте комнаты, переставляйте мебель и обустраивайте двор вместе.',
+  illustration: './art/layout.svg',
 }

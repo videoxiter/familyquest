@@ -105,6 +105,7 @@ async function applyAll() {
     await apply('0058_village.sql')
     await apply('0059_family_media.sql')
     await apply('0060_offline.sql')
+    await apply('0061_home_layout.sql')
     return
   }
 
@@ -1838,6 +1839,23 @@ try {
   check('у второго профиля отдельный гардероб',(await dress()).revision===0)
   const visitsSQL='select public.living_room($1,$2) r'
   const homeSql='select public.family_home($1,$2,$3,$4) r'
+  const layoutSql='select public.home_layout($1,$2,$3) r'
+  const layout=async (z,r,c)=>(await one(layoutSql,[z,r,JSON.stringify(c)])).r
+  check('планировка: закрытая таблица, границы участка и предметы',
+    await denied('select * from public.home_layouts',[],'permission') &&
+    await denied(layoutSql,[7,0,'[]'],'планировка') &&
+    await denied(layoutSql,[5,0,JSON.stringify(Array(36).fill(0))],'площадь') &&
+    await denied(layoutSql,[1,0,'[13,33,0,0]'],'предмет') &&
+    await denied(layoutSql,[1,0,'[-1,0,0,0,1,0,0,0]'],'форма') &&
+    await denied(layoutSql,[1,0,'[-1,-1,-1,-1]'],'форма') &&
+    await denied(layoutSql,[2,0,'[8,0,0,0]'],'предмет') &&
+    await denied(layoutSql,[2,0,'[null,0,0,0]'],'предмет'))
+  check('планировка: независимые версии, защита от затёртых правок',
+    (await layout(1,0,[13,0,0,-1]))[1].revision===1 &&
+    (await layout(1,1,[13,0,0,-1]))[1].revision===1 &&
+    (await layout(5,0,[7,8,9,10,11,12]))[1].cells[0]===13 &&
+    await denied(layoutSql,[1,0,'[]'],'изменилась') &&
+    (await layout(1,1,[]))[5].revision===1)
   const atHome=async (...args)=>(await one(homeSql,args)).r
   const sceneCounts=async k=>(await atHome('read',null,null,null)).effects[k]??{todo:0,review:0,finished:0}
   const dishBefore=await sceneCounts('dishes')

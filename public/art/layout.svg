@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#213967"/><stop offset="1" stop-color="#328f91"/></linearGradient>
+ <g id="tree"><path stroke="#794341" stroke-width="14" d="M0 0v-70"/><path fill="#148266" d="M-37-23 0-125 37-23Z"/><path fill="#56c884" d="M-30-55 0-134 30-55Z"/></g>
+</defs>
+<rect width="640" height="320" rx="26" fill="url(#sky)"/>
+<circle cx="488" cy="68" r="38" fill="#ffda83"/>
+<path fill="#79c68a" d="M0 205Q310 128 640 218V320H0Z"/>
+<use href="#tree" x="547" y="239"/><use href="#tree" x="86" y="230"/>
+<path d="M132 202V74L250 34 419 82V204" fill="#f3bf85" stroke="#743e49" stroke-width="11"/>
+<path d="M111 85 245 24 445 84" fill="none" stroke="#eb5d52" stroke-width="23" stroke-linejoin="round"/>
+<path d="M165 101h76v72h-76z" fill="#6ec7d4" stroke="#fff3cd" stroke-width="9"/>
+<path d="M202 101v72m-37-36h76" stroke="#fff3cd" stroke-width="6"/>
+<path d="M130 198h290l92 92H51Z" fill="#f7cc85" stroke="#884a35" stroke-width="6"/>
+<path d="M95 240h368M207 199l-40 90m109-90v90m71-90 46 90" stroke="#fff4c2" stroke-width="5"/>
+<g fill="#e85759" stroke="#933f46" stroke-width="6"><rect x="274" y="107" width="121" height="97" rx="22"/><rect x="260" y="163" width="148" height="48" rx="15"/></g>
+<rect x="303" y="129" width="55" height="42" rx="10" fill="#ffdb80" transform="rotate(-10 330 150)"/>
+<path d="M323 244h-97m29-23-29 23 29 22" fill="none" stroke="#156976" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="489" cy="233" r="33" fill="#196975" stroke="#ffedac" stroke-width="5"/>
+<path stroke="#ffedac" stroke-width="8" d="M470 233h38m-19-19v38"/>
+</svg>
