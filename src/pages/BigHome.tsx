@@ -1,8 +1,9 @@
+import {useLocation} from 'react-router-dom'
 import {useEffect,useRef,useState} from 'react'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {Button,Spinner} from '../components/ui'
 import {rpc} from '../lib/api'
-import {changes,type Effect,crops,defaultBed,favorite,ingredients,recipes,rooms,season,seasons,type Bedding,type Call,type Dish,type Home,type Part} from '../lib/homeWorld'
+import {upgrades,changes,type Effect,crops,defaultBed,favorite,ingredients,recipes,rooms,season,seasons,type Bedding,type Call,type Dish,type Home,type Part} from '../lib/homeWorld'
 import type {RoomState} from './LivingRoom'
 import {HomeGames} from './HomeGames'
 import type {mountHome} from './homeScene'
@@ -27,6 +28,10 @@ function getBed(key:string):Bedding{
   return result
 }
 function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:()=>void}){
+  const location=useLocation()
+  const [caption,describe]=useState('')
+  const replay=useRef<Effect|null>(null)
+  const opened=useRef(false)
   const el=useRef<HTMLCanvasElement>(null)
   const scene=useRef<ReturnType<typeof mountHome>|null>(null)
   const [failed,fail]=useState(false),[ready,loaded]=useState(false)
@@ -78,7 +83,7 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
     canvas.addEventListener('webglcontextlost',lost)
     import('./homeScene').then(({mountHome})=>{
       if(cancelled)return
-      scene.current=mountHome(canvas,state,decor,tell,focus)
+      scene.current=mountHome(canvas,state,decor,tell,focus,describe)
       loaded(true)
     }).catch(()=>{if(!cancelled)fail(true)})
     return ()=>{
@@ -87,7 +92,17 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
     }
   },[])
   useEffect(()=>{if(ready)scene.current?.update(decor)},[fingerprint,ready])
-  useEffect(()=>{scene.current?.focus(zone);notify('')},[zone,ready])
+  useEffect(()=>{
+    if(!ready)return
+    scene.current?.focus(zone);notify('')
+    if(replay.current){
+      scene.current?.replay(replay.current,pet);replay.current=null
+    }
+    if(!opened.current){
+      opened.current=true
+      if(location.state?.viewer===id&&location.state.before)scene.current?.start(location.state.before)
+    }
+  },[zone,ready])
   useEffect(()=>{scene.current?.pause(paused)},[paused,ready])
   function call(activity:string,one=false,target=zone){
     const command:Call={zone:target,activity,pet:one?pet:undefined}
@@ -109,10 +124,14 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
   if(failed)return <p role="alert">3D не загрузилось. Нажми «В обычный домик» для лёгкого режима.</p>
   return <section className="space-y-3">
     <div className="flex flex-wrap gap-1">{rooms.map((title,i)=>
-      <Button key={i} variant={zone===i?'primary':'soft'} aria-pressed={zone===i} disabled={i===7&&!home.greenhouse} onClick={()=>focus(i)}>{title}{i===7&&!home.greenhouse?' · 15 дел':''}</Button>)}</div>
+      <Button key={i} variant={zone===i?'primary':'soft'} aria-pressed={zone===i} disabled={i===7&&!home.greenhouse} onClick={()=>{scene.current?.skip();focus(i)}}>{title}{i===7&&!home.greenhouse?' · 15 дел':''}</Button>)}</div>
     {!ready&&<Spinner/>}
+    <div className="relative">
     <canvas className="block aspect-[5/4] w-full rounded-2xl sm:aspect-[3/2]" role="img" aria-label="Два этажа семейного дома, двор и сад" ref={el}
       onClick={e=>{const b=e.currentTarget.getBoundingClientRect();scene.current?.tap((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height)}}/>
+    {caption&&<button className="mt-1 w-full min-h-11 rounded-xl bg-slate-950/90 px-2 text-sm text-amber-100" onClick={()=>scene.current?.skip()}>
+      {caption} · Пропустить ×</button>}
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-1">
       <strong className="text-amber-100">{status}</strong>
       <div className="flex flex-wrap gap-1">
@@ -134,13 +153,18 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
       <div className="grid gap-1 sm:grid-cols-2">{visible.map(k=>{
         const [destination,title,before,after]=changes[k],v=effects[k]!
         return <button key={k} className="min-h-12 rounded-lg bg-white/5 px-3 py-2 text-left hover:bg-white/10" onClick={()=>{
+          if(v.finished+v.review){
+            if(zone===destination)scene.current?.replay(k,pet)
+            else replay.current=k
+          }else scene.current?.skip()
           focus(destination);el.current?.scrollIntoView({block:'center',behavior:'instant'})
         }}>
           <strong>{title} · {rooms[destination]} ↗</strong>
+          {!!(v.finished+v.review)&&<span className="block text-xs text-teal-200">▶ Показать · {selected.name}</span>}
           <span className="block text-xs text-mist-300">{[v.todo?before+' · '+v.todo:'',v.finished+v.review?after+' · '+(v.finished+v.review):'',v.review?'На проверке · '+v.review:''].filter(Boolean).join(' / ')}</span>
         </button>
       })}</div>
-      <p className="text-xs text-mist-300">Дела на сегодня и активные без даты. После отправки на проверку предмет уже меняется. При возврате на доработку он вернётся в прежнее состояние. Для скрытых дел загораются огоньки.</p>
+      <p className="text-xs text-mist-300">Выбери зверька и нажми «Показать». Повтор не меняет задания. На паузе и без движения виден итог. После отправки на проверку предмет уже меняется. При возврате на доработку он вернётся в прежнее состояние. Для скрытых дел загораются огоньки.</p>
     </section>}
     <div className="space-y-3 rounded-2xl bg-teal-950/60 p-3 text-sm">
       {notice&&<p role="status" className="text-amber-100">{notice}</p>}
@@ -149,6 +173,12 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
         <p>Одобренные дела семьи · <strong>{home.done}</strong></p>
         <div className="flex flex-wrap gap-2">{['Гирлянда','Пианино','Оранжерея'].map((name,i)=>
           <span className="rounded-lg bg-white/10 p-2" key={name}>{[home.lights,home.piano,home.greenhouse][i]?'✓':'🔒'} {name} · {[3,8,15][i]}</span>)}</div>
+        <div className="grid gap-2 sm:grid-cols-2">{upgrades.map(([goal,name,where])=>
+          <div key={goal} className="rounded-xl bg-slate-950/30 p-2">
+            <strong>{home.done>=goal?'✓ ':''}{name}</strong> {where}
+            <progress aria-label={name} className="block h-2 w-full accent-amber-300" max={goal} value={Math.min(home.done,goal)}/>
+            {home.done>=goal?'Открыто за '+goal+' дел':'Осталось дел · '+(goal-home.done)}
+          </div>)}</div>
         <p>Питомцы гуляют на этом экране. Блюда и грядка общие. Монеты и угощения не расходуются.</p>
       </>}
       {zone===1&&<>

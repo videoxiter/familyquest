@@ -81,3 +81,22 @@ test('Все маршруты дома заканчиваются в нужно�
     assert.equal(heights.length,upstairs(a)===upstairs(b)?0:stair.length-2)
   }
 })
+
+import {completed,newScenes,changes,workNames} from '../src/lib/homeWorld.ts'
+test('У каждого эффекта есть сцена. Проверка и одобрение дают один показ',()=>{
+  assert.deepEqual(Object.keys(workNames).sort(),Object.keys(changes).sort())
+  for(const key of Object.keys(changes)){
+    const state=(todo,review,finished)=>({day:'2026-12-15',effects:{[key]:{todo,review,finished}}})
+    const start=state(3,0,0),review=state(2,1,0),done=state(2,0,1)
+    assert.deepEqual(newScenes(start,review),[key])
+    assert.deepEqual(newScenes(review,done),[])
+    assert.deepEqual(newScenes(review,start),[])
+    assert.deepEqual(newScenes(done,state(1,1,1)),[key])
+    assert.equal(completed(state(0,1,2),key),3)
+    assert.deepEqual(newScenes(start,{...done,day:'2026-12-16'}),[])
+  }
+})
+test('Нейтральные огоньки не подменяются бытовой категорией',()=>{
+  const day='2026-12-15'
+  assert.deepEqual(newScenes({day},{day,effects:{home:{todo:0,review:0,finished:1}}}),['home'])
+})

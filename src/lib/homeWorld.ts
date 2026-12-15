@@ -74,3 +74,26 @@ export function itinerary(from:number,to:number,i:number,activity=''):Point3[]{
   steps.push(end)
   return steps
 }
+
+export type ProgressSnapshot=Pick<Home,'day'|'effects'>
+export function completed(h:ProgressSnapshot,k:Effect){
+  const row=h.effects?.[k]
+  return row?row.review+row.finished:0
+}
+export function newScenes(before:ProgressSnapshot,after:ProgressSnapshot){
+  if(before.day!==after.day)return []
+  return (Object.keys(changes) as Effect[]).filter(k=>completed(after,k)>completed(before,k))
+}
+export const upgrades=[
+  [20,'Цветочные ящики','на обоих этажах'],
+  [35,'Фонарики','вдоль дорожки'],
+  [60,'Часы с кукушкой','над лестницей'],
+  [100,'Цветочная арка','у калитки']
+] as const
+export const workNames={
+  dishes:'Моет посуду',cleaning:'Подметает пол',upstairs:'Подметает наверху',
+  garden:'Поливает цветы',laundry:'Стирает бельё',bed:'Стелет одеяло',
+  yard:'Сметает листья',book:'Ставит книгу на полку',paper:'Собирает бумаги',
+  toys:'Убирает мяч',trash:'Выносит мусор',shop:'Разбирает покупки',
+  pet:'Наполняет миску',cooking:'Печёт булочки',family:'Дарит сердце',home:'Зажигает огонёк'
+} satisfies Record<Effect,string>

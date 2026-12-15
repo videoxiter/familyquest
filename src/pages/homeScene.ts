@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { createPet } from '../components/petModel'
 import { nature } from '../lib/petFeelings'
+import {workScene} from './homeWorkScene'
+import {completed,newScenes,changes,workNames,type Effect,type ProgressSnapshot} from '../lib/homeWorld'
 import { itinerary,rooms,spot,type Call,type Point3 } from '../lib/homeWorld'
 import type { RoomState } from './LivingRoom'
 import { buildHouse } from './homeArt'
@@ -15,7 +17,7 @@ const routines=[
   [1,2,5,4,6,3],[5,4,2,3,6,1],[4,3,1,6,2,5],[6,1,3,2,4,5]
 ]
 const labels=['','У камина','На кухне','Сон','Танцы','На прогулке','На грядке','Среди цветов']
-export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor,report:(s:string[])=>void,select:(zone:number)=>void){
+export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor,report:(s:string[])=>void,select:(zone:number)=>void,caption:(text:string)=>void){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(1.7,devicePixelRatio))
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-12,12,9,-9,.1,110)
@@ -49,6 +51,28 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   let cameraView=views[0].slice(),message=''
   const media=matchMedia('(prefers-reduced-motion: reduce)')
   const quiet=()=>media.matches||document.documentElement.dataset.motion==='off'
+  let film:ReturnType<typeof workScene>|undefined,elapsed=0
+  let queue:Effect[]=[]
+  function finish(){
+    film?.dispose();film=undefined;caption('')
+    cameraView=views[zone].slice();tilt=zone===0?20:zone<=4?9:zone===7?19:31
+  }
+  function cancel(){
+    queue=[]
+    if(film)finish()
+  }
+  function play(key:Effect,i:number){
+    const count=completed(info.home,key)
+    if(!count||quiet()||stop||!actors[i])return
+    film=workScene(scene,key,i,count);elapsed=0
+    caption(cast[i].name+' · '+workNames[key])
+  }
+  function enqueue(before:ProgressSnapshot){
+    if(quiet()||stop)return
+    for(const k of newScenes(before,info.home)){
+      if((!zone||changes[k][0]===zone)&&!queue.includes(k))queue.push(k)
+    }
+  }
   function go(i:number,call:Call){
     const a=actors[i]
     if(a.steps.length&&!quiet()&&!stop){
@@ -76,20 +100,34 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     go(i,{zone:dest,activity:action})
   }
   function draw(dt=0){
+    if(quiet())cancel()
+    if(film&&(elapsed+=dt)>=7)finish()
+    if(!film&&queue.length&&!stop)play(queue.shift()!,0)
     const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
     const speed=quiet()?1:1-Math.exp(-dt*6.4)
-    cameraView=cameraView.map((v,i)=>v+(views[zone][i]-v)*speed)
-    const [x,y,z,w,h]=cameraView,half=Math.max(w/2,h*ratio/2)/zoom
+    cameraView=film?.view??cameraView.map((v,i)=>v+(views[zone][i]-v)*speed)
+    const [x,y,z,w,h]=cameraView,half=Math.max(w/2,h*ratio/2)/(film?1:zoom)
     camera.left=-half;camera.right=half;camera.top=half/ratio;camera.bottom=-half/ratio
     const pitch=zone===0?20:zone<=4?9:zone===7?19:31
-    tilt+=(pitch-tilt)*(stop?1:speed)
-    camera.position.set(x+38*Math.sin(angle),y+tilt,z+38*Math.cos(angle))
+    if(film)tilt=10
+    else tilt+=(pitch-tilt)*(stop?1:speed)
+    camera.position.set(x+38*Math.sin(film?0:angle),y+tilt,z+38*Math.cos(film?0:angle))
     camera.lookAt(x,y,z);camera.updateProjectionMatrix()
     hearth.intensity=11+Math.sin(t*5)
     const notes:string[]=[]
     let effect=''
     actors.forEach((a,i)=>{
       const {pet,p,kind,steps}=a
+      if(film){
+        pet.root.visible=film.index===i;a.shadow.visible=false
+        if(pet.root.visible){
+          pet.pajamas.visible=false
+          const thanks=film.animate(elapsed,pet)
+          if(thanks&&elapsed-dt<=5.01)caption(cast[i].name+' · '+thanks)
+          notes.push(thanks??workNames[film.key])
+        }else notes.push(a.action)
+        return
+      }
       if(!steps.length&&dt>0&&(a.planned||(a.wait-=dt)<=0))next(i)
       const moving=steps.length>0
       let yaw=0,jump=0,paw=0,joy=0
@@ -147,7 +185,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       notes.push(moving?(p.y>0&&p.y<5?'На лестнице':'Идёт · '+rooms[a.zone]):action)
     })
     if(message!==notes.join('|')){message=notes.join('|');report(notes)}
-    art.animate(t,info.weather,effect,zone)
+    art.animate(t,info.weather,effect,film?.zone??zone)
     renderer.render(scene,camera)
   }
   function tick(now:number){
@@ -172,16 +210,25 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   })
   resize.observe(canvas)
   return {
-    focus(n:number){zone=n;angle=n===0?-.085:0;zoom=1;if(quiet()||stop)cameraView=views[zone].slice();draw()},
-    move(r:number,d:number){angle=THREEClamp(angle+r,-.31,.31);zoom=THREEClamp(zoom+d,.77,1.48);draw()},
+    replay(k:Effect,i:number){cancel();play(k,i);draw()},
+    start(before:ProgressSnapshot){enqueue(before);draw()},
+    skip(){cancel();draw()},
+    focus(n:number){cancel();zone=n;angle=n===0?-.085:0;zoom=1;if(quiet()||stop)cameraView=views[zone].slice();draw()},
+    move(r:number,d:number){cancel();angle=THREEClamp(angle+r,-.31,.31);zoom=THREEClamp(zoom+d,.77,1.48);draw()},
     update(next:Decor){
       if(info===next)return
       if(next.season!==0&&info.season===0)actors.forEach((a,i)=>{
         if(['Санки','Коньки','Снежки'].includes(a.action))go(i,{zone:5,activity:'На прогулке'})
       })
-      art.dispose();info=next;art=decorate(next);draw()
+      const before=info.home
+      if(before.day!==next.home.day)cancel()
+      if(film&&completed(next.home,film.key)<film.count)finish()
+      queue=queue.filter(k=>completed(next.home,k)>=completed(before,k))
+      art.dispose();info=next;art=decorate(next)
+      enqueue(before);draw()
     },
     call(call:Call){
+      cancel()
       actors.forEach((a,i)=>{
         if(call.pet===undefined||call.pet===i)go(i,call)
         else if(a.zone===5&&call.zone===5&&a.action===call.activity)go(i,{zone:5,activity:'На прогулке'})
@@ -190,6 +237,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     },
     pause(flag:boolean){stop=flag;resume()},
     tap(x:number,y:number){
+      if(film){cancel();draw();return}
       if(zone){select(0);return}
       const ray=new T.Raycaster()
       ray.setFromCamera(new T.Vector2(x,y),camera)
@@ -201,7 +249,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     dispose(){
       cancelAnimationFrame(frame);watch.disconnect();resize.disconnect();motion.disconnect()
       document.removeEventListener('visibilitychange',resume);media.removeEventListener('change',resume)
-      actors.forEach(a=>a.pet.dispose());floor.dispose();shade.dispose();art.dispose()
+      actors.forEach(a=>a.pet.dispose());floor.dispose();shade.dispose();film?.dispose();art.dispose()
       renderer.dispose()
     }
   }

@@ -1,6 +1,6 @@
 import {chores} from './homeChores'
 import * as T from 'three'
-import {level,stair,spot,type Bedding,type Home} from '../lib/homeWorld'
+import {upgrades,level,stair,spot,type Bedding,type Home} from '../lib/homeWorld'
 
 const cream=0xffefc6,wood=0x9b5038,dark=0x492e46,peach=0xf6b167,
   red=0xe34c53,green=0x218879,mint=0x81daca,blue=0x4267be,yellow=0xffc442,
@@ -193,6 +193,25 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     }
     batches.clear()
   }
+  if(h.done>=upgrades[0][0])for(const [x,y] of [[-9,1.79],[6.36,2.1],[-6.48,6.91],[8.92,7.02]]){
+    box(wood,x,y,-2.02,1.96,.28,.45)
+    for(let i=0;i<5;i++){
+      const tx=x-.76+i*.38
+      cyl(green,tx,y+.28,-1.92,.034,.36)
+      oval(colors[i],tx,y+.48+i%2*.1,-1.92,.17)
+      oval(yellow,tx,y+.48+i%2*.1,-1.777,.077)
+    }
+  }
+  if(h.done>=upgrades[2][0]){
+    box(wood,0,8.48,-1.99,1.37,1.89,.52)
+    for(const s of [-1,1])box(red,s*.42,9.43,-1.92,1.24,.19,.94,-s*.55)
+    oval(cream,0,8.35,-1.69,.55,.55,.07)
+    box(dark,0,8.54,-1.6,.062,.41,.06)
+    box(dark,.131,8.43,-1.6,.31,.06,.06,.59)
+    oval(yellow,0,9.14,-1.61,.21)
+    tip(peach,0,9.12,-1.37,.1,.14)
+    for(const s of [-1,1])oval(dark,.082*s,9.2,-1.41,.039)
+  }
   chores({box,oval,cyl},h.effects??{})
   bake(group)
   // Snow or grass, garden and play yard
@@ -224,6 +243,22 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     for(const s of [-1,1])oval(dark,-3.73+s*.16,2.39,4.68,.064)
     oval(0xff7926,-3.73,2.24,4.75,.081,.087,.2);cyl(red,-3.73,1.89,4.26,.5,.16)
 
+  }
+  for(const s of [-1,1]){
+    if(h.done>=upgrades[1][0])for(const z of [4,6.6,9.2]){
+      const x=1+s*1.04
+      cyl(wood,x,.43,z,.073,.86)
+      cyl(cream,x,.94,z,.163,.39)
+      tip(red,x,1.25,z,.26,.29)
+    }
+    if(h.done>=upgrades[3][0]){
+      cyl(wood,1+s*1.32,1.35,10.48,.105,2.7)
+      for(let i=0;i<=8;i++){
+        const a=i*Math.PI/16,x=1+s*1.32*Math.cos(a),y=2.61+.84*Math.sin(a)
+        oval(green,x,y,10.48,.26)
+        oval(i%2?pink:yellow,x,y,10.69,.15)
+      }
+    }
   }
   chores({box,oval,cyl},h.effects??{},true)
   bake(outside)

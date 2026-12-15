@@ -241,6 +241,8 @@ export function createPet(kind: Species, level: number, festive: boolean, style:
       const stride=Math.sin(step)*side*walk
       foot.position.z=.27+.189*stride
       foot.position.y=.142+Math.max(0,side*Math.cos(step))*.123*walk
+      arm.scale.setScalar(1)
+      arm.rotation.y=0
       arm.rotation.x=stride*.52-wavePaw*1.12
       arm.rotation.z=side*(owl?(.95+.73*Math.sin(step))*walk:.16*walk)+side*.32*wavePaw
     }
@@ -253,7 +255,20 @@ export function createPet(kind: Species, level: number, festive: boolean, style:
   function embrace(){
     for(const {arm,side} of limbs){arm.rotation.x=-1.52;arm.rotation.z=side*.16}
   }
-  return {root,pose,clap,embrace,pajamas,dress,dispose(){
+  // Направляем лапу от плеча к рукоятке в мировых координатах.
+  const localTip=new T.Vector3(),direction=new T.Vector3()
+  function reach(target:T.Vector3){
+    for(const {arm,side} of limbs){
+      direction.copy(target)
+      body.worldToLocal(direction).sub(arm.position)
+      localTip.set(-side*.155,-.5,.176)
+      const length=direction.length()
+      if(length<.01)continue
+      arm.scale.setScalar(T.MathUtils.clamp(length/localTip.length(),.85,1.42))
+      arm.quaternion.setFromUnitVectors(localTip.normalize(),direction.normalize())
+    }
+  }
+  return {root,pose,reach,clap,embrace,pajamas,dress,dispose(){
     geometries.forEach(g=>g.dispose())
     materials.forEach(m=>m.dispose())
   }}
