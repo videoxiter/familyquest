@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Empty } from '../components/ui'
 import { rpc, prettyError } from '../lib/api'
@@ -12,8 +12,9 @@ type ReminderList = { timezone: string; push_ready: boolean; items: Reminder[] }
 export default function Reminders() {
   const client = useQueryClient()
   const list = useQuery({ queryKey: ['reminders'], queryFn: () => rpc<ReminderList>('my_reminders') })
-  const [title, setTitle] = useState('')
-  const [date, setDate] = useState('')
+  const draft=useLocation().state?.reminder
+  const [title, setTitle] = useState<string>(draft?.title??'')
+  const [date, setDate] = useState<string>(draft?.day??'')
   const [time, setTime] = useState('')
   const mutation = useMutation({
     mutationFn: (action: { id: string; remove: boolean } | null) => action

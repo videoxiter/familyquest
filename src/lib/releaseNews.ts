@@ -1,7 +1,7 @@
 import type { RouteTheme } from './routeThemes'
 
 export const RELEASE_NEWS: { id: string; title: string; illustration: string; scene?: RouteTheme } = {
-  id: 'living-family',
-  title: 'Живая семья! Питомцы сами зовут друзей играть, вместе моют посуду и строят беседку. Загляни в новые комнаты и включи «Наблюдать».',
-  illustration: './art/living-family.png',
+  id: 'family-hub',
+  title: 'Семейный центр. Твои дела, свободные задания и расписание теперь отдельно. Начни дело, добавь шаги и посмотри, кто уже помогает.',
+  illustration: './art/family-hub.svg',
 }

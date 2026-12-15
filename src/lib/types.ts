@@ -38,6 +38,7 @@ export type TaskRouteUpdate = {
 }
 
 export type NewPersonalTask = {
+  effect?: string
   id: string
   title: string
   description: string

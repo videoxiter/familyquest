@@ -99,6 +99,7 @@ async function applyAll() {
     await apply('0052_living_room.sql')
     await apply('0053_pet_bonds.sql')
     await apply('0054_family_home.sql')
+    await apply('0055_task_hub.sql')
     return
   }
 
@@ -1660,6 +1661,12 @@ try {
   const imported = await focusOp(0,'import_paused',200)
   check('перенос паузы и отказ устаревшей команде',imported.timer.paused===200 && imported.revision===1
     && await denied(timerSQL,[0,focusItem.id,'stop',0],'изменился'))
+  const hubData=async()=> (await one('select task_hub() data')).data
+  check('пауза в центре дел',(await hubData()).tasks.find(x=>x.id===focusItem.id)?.focus==='paused')
+  const noteSql='select hub_detail($1,$2,$3) items'
+  const step=(await one(noteSql,[focusItem.id,'Шаг','Взять лейку'])).items[0]
+  check('отметка шага',(await one(noteSql,[focusItem.id,'toggle',String(step.id)])).items[0].checked)
+  check('серии только для администратора',await denied('select hub_series(null,null)',[],'прав'))
   const resumed = await focusOp(1,'resume')
   const held = await focusOp(2,'pause')
   const added = await focusOp(3,'extend',300)
@@ -1927,6 +1934,35 @@ try {
   await holidayDate('2027-12-01')
   const nextHoliday=await book()
   check('новый сезон и архив',!nextHoliday.drawn && !nextHoliday.joined && nextHoliday.gifts.length===1)
+  await db.query('reset role')
+  const sampleHub=await one("insert into public.assignments(family_id,title,created_by) values($1,'Проверка центра',$2) returning id",[FAMILY,PAPA])
+  await db.query('set role authenticated')
+  await asUser(ALYOSHA_USER)
+  const rev=(await one('select focus_state() s')).s.revision
+  const takeNow='select hub_start($1,$2,300)'
+  check('конфликт таймера не забирает дело',await denied(takeNow,[sampleHub.id,rev+1],'изменился')
+    && (await hubData()).tasks.find(x=>x.id===sampleHub.id)?.in_pool)
+  await one(takeNow,[sampleHub.id,rev])
+  check('взято и запущено',(await hubData()).tasks.find(x=>x.id===sampleHub.id)?.focus==='working')
+  await asUser(mamaUser)
+  check('чужая карточка и шаги закрыты',!(await hubData()).tasks.some(x=>x.id===sampleHub.id)
+    && await denied(noteSql,[sampleHub.id,'read',null],'недоступна')
+    && await denied('select * from task_journal',[],'permission'))
+  await asUser(PAPA_USER)
+  await one(noteSql,[sampleHub.id,'effect','laundry'])
+  const anchor=(await one("select ((now() at time zone timezone)::date+1)::text d from families where id=$1",[FAMILY])).d
+  const rule={title:'По кругу',category:'дом',start:anchor,mode:'interval',interval:2,people:[PAPA,ALYOSHA],
+    order:'turn',days:[],time:null,approval:'review',duration:10}
+  await one('select hub_series(null,$1)',[JSON.stringify(rule)])
+  const seriesId=(await hubData()).series.find(x=>x.title===rule.title).id
+  const sceneTask=await one("select hub_create(gen_random_uuid(),'Уют','','дом','home','self',$1,null,$2,15,'toys') id",[anchor,PAPA])
+  check('эффект задан при создании',(await hubData()).tasks.find(x=>x.id===sceneTask.id)?.home_effect==='toys')
+  const planHub=(await one('select family_week($1) data',[anchor])).data.tasks.filter(x=>x.id===seriesId)
+  check('прогноз чередует исполнителей',planHub.length===4 && planHub[0].assignee_id===PAPA && planHub[1].assignee_id===ALYOSHA)
+  await one('select materialize_daily($1,$2)',[FAMILY,anchor])
+  check('материализация совпадает с планом',(await hubData()).tasks.find(x=>x.template_id===seriesId)?.assignee_id===PAPA)
+  await one('select hub_series($1,null)',[seriesId])
+  check('остановка сохраняет созданное дело',(await hubData()).tasks.some(x=>x.template_id===seriesId))
   await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')

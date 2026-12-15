@@ -40,6 +40,8 @@ export function FocusTask({ tasks }: { tasks: Task[] }) {
     onSuccess:async snapshot=>{
       await client.cancelQueries({queryKey})
       client.setQueryData<Snapshot>(queryKey,old=>old && old.revision>snapshot.revision ? old : snapshot)
+      void client.invalidateQueries({queryKey:['task-hub',me.id]})
+      void client.invalidateQueries({queryKey:['hub-focus',me.id]})
       setNow(Date.now())
       try { localStorage.removeItem(key) } catch { /* Отсчёт хранится в профиле. */ }
     },

@@ -1,3 +1,4 @@
+import { effects } from '../lib/taskEffects'
 import { usePreferences, usePreferenceChange } from '../lib/preferences'
 import { useRef, useState, type FormEvent } from 'react'
 import { createPersonalTask, prettyError } from '../lib/api'
@@ -21,7 +22,7 @@ const assignments = [
   { value: 'self', label: 'Сделаю сам', hint: 'Дело появится у тебя. После выполнения его проверит Папа.' },
   { value: 'other', label: 'Другой исполнитель', hint: 'Дело появится у выбранного участника. После выполнения его проверит Папа.' },
   { value: 'together', label: 'Вместе', hint: 'Любой может присоединиться, пока дело открыто.' },
-  { value: 'queue', label: 'В общий список', hint: 'Любой участник сможет взять дело и выполнить его самостоятельно.' },
+  { value: 'queue', label: 'В общий бэклог', hint: 'Любой участник сможет взять дело и выполнить его самостоятельно.' },
 ] as const
 
 function lastCategory(): Category {
@@ -32,21 +33,23 @@ function lastCategory(): Category {
   }
 }
 
-export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
+export function PersonalTaskForm({ profile, onClose, onSaved, initialDay, draft, preset }: {
+  draft?: {title:string;description?:string|null;duration_minutes?:number|null;category:string}
+  preset?: typeof assignments[number]['value']
   initialDay?: string
   profile: Profile
   onClose: () => void
-  onSaved: (date: string) => void
+  onSaved: (date: string, assignment:string) => void
 }) {
   const { today } = profile
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [category, setCategory] = useState(lastCategory)
+  const [title, setTitle] = useState(draft?.title??'')
+  const [description, setDescription] = useState(draft?.description??'')
+  const [category, setCategory] = useState(()=>CATEGORIES.find(c=>c===draft?.category)??lastCategory())
   const [image, setImage] = useState<TaskImage>(categoryImages[category])
-  const [assignment, setAssignment] = useState<typeof assignments[number]['value']>('self')
+  const [assignment, setAssignment] = useState<typeof assignments[number]['value']>(preset??'self')
   const [other, setOther] = useState('')
   const [firstParticipant, setFirstParticipant] = useState(profile.id)
-  const [duration, setDuration] = useState('30')
+  const [duration, setDuration] = useState(String(draft?.duration_minutes??30))
   const [date, setDate] = useState(initialDay ?? today)
   const [quick, setQuick] = useState('')
   const [hint, setHint] = useState('')
@@ -61,6 +64,7 @@ export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
     return ['Полить цветы 5 мин','Помыть посуду 15 мин','Пропылесосить 30 мин']
   })
   const presets = [...new Set([...(remote?.presets ?? []), ...local])].slice(0,6)
+  const [effect,setEffect] = useState('')
   const [time, setTime] = useState('')
   const [error, setError] = useState('')
   const create = useAction<NewPersonalTask, string>(createPersonalTask)
@@ -112,7 +116,7 @@ export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
     const mode = assignment === 'together' ? 'together' : 'self'
     const task: Omit<NewPersonalTask, 'id'> = {
       title: title.trim(), description: description.trim(), category, image, mode, date, time: time || null,
-      assignee, duration: Number(duration),
+      assignee, effect, duration: Number(duration),
     }
     try {
       const key = JSON.stringify(task)
@@ -123,7 +127,7 @@ export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
       } catch {
         /* В приватном режиме категория не запоминается. */
       }
-      onSaved(date)
+      onSaved(date,assignment)
     } catch (reason) {
       setError(prettyError(reason))
     }
@@ -209,6 +213,11 @@ export function PersonalTaskForm({ profile, onClose, onSaved, initialDay }: {
           {assignment === 'together' && (
             <TaskAssigneeField value={firstParticipant} setValue={setFirstParticipant} memberId={profile.id} together />
           )}
+          <label className="block text-sm">Влияние на 3D-дом
+            <select className={field} value={effect} onChange={event=>setEffect(event.target.value)}>
+              {Object.entries(effects).map(([v,label])=><option key={v} value={v}>{label}</option>)}
+            </select>
+          </label>
           <TaskDurationField fieldClass={field} value={duration} onChange={setDuration} together={assignment === 'together'} />
           <Button type="button" variant="ghost" disabled={save.isPending || !title.trim() || !duration || +duration < 1 || +duration > 480} onClick={remember}>Сохранить как шаблон</Button>
           {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}

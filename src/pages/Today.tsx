@@ -1,3 +1,5 @@
+import {TaskHub} from './TaskHub'
+import {useSearchParams} from 'react-router-dom'
 import {useQuery} from '@tanstack/react-query'
 import type {Home} from '../lib/homeWorld'
 import { lazy, Suspense, Fragment } from 'react'
@@ -45,6 +47,7 @@ type Award = { title: string; coins: number; xp: number; key: number }
 
 export default function Today({ expedition = false }: { expedition?: boolean }) {
   const me = useOutletContext<Profile>()
+  const [params]=useSearchParams()
   const preferences = usePreferences(me.id)
   const mode = expedition ? 'forest' : preferences.data?.home ?? readMode(me.id)
   const today = useToday()
@@ -439,6 +442,22 @@ export default function Today({ expedition = false }: { expedition?: boolean }) 
     pet: <Companion theme={theme}/>,
     bank: <FamilySavings id={me.id}/>,
   }
+  if(!expedition && params.get('view')!=='game') return <>
+    <TaskHub key={me.id} me={me} fallback={tasks} take={take} finish={submit} busy={claim.isPending||complete.isPending}
+      review={canSetReward} flash={flash} say={say}
+      team={<TogetherTasks profile={me} canSetReward={canSetReward} tasks={teamTasks} failed={teams.isError} busy={changeTeam.isPending} onAction={actOnTeam}/>}
+      teamCount={teamTasks.filter(t=>t.status==='pending').length}
+      help={help.data?.enabled && <HelpRequests profile={me} requests={help.data.requests}/>}
+      helpCount={help.data?.requests.length??0}
+      request={t=>help.data?.enabled && t.mine && !requested.has(t.id) && <RedHelpButton id={t.id} coins={me.coins} vouchers={help.data.vouchers}/>}
+      changed={homeChanged && <Link className="block rounded-xl bg-teal-950 p-3 text-accent" state={{before:homeChanged,viewer:me.id}} to="/den?view=house">Посмотреть, как изменился дом →</Link>}
+      choices={<CampTaskChoices {...choices} minutes={minutes} onMinutes={setMinutes} profile={me}
+        soloState={today.isError?'error':today.isLoading?'loading':'ready'} teamState={teams.isError?'error':teams.isLoading?'loading':'ready'}
+        soloBusy={claim.isPending||complete.isPending} teamBusy={changeTeam.isPending} onTake={take} onFinish={submit}
+        onTeam={({task,action})=>void run(()=>actOnTeam(task,action))}
+        onRetrySolo={()=>void today.refetch()} onRetryTeam={()=>void teams.refetch()}/>}/>
+    <AwardToast award={award}/>
+  </>
   return (
     <div className={order?'home-custom':'camp-layout'} data-home={mode}>
       {!expedition && home?.backdrop && home.backdrop!=='default' &&

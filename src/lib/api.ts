@@ -247,6 +247,7 @@ export const familyTaskAssignees = () => rpc<TaskAssignee[]>('family_task_assign
 export const adminPersonalHelp = () => rpc<AdminTaskRow[]>('admin_personal_help')
 export async function createPersonalTask(task: NewPersonalTask): Promise<string> {
   const args = {
+    ...(task.effect ? {p_effect: task.effect} : {}),
     p_id: task.id,
     p_title: task.title,
     p_description: task.description,
@@ -258,9 +259,10 @@ export async function createPersonalTask(task: NewPersonalTask): Promise<string>
     p_assignee: task.assignee,
     p_duration: task.duration,
   }
-  const first = await supabase.rpc('create_timed_family_task', args)
+  const method = task.effect ? 'hub_create' : 'create_timed_family_task'
+  const first = await supabase.rpc(method, args)
   // При потере ответа сервер мог уже сохранить дело. Повтор с тем же p_id вернёт его ID.
-  const result = first.status === 0 ? await supabase.rpc('create_timed_family_task', args) : first
+  const result = first.status === 0 ? await supabase.rpc(method, args) : first
   if (result.status === 0) {
     throw new Error('Сохранение не подтверждено. Проверь связь и нажми кнопку ещё раз.')
   }

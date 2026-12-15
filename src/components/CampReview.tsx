@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { prettyError, rpc } from '../lib/api'
 import { playFeedback, playSound } from '../lib/audio'
@@ -15,7 +15,7 @@ type ReviewItem = {
   submitted_at: string | null; people: ReviewPerson[]
 }
 
-export function CampReview({ profile }: { profile: Profile }) {
+export function CampReview({ profile, details }: { profile: Profile; details?:(id:string)=>ReactNode }) {
   const queue = useQuery({
     queryKey: ['camp-review', profile.id],
     queryFn: () => rpc<ReviewItem[]>('camp_review_queue'),
@@ -26,6 +26,9 @@ export function CampReview({ profile }: { profile: Profile }) {
       p_id: item.id, p_submitted: item.submitted_at, p_people: item.people, p_reason: reason,
     }),
   )
+  const [selected,choose]=useState<ReviewItem[]>([])
+  const [preview,show]=useState(false)
+  const batch=useAction((list:ReviewItem[])=>rpc('hub_approve',{p_items:list.map(({id,submitted_at,people})=>({id,submitted_at,people}))}))
   const [expanded, setExpanded] = useState(false)
   const [returning, setReturning] = useState<{ id: string; reason: string } | null>(null)
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null)
@@ -43,6 +46,7 @@ export function CampReview({ profile }: { profile: Profile }) {
         void playSound('save')
         setNotice({ text: `«${item.title}» возвращено на доработку`, error: false })
       }
+      choose([]);show(false)
       setReturning(null)
     } catch (error) {
       setNotice({ text: prettyError(error), error: true })
@@ -60,8 +64,19 @@ export function CampReview({ profile }: { profile: Profile }) {
       {queue.isError && <p role="alert" className="text-sm text-amber-200">Не удалось загрузить очередь. <button className="min-h-11 underline" onClick={() => void queue.refetch()}>Повторить</button></p>}
       {queue.isSuccess && items.length === 0 && <p className="text-sm text-mist-300">Все дела проверены.</p>}
       {notice && <p role={notice.error ? 'alert' : 'status'} className="animate-pop break-words text-sm text-amber-200">{notice.text}</p>}
+      {selected.length>0&&<div className="space-y-2">
+        {preview&&selected.map(x=><p key={x.id}>{x.title} · {x.people.map(person=>person.name+' +'+person.coins).join(', ')}</p>)}
+        {preview&&<p>Если сумма изменится из-за лимита наград, группа останется без изменений. Проверь дела по одному.</p>}
+        <Button disabled={review.isPending||batch.isPending} onClick={()=>{
+          if(!preview){show(true);return}
+          batch.mutate(selected,{onSuccess:()=>{setNotice({text:'Одобрено дел · '+selected.length,error:false});choose([]);show(false)},
+            onError:e=>{setNotice({text:prettyError(e),error:true});choose([]);show(false);void queue.refetch()}})
+        }}>{preview?'Подтвердить группу':'Проверить выбранные'} · {selected.length}</Button>
+        <Button variant="ghost" disabled={batch.isPending} onClick={()=>{choose([]);show(false)}}>Снять выбор</Button>
+      </div>}
       {items.slice(0, expanded ? items.length : 1).map(item => (
         <article className="space-y-3 rounded-xl border border-white/10 bg-ink-950/40 p-3" key={item.id}>
+          {items.length>1&&<label className="block py-2"><input type="checkbox" disabled={batch.isPending||preview||selected.length>=30&&!selected.some(x=>x.id===item.id)} checked={selected.some(x=>x.id===item.id)} onChange={e=>choose(e.target.checked?[...selected,item]:selected.filter(x=>x.id!==item.id))}/> В группу</label>}
           <div className="flex items-start gap-3">
             <TaskArtFor task={item} />
             <div className="min-w-0">
@@ -78,6 +93,7 @@ export function CampReview({ profile }: { profile: Profile }) {
               <span className="font-medium tabular-nums text-amber-200">{person.coins} {plural(person.coins, 'монета', 'монеты', 'монет')}</span>
             </li>)}
           </ul>
+          {details?.(item.id)}
           {returning?.id === item.id ? (
             <form className="space-y-2" onSubmit={event => {
               event.preventDefault()
@@ -89,12 +105,12 @@ export function CampReview({ profile }: { profile: Profile }) {
                 value={returning.reason} onChange={event => setReturning({ id: item.id, reason: event.target.value })} />
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={review.isPending || !returning.reason.trim()}>Вернуть на доработку</Button>
-                <Button type="button" variant="ghost" disabled={review.isPending} onClick={() => setReturning(null)}>Закрыть</Button>
+                <Button type="button" variant="ghost" disabled={review.isPending||batch.isPending} onClick={() => setReturning(null)}>Закрыть</Button>
               </div>
             </form>
           ) : <div className="flex flex-wrap gap-2">
-            <Button disabled={review.isPending} onClick={() => void decide(item, null)}>Одобрить</Button>
-            <Button variant="ghost" disabled={review.isPending} onClick={() => setReturning({ id: item.id, reason: '' })}>Вернуть</Button>
+            <Button disabled={review.isPending||batch.isPending} onClick={() => void decide(item, null)}>Одобрить</Button>
+            <Button variant="ghost" disabled={review.isPending||batch.isPending} onClick={() => setReturning({ id: item.id, reason: '' })}>Вернуть</Button>
           </div>}
           <TaskReturnActions task={{ ...item, status: 'submitted' }} profile={profile}
             onReturned={text => setNotice({ text, error: false })} />

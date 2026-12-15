@@ -1,0 +1,15 @@
+export const effects: Record<string, string> = {
+  '': 'Автоматически',
+  home: 'Огоньки',
+  dishes: 'Посуда',
+  cleaning: 'Уборка',
+  upstairs: 'Второй этаж',
+  garden: 'Полив',
+  laundry: 'Стирка',
+  bed: 'Кровать',
+  trash: 'Мусор',
+  cooking: 'Готовка',
+  pet: 'Питомцы',
+  toys: 'Игрушки',
+  book: 'Учёба',
+}

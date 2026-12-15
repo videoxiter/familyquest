@@ -1,6 +1,6 @@
 import { usePreferences, tints } from '../lib/preferences'
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useMatch } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { settleDailyBonus, signOut } from '../lib/api'
@@ -21,6 +21,9 @@ export default function Layout() {
   const pulse = useMatch('/pulse')
   const guide = useMatch('/how-to-play')
   const camp = useMatch('/today')
+  const location=useLocation()
+  const view=new URLSearchParams(location.search).get('view')
+  const hub=camp && view!=='game'
   const expedition = useMatch('/expedition')
   const album = useMatch('/album')
   const news = useMatch('/whats-new')
@@ -97,11 +100,11 @@ export default function Layout() {
   const isAdmin = me.role === 'admin'
 
   const tabs = [
-    { to: '/today', label: 'Сегодня', icon: '✅' },
-    { to: '/board', label: 'Семья', icon: '👥' },
-    { to: '/expedition', label: 'Лагерь', icon: '⛺' },
-    { to: '/rewards', label: 'Призы', icon: '🎁' },
-    { to: '/progress', label: 'Я', icon: '⭐' },
+    {to:'/today?view=home',label:'Главная',icon:'⌂'},
+    {to:'/today?view=tasks',label:'Задания',icon:'☷'},
+    {to:'/today?view=create',label:'Создать',icon:'＋'},
+    {to:'/today?view=world',label:'Наш мир',icon:'✧'},
+    {to:'/today?view=more',label:'Ещё',icon:'•••'},
   ]
 
   return (
@@ -143,30 +146,31 @@ export default function Layout() {
       </header>
 
       <main className={clsx('safe-content mx-auto w-full px-4 pt-4 pb-28', camp || expedition ? 'max-w-6xl' : pals || holidays || den || winter || pulse || guide || album || news || levelMap ? 'max-w-5xl' : 'max-w-md')}>
-        {isAdmin && camp && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
-        {!news && <WhatsNewBanner key={me.id} memberId={me.id} />}
+        {isAdmin && camp && !hub && <NavLink className="mb-2 inline-flex min-h-11 items-center text-sm text-accent" to="/admin">Управление семьёй →</NavLink>}
+        {!news && !hub && <WhatsNewBanner key={me.id} memberId={me.id} />}
         {camp && !!prefs?.mail && <NavLink className="mb-3 block rounded-xl bg-accent-soft p-3 text-accent" to="/mail">✉ Можно открыть · {prefs.mail}</NavLink>}
-        {(camp || expedition) && (me.today.slice(5,7)==='12' || me.today.slice(5)<='01-07') && <NavLink className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-teal-900 to-indigo-950 px-4 font-semibold text-amber-100" to="/winter">🎄 Новогодняя ёлка <span>{me.today.slice(5,7)==='12'?'К подаркам →':'К салюту →'}</span></NavLink>}
-        {camp && <PalLink key={me.id} id={me.id} />}
+        {!hub && (camp || expedition) && (me.today.slice(5,7)==='12' || me.today.slice(5)<='01-07') && <NavLink className="mb-3 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-teal-900 to-indigo-950 px-4 font-semibold text-amber-100" to="/winter">🎄 Новогодняя ёлка <span>{me.today.slice(5,7)==='12'?'К подаркам →':'К салюту →'}</span></NavLink>}
+        {camp && !hub && <PalLink key={me.id} id={me.id} />}
         <Outlet context={me} />
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-ink-950/95 backdrop-blur safe-bottom">
         <div className="safe-content mx-auto flex max-w-xl items-stretch">
-          {tabs.map((tab) => (
-            <NavLink
+          {tabs.map((tab,index) => (
+            <Link
               key={tab.to}
+              aria-current={camp && index===(!view || view==='home'?0:view==='create'?2:view==='world'||view==='game'?3:view==='more'?4:1)?'page':'false'}
               to={tab.to}
-              className={({ isActive }) =>
+              className={
                 clsx(
                   'flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[10px] min-[370px]:text-[11px] transition-colors',
-                  isActive ? 'text-accent' : 'text-mist-500 hover:text-mist-300',
+                  'aria-[current=page]:text-accent text-mist-300 hover:text-accent',
                 )
               }
             >
-              <span className="text-lg leading-none">{tab.icon}</span>
+              <span aria-hidden="true" className="text-lg leading-none">{tab.icon}</span>
               {tab.label}
-            </NavLink>
+            </Link>
           ))}
         </div>
       </nav>
