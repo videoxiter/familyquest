@@ -1,0 +1,155 @@
+import * as T from 'three'
+import {wingCenters} from '../lib/homeWorld'
+import type {createPet} from '../components/petModel'
+
+type Pet=ReturnType<typeof createPet>
+const red=0xef4968,cream=0xfff0ce,navy=0x38334d,green=0x31a886,gold=0xffbe38,blue=0x70dcff
+const colors=[red,cream,navy,green,gold,blue]
+export function togetherArt(scene:T.Scene){
+  const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,14,9)
+  const palette=new Map<number,T.MeshStandardMaterial>()
+  const pool:T.Mesh[]=[]
+  let used=0
+  function shape(c:number,x:number,y:number,z:number,w:number,h:number,d:number,round=false,r=0){
+    if(!palette.has(c))palette.set(c,new T.MeshStandardMaterial({color:c}))
+    const geo=round?sphere:cube
+    let m=pool[used++]
+    if(!m){m=new T.Mesh(geo,palette.get(c));pool.push(m);scene.add(m)}
+    m.visible=true;m.geometry=geo;m.material=palette.get(c)!
+    m.scale.set(w,h,d);m.position.set(x,y,z);m.rotation.z=r
+    return m.position
+  }
+  function clear(){while(used)pool[--used].visible=false}
+  function solo(pet:Pet,zone:number,t:number,i:number){
+    const {x,y,z}=pet.root.position
+    const bob=Math.sin(t*5+i),high=y+.86+.065*bob
+    const hand=(v:T.Vector3)=>pet.reach(v)
+    switch(zone){
+      case 8:
+        hand(shape(blue,x,y+.51,z+.46,.67,.22,.21,false,.37*bob))
+        break
+      case 9:
+        hand(shape(red,x,high,z+.48,.67,.49,.09,false,bob*.17))
+        shape(cream,x,high-.12,z+.54,.65,.08,.04,false,bob*.17)
+        break
+      case 10:{
+        const pos=x+.17*bob
+        hand(shape(green,pos,high,z+.56,.12,.55,.09,false,-.22))
+        shape(cream,pos+.08,high+.29,z+.56,.21,.17,.12)
+        for(let j=0;j<4;j++)shape(blue,pos+.18*Math.sin(t*3+j),high+.32+(t*.73+j*.14)%.64,z+.67,.05,.05,.05,true)
+        break
+      }
+      case 11:
+        for(const s of [-1,1]){
+          shape(red,x+s*.215,high,z+.59,.46,.51,.08,false,s*.19)
+          shape(cream,x+s*.215,high+.04,z+.65,.393,.43,.045,false,s*.19)
+          for(let j=0;j<3;j++)shape(navy,x+s*.215,high-.05+j*.09,z+.68,.25,.018,.02,false,s*.19)
+        }
+        hand(new T.Vector3(x,high,z+.49))
+        break
+      case 12:case 14:
+        hand(shape(red,x,high,z+.52,.198,.206,.19,true))
+        shape(green,x+.1,high+.19,z+.52,.117,.059,.054,true,.5)
+        break
+      case 13:case 2:
+        hand(shape(gold,x,high+.14*bob,z+.52,.39,.39,.36))
+        shape(navy,x,high+.204+.14*bob,z+.52,.16,.017,.14,true)
+        for(let j=0;j<3;j++)shape(cream,x+.09*Math.sin(t*4+j),high+.23+(t*.45+j*.2)%.6,z+.57,.035,.063,.034,true)
+        break
+      case 1:
+        hand(shape(red,x,high,z+.41,.26,.26,.26,true))
+        break
+      case 6:case 7:
+        hand(shape(blue,x,high,z+.45,.45,.39,.36,false,-.44))
+        shape(blue,x+.25,high+.09,z+.51,.39,.09,.11,false,.25)
+        for(let j=0;j<4;j++){
+          const u=(t*1.1+j*.25)%1
+          shape(blue,x+.46+.21*u,high+.14-u*u*.9,z+.52,.046,.071,.04,true)
+        }
+    }
+  }
+  function meeting(kind:number,group:Pet[],t:number){
+    const [first,second]=group
+    const {x,y,z}=first.root.position
+    const offset=Math.sin(t*4)*.06
+    if(kind===5){
+      for(let j=0;j<27;j++){
+        const a=t*1.42+j
+        shape(colors[j%6],6.42+3.65*Math.sin(j*8.13),4.3-(a%4),2.18,.086,.2,.08,false,a*3)
+      }
+      return
+    }
+    if(!second)return
+    const b=second.root.position
+    const cx=(x+b.x)*.5
+    const face=(pet:Pet,side:number)=>pet.pose(t,side*1.18,.12*side,.35,.21,false,1,t*8,kind===1?.79:0,.75)
+    face(first,1);face(second,-1)
+    if(kind===6){
+      const h=y+.78+offset
+      const bowl=shape(red,cx,h,z+.19,.59,.32,.5,true)
+      shape(cream,cx,h+.15,z+.21,.52,.161,.46,true)
+      for(let j=0;j<5;j++)shape(gold,cx+.33*Math.sin(j+t*4),h+.3,z+.22+.23*Math.cos(j+t*4),.065,.043,.063,true)
+      const spoon=shape(0xad6834,cx+.1+.17*Math.sin(t*5),h+.53,z+.26,.082,.75,.084,false,-.47+.4*Math.sin(t*5))
+      first.reach(bowl.clone().add(new T.Vector3(-.44,0,0)))
+      second.reach(spoon)
+    }else if(kind===7){
+      for(const s of [-1,1])shape(navy,cx+1.93*s,1.08,z-.21,.08,2.1,.08)
+      shape(cream,cx,1.96,z-.21,3.91,.039,.041)
+      const u=T.MathUtils.smoothstep(t,1,4.6)
+      const h=.55+u*1.44
+      shape(blue,cx,h-.43,z-.14,1.24,.89,.09,false,offset*(1-u))
+      for(const s of [-1,1]){
+        const end=shape(gold,cx+.51*s,h-.063,z-.08,.093,.239,.14)
+        if(u<.77)(s<0?first:second).reach(end)
+        else (s<0?first:second).clap(t)
+      }
+    }else if(kind===8){
+      const u=T.MathUtils.smoothstep(t,1.4,4.8)
+      const xx=x+.57+(b.x-x-1.14)*u
+      const apple=shape(red,xx,y+.92+offset,z+.19,.21,.23,.21,true)
+      shape(green,xx+.083,y+1.15+offset,z+.19,.11,.053,.051,true,.42)
+      if(u<.63)first.reach(apple)
+      if(u>.37)second.reach(apple)
+    }else if(kind===0){
+      const u=(1-Math.cos(t*2.9))/2
+      const ball=shape(red,x+.52+(b.x-x-1.04)*u,y+.83+3*u*(1-u),z+.21,.24,.24,.24,true)
+      if(u<.19)first.reach(ball)
+      if(u>.81)second.reach(ball)
+    }else if(kind===1){
+      const dx=.62*Math.sin(t*1.13)
+      first.root.position.x+=dx;second.root.position.x+=dx
+      const h=y+.78+offset
+      shape(0xbb653b,cx+dx,h,z+.19,1.04,.47,.74)
+      for(let j=0;j<4;j++)shape(j%2?gold:red,cx+dx-.38+j*.25,h+.29,z+.21,.16,.177,.16,true)
+      for(const s of [-1,1]){
+        const end=shape(gold,cx+dx+s*.57,h+.16,z+.19,.19,.12,.54)
+        ;(s===-1?first:second).reach(end)
+      }
+    }else if(kind===2){
+      first.pose(t,.18,0,0,0,true,1)
+      const u=T.MathUtils.smoothstep(t,.3,3.8)
+      const v=shape(blue,b.x-.53-(b.x-x-.53)*u,y+.81+.34*Math.sin(u*Math.PI)-.29*u,z+.42,1.1,.83,.31,false,.11)
+      if(u<.6)second.reach(v)
+      shape(cream,x,y+.62,z+.59,1.08*u,.12,.05)
+    }else if(kind===3){
+      const v=shape(gold,cx,y+.84,z+.32,1.27,.1,.76)
+      shape(cream,cx+.21*Math.cos(t*3),y+.95,z+.32,.53,.06,.71,false,Math.sin(t*3)*1.1)
+      first.reach(v.clone().addScalar(-.22))
+      second.reach(new T.Vector3(cx+.35,y+.89,z+.3))
+    }else{
+      const k=(1+Math.cos(t*4))/2
+      first.root.position.x+=.22*k;second.root.position.x-=.22*k
+      const tap=new T.Vector3(cx,y+.94+.27*k,z+.28)
+      first.reach(tap);second.reach(tap)
+      if(k>.73)for(const side of [-1,1])shape(red,cx+side*.13,y+1.93+offset,z,.16,.29,.12,true,-side*.67)
+    }
+  }
+  return {clear,solo,meeting,dispose(){
+    pool.forEach(m=>scene.remove(m));palette.forEach(m=>m.dispose());cube.dispose();sphere.dispose()
+  }}
+}
+
+export function pairedSpot(zone:number,slot:number):[number,number,number]{
+  const x=zone>=8?wingCenters[zone-8]:zone===1?-6.5:6.5
+  return [x+(slot-.5)*(zone===12?2.16:zone===1?1.77:2.22),zone===4||zone===11?5:0,zone===14?7.4:1.55]
+}

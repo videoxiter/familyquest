@@ -1,3 +1,6 @@
+import {HomeLifePanel} from './HomeLifePanel'
+import type {LifeInfo} from './homeScene'
+import {activities} from '../lib/homeWorld'
 import {useLocation} from 'react-router-dom'
 import {useEffect,useRef,useState} from 'react'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
@@ -27,8 +30,12 @@ function getBed(key:string):Bedding{
   }catch{ /* Используем исходный комплект. */ }
   return result
 }
-function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:()=>void}){
+function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:RoomState;id:string;home:Home;enter:()=>void}){
   const location=useLocation()
+  const [life,updateLife]=useState<LifeInfo>()
+  const [watch,watchMode]=useState(-1)
+  function show(){el.current?.scrollIntoView({block:'center',behavior:'instant'})}
+  function follow(n:number){watchMode(n);scene.current?.observe(n)}
   const [caption,describe]=useState('')
   const replay=useRef<Effect|null>(null)
   const opened=useRef(false)
@@ -83,7 +90,7 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
     canvas.addEventListener('webglcontextlost',lost)
     import('./homeScene').then(({mountHome})=>{
       if(cancelled)return
-      scene.current=mountHome(canvas,state,decor,tell,focus,describe)
+      scene.current=mountHome(canvas,state,decor,tell,n=>{watchMode(-1);focus(n)},describe,id,updateLife,bonds,(a,b)=>rpc<Record<string,number>>('room_bonds',{p_a:a,p_b:b}))
       loaded(true)
     }).catch(()=>{if(!cancelled)fail(true)})
     return ()=>{
@@ -91,10 +98,11 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
       canvas.removeEventListener('webglcontextlost',lost)
     }
   },[])
+  useEffect(()=>{scene.current?.friendship(bonds)},[bonds,ready])
   useEffect(()=>{if(ready)scene.current?.update(decor)},[fingerprint,ready])
   useEffect(()=>{
     if(!ready)return
-    scene.current?.focus(zone);notify('')
+    watchMode(-1);scene.current?.focus(zone);notify('')
     if(replay.current){
       scene.current?.replay(replay.current,pet);replay.current=null
     }
@@ -124,11 +132,17 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
   if(failed)return <p role="alert">3D не загрузилось. Нажми «В обычный домик» для лёгкого режима.</p>
   return <section className="space-y-3">
     <div className="flex flex-wrap gap-1">{rooms.map((title,i)=>
-      <Button key={i} variant={zone===i?'primary':'soft'} aria-pressed={zone===i} disabled={i===7&&!home.greenhouse} onClick={()=>{scene.current?.skip();focus(i)}}>{title}{i===7&&!home.greenhouse?' · 15 дел':''}</Button>)}</div>
+      <Button key={i} variant={zone===i?'primary':'soft'} aria-pressed={zone===i} disabled={i===7&&!home.greenhouse} onClick={()=>{follow(-1);scene.current?.skip();focus(i)}}>{title}{i===7&&!home.greenhouse?' · 15 дел':''}</Button>)}</div>
+    <div className="flex flex-wrap gap-1">
+      <Button variant={watch===-3?'primary':'soft'} disabled={!ready} onClick={()=>{follow(watch===-3?-1:-3);show()}}>Панорама</Button>
+      <Button variant={watch===-2?'primary':'soft'} disabled={!ready} onClick={()=>{follow(watch===-2?-1:-2);show()}}>{watch===-2?'Закончить наблюдение':'Наблюдать'}</Button>
+      <Button variant={watch>=0?'primary':'soft'} disabled={!ready} onClick={()=>{follow(watch>=0?-1:pet);show()}}>{watch>=0?'Отпустить камеру':'Следить · '+selected.name}</Button>
+    </div>
     {!ready&&<Spinner/>}
     <div className="relative">
     <canvas className="block aspect-[5/4] w-full rounded-2xl sm:aspect-[3/2]" role="img" aria-label="Два этажа семейного дома, двор и сад" ref={el}
       onClick={e=>{const b=e.currentTarget.getBoundingClientRect();scene.current?.tap((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height)}}/>
+    {life?.speech&&!caption&&<div className="pointer-events-none absolute inset-x-2 top-2 rounded-xl bg-slate-950/85 px-3 py-2 text-center text-sm text-amber-100">💬 {life.speech}</div>}
     {caption&&<button className="mt-1 w-full min-h-11 rounded-xl bg-slate-950/90 px-2 text-sm text-amber-100" onClick={()=>scene.current?.skip()}>
       {caption} · Пропустить ×</button>}
     </div>
@@ -142,17 +156,19 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
         <Button variant="soft" onClick={()=>pause(!paused)}>{paused?'Продолжить':'Пауза'}</Button>
       </div>
     </div>
-    <div className="grid gap-1 sm:grid-cols-2">{actors.map((a,i)=><Button key={i} variant={pet===i?'primary':'soft'} aria-pressed={pet===i} onClick={()=>choose(i)}>
+    <div className="grid gap-1 sm:grid-cols-2">{actors.map((a,i)=><Button key={i} variant={pet===i?'primary':'soft'} aria-pressed={pet===i} onClick={()=>{choose(i);if(watch>=0)follow(i)}}>
       {a.name} · {tasks[i]??'Заселяется'}</Button>)}</div>
     {zone>0&&<div className="flex flex-wrap gap-1">
-      <Button disabled={!ready} onClick={()=>call(['','У камина','На кухне','Сон','Танцы','На прогулке','На грядке','Среди цветов'][zone],true)}>Позвать · {selected.name}</Button>
-      <Button variant="soft" onClick={()=>call(['','У камина','На кухне','Сон','Танцы','На прогулке','На грядке','Среди цветов'][zone])}>Собрать всех</Button>
+      <Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Позвать · {selected.name}</Button>
+      <Button variant="soft" onClick={()=>call(activities[zone])}>Собрать всех</Button>
     </div>}
+    <HomeLifePanel actors={actors} pet={pet} life={life} scene={scene.current} done={home.done} zone={state.zone} focus={focus} show={show} follow={follow}/>
     {visible.length>0&&<section className="space-y-2 rounded-2xl border border-teal-200/20 bg-slate-950/30 p-3 text-sm">
       <h3 className="font-bold text-amber-100">Как дела меняют дом</h3>
       <div className="grid gap-1 sm:grid-cols-2">{visible.map(k=>{
         const [destination,title,before,after]=changes[k],v=effects[k]!
         return <button key={k} className="min-h-12 rounded-lg bg-white/5 px-3 py-2 text-left hover:bg-white/10" onClick={()=>{
+          follow(-1)
           if(v.finished+v.review){
             if(zone===destination)scene.current?.replay(k,pet)
             else replay.current=k
@@ -231,10 +247,10 @@ function House({state,id,home,enter}:{state:RoomState;id:string;home:Home;enter:
   </section>
 }
 
-export function BigHome({snapshot,id,enter}:{snapshot:string;id:string;enter:()=>void}){
+export function BigHome({snapshot,id,enter,bonds}:{bonds:Record<string,number>;snapshot:string;id:string;enter:()=>void}){
   const query=useQuery({queryKey:['big-house',id],queryFn:()=>rpc<Home>('family_home'),refetchInterval:5000,staleTime:0,gcTime:0})
   if(query.isLoading)return <Spinner/>
   if(!query.data)return <Button onClick={()=>void query.refetch()}>Загрузить дом ещё раз</Button>
-  return <><House key={id+snapshot} id={id} state={JSON.parse(snapshot)} home={query.data} enter={enter}/>
+  return <><House bonds={bonds} key={id+snapshot} id={id} state={JSON.parse(snapshot)} home={query.data} enter={enter}/>
     {query.isError&&<p role="alert">Проверь соединение. Дом мог измениться.</p>}</>
 }

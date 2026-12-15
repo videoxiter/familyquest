@@ -60,7 +60,7 @@ test('Альбом разделён по профилям, хранит до 12 
     else delete globalThis.localStorage
   }
 })
-import {season,spot,itinerary,upstairs,level,stair} from '../src/lib/homeWorld.ts'
+import {season,spot,itinerary,upstairs,level,stair,rooms,activities,projects,progress} from '../src/lib/homeWorld.ts'
 
 test('Дом меняет сезон на границах месяцев по дате семьи',()=>{
   assert.deepEqual(Array.from({length:12},(_,i)=>season('2027-'+String(i+1).padStart(2,'0')+'-01')),
@@ -68,7 +68,7 @@ test('Дом меняет сезон на границах месяцев по �
 })
 
 test('Все маршруты дома заканчиваются в нужной комнате и проходят лестницу без прыжков между этажами',()=>{
-  for(let i=0;i<4;i++)for(let a=1;a<8;a++)for(let b=1;b<8;b++){
+  for(let i=0;i<4;i++)for(let a=1;a<rooms.length;a++)for(let b=1;b<rooms.length;b++){
     const path=itinerary(a,b,i)
     assert.deepEqual(path.at(-1),spot(b,i))
     let previous=spot(a,i)
@@ -99,4 +99,57 @@ test('У каждого эффекта есть сцена. Проверка и 
 test('Нейтральные огоньки не подменяются бытовой категорией',()=>{
   const day='2026-12-15'
   assert.deepEqual(newScenes({day},{day,effects:{home:{todo:0,review:0,finished:1}}}),['home'])
+})
+
+import {addHearts,advance,choosePartner,familyClock,gatherings,initialNeeds,missed,plan,readyToParty,routine} from '../src/lib/homeLife.ts'
+test('Вся семья проходит в пристройки и на участок, у встреч есть комната',()=>{
+  assert.equal(rooms.length,activities.length)
+  for(const [zone] of gatherings)assert(rooms[zone])
+  for(let z=1;z<rooms.length;z++){
+    const slots=new Set(Array.from({length:4},(_,i)=>spot(z,i).join()))
+    assert.equal(slots.size,4)
+  }
+})
+test('Сон, обед, погода и интересы меняют планы без ухода показателей за границы',()=>{
+  const n=initialNeeds(0)
+  assert.equal(plan('rabbit',n,23,1,0,false,false,true,0),3)
+  assert.equal(plan('rabbit',n,9,1,0,false,false,true,0),14)
+  assert.equal(plan('rabbit',n,9,1,0,true,false,true,0),11)
+  advance(n,4,true,false,400)
+  assert.equal(n.energy,0)
+  advance(n,3,false,false,200)
+  assert.equal(n.energy,100)
+  assert.equal(plan('cat',n,9,1,0,false,false,true,0),2)
+  advance(n,2,false,true,200)
+  assert.equal(n.food,100);assert.equal(n.company,100)
+  assert.equal(routine(21),10);assert.equal(routine(22),3)
+})
+test('Дружба пар опирается на видимые токены, включая два одинаковых вида',()=>{
+  const tokens=['fox','a:cat','b:cat']
+  const scores=addHearts({}, {'a:cat|fox':5,'b:cat|fox':2,'c:cat|fox':6},tokens)
+  assert.equal(choosePartner(tokens,scores,0,1),1)
+  assert.equal(choosePartner(['fox'],scores,0,1),undefined)
+  assert.equal(scores['c:cat|fox'],undefined)
+  assert.deepEqual(addHearts(scores,{'a:cat|fox':1},tokens),scores)
+})
+test('Стройки используют одобренные дела, праздник ждёт проверки',()=>{
+  for(const p of projects){
+    assert.equal(progress(p.start,p),0)
+    assert.equal(progress(p.start+p.cost/2,p),.5)
+    assert.equal(progress(p.start+p.cost+10,p),1)
+  }
+  assert(!readyToParty({}))
+  assert(!readyToParty({home:{todo:0,review:1,finished:2}}))
+  assert(!readyToParty({home:{todo:1,review:0,finished:2}}))
+  assert(readyToParty({home:{todo:0,review:0,finished:2}}))
+})
+test('Распорядок после перерыва использует часы семьи и не создаёт лишние записи',()=>{
+  const clock=familyClock('Europe/Moscow'),now=Date.parse('2026-12-15T20:30:00Z')
+  assert.equal(clock(now),23.5)
+  assert.deepEqual(missed(0,now,clock,activities),[])
+  assert.deepEqual(missed(now-1000,now,clock,activities),[])
+  const events=missed(now-86400000,now,clock,activities)
+  assert.equal(events.length,4)
+  assert.equal(events[0].title,'Сон')
+  assert(events.every(e=>e.at<=now&&e.title))
 })

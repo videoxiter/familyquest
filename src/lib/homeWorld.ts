@@ -1,4 +1,4 @@
-export const rooms=['Весь дом','Гостиная','Кухня','Спальня','Игровая','Двор','Сад','Оранжерея']
+export const rooms=['Весь дом','Гостиная','Кухня','Спальня','Игровая','Двор','Сад','Оранжерея','Прихожая','Прачечная','Ванная','Учебная','Кладовая','Беседка','Фруктовый сад']
 export const seasons=['Зима','Весна','Лето','Осень']
 export const ingredients={flour:'Мука',milk:'Молоко',honey:'Мёд',apple:'Яблоко',carrot:'Морковь',potato:'Картофель',fish:'Рыба',crop:'Урожай'}
 export type Part=keyof typeof ingredients
@@ -34,9 +34,23 @@ export type Call={zone:number;activity:string;pet?:number}
 export function season(day:string){return Math.floor(Number(day.slice(5,7))%12/3)}
 export const level=5
 export const stair:Point3[]=Array.from({length:15},(_,i)=>[-2.1+i*.3,level*i/14,.56])
-export const upstairs=(z:number)=>z===3||z===4
+export const upstairs=(z:number)=>z===3||z===4||z===10||z===11
+export const outdoors=(z:number)=>(z>=5&&z<=7)||z===13||z===14
+export const wingCenters=[-15,15,-15,15,23,-15,15]
+export const activities=['','У камина','На кухне','Сон','Танцы','На прогулке','На грядке','Среди цветов',
+  'Чистит лапы','Стирает','Чистит зубы','Читает','Считает запасы','Пьёт чай','Собирает яблоки']
+export const projects=[
+  {name:'Кормушка',start:0,cost:5,zone:14},
+  {name:'Беседка',start:5,cost:25,zone:13},
+  {name:'Фруктовый сад',start:30,cost:30,zone:14},
+  {name:'Домик на дереве',start:60,cost:40,zone:14}
+]
+export function progress(done:number,project:typeof projects[number]){
+  return Math.max(0,Math.min(1,(done-project.start)/project.cost))
+}
 export function spot(zone:number,index:number,activity=''):Point3{
   const x=index*1.76
+  if(zone>=8)return [wingCenters[zone-8]-2.46+index*1.64,upstairs(zone)?level:0,outdoors(zone)?7.4:1.55]
   switch(zone){
     case 1:return [-7.88+index*1.52,0,1.58]
     case 2:return [4.08+x,0,1.66]
@@ -58,17 +72,18 @@ export function itinerary(from:number,to:number,i:number,activity=''):Point3[]{
   const steps:Point3[]=[]
   const start=spot(from,i),end=spot(to,i,activity)
   const upper=upstairs(from)
-  if(from===to&&from<=4)return [end]
+  if(from===to&&!outdoors(from))return [end]
   if(from===3)steps.push([start[0],level,1.92])
   if(from===7)steps.push([6,0,4.52],[6,0,6.85])
-  if(from>=5)steps.push([1,0,6.42],[1,0,2.1])
+  if(from===13||from===14)steps.push([start[0],0,6.42])
+  if(outdoors(from))steps.push([1,0,6.42],[1,0,2.1])
   if(upper!==upstairs(to)){
     const flight=upper?[...stair].reverse():stair
     const lane=flight.map(([x,y,z]):Point3=>[x,y,z+(upper?-.39:.39)])
     steps.push([lane[0][0],start[1],1.92],...lane,[lane.at(-1)![0],end[1],1.92])
   }
-  if(to>=5)steps.push([1,0,2.1],[1,0,6.42])
-  if(to===5&&end[0]<-3)steps.push([end[0],0,6.42])
+  if(outdoors(to))steps.push([1,0,2.1],[1,0,6.42])
+  if((to===5&&end[0]<-3)||to===13||to===14)steps.push([end[0],0,6.42])
   if(to===3)steps.push([end[0],level,1.92])
   if(to===7)steps.push([6,0,6.85],[6,0,4.52])
   steps.push(end)

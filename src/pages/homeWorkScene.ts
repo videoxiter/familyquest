@@ -8,7 +8,7 @@ const ease=(t:number,a:number,b:number)=>T.MathUtils.smoothstep(t,a,b)
 
 // Камера на время повтора показывает передний край выбранной комнаты.
 // Логические координаты зверька и его маршрут остаются в основной сцене.
-export function workScene(scene:T.Scene,key:Effect,index:number,count:number){
+export function workScene(scene:T.Scene,key:Effect,index:number,count:number,helper?:number){
   const zone=changes[key][0],outside=zone>=5
   const root=new T.Group()
   const x=[0,-6.5,6.5,-6.5,6.5,-5,6.5][zone],y=upstairs(zone)?5:0,z=outside?11.2:3.85
@@ -40,6 +40,12 @@ export function workScene(scene:T.Scene,key:Effect,index:number,count:number){
   const sparks=Array.from({length:8},(_,i)=>box(i%2?gold:ivory,0,0,0,.085,.16,.065))
   const grip=new T.Vector3()
   let px=-.68,bend=0,wave=.8,walk=0
+  const assist=new T.Vector3()
+  const paired=helper!==undefined
+  const sideShadow=ball(0x245364,1.55,.127,0,.54,.017,.32)
+  sideShadow.visible=paired
+  let hx=1.38
+  const hz=-.09
   let act:(t:number)=>void
   if(key==='dishes'||key==='laundry'){
     const wash=key==='laundry'
@@ -59,14 +65,26 @@ export function workScene(scene:T.Scene,key:Effect,index:number,count:number){
       ball(ivory,0,0,.06,.345,.345,.057,item)
       for(const s of [-1,1])box(mint,1.35+s*.32,.8,.55,.09,.35,.12)
     }
+    const cloth=box(mint,0,0,0,.34,.36,.069)
     const dirt=ball(wood,.12,.02,.12,.13,.085,.021,item)
     const sponge=box(gold,0,0,0,.3,.19,.16)
     const bubbles=Array.from({length:13},(_,i)=>ball(i%3?ivory:blue,0,0,0,.07))
     act=t=>{
       const rub=Math.sin(t*9),lift=ease(t,2.5,3.55),place=ease(t,3.65,4.85)
-      px=-.84+1.35*place;wave=.86+.16*rub;bend=.13*(1-lift);walk=Math.sin(place*Math.PI)
+      px=-.84+(paired?.14:1.35)*place;wave=.86+.16*rub;bend=.13*(1-lift);walk=Math.sin(place*Math.PI)
       item.position.set(.03+1.32*place, .94+.12*rub*(1-lift)+.59*lift-(wash?.84:.49)*place,.47-.19*place)
       item.rotation.set(-1.57*place*Number(wash),.32*place, .24*rub*(1-lift))
+      if(paired){
+        const pass=ease(t,2.4,3.8)
+        item.position.x=.03+.61*pass+.71*place
+        item.position.y-=.32*lift*(1-place)
+        hx=1.54-.31*pass+.47*place
+        assist.copy(item.position);assist.x+=.23;assist.z+=.12
+        if(!wash)assist.y+=.14*rub
+      }
+      cloth.visible=paired&&!wash&&t>2.42&&t<4.64
+      cloth.position.copy(assist);cloth.rotation.z=rub*.31
+      if(paired&&wash)item.scale.x=1-.46*place
       dirt.visible=t<2.2
       sponge.visible=t<2.85&&!wash
       sponge.position.set(-.24+.13*rub,item.position.y+.1*Math.cos(t*9),.67)
@@ -84,15 +102,25 @@ export function workScene(scene:T.Scene,key:Effect,index:number,count:number){
     box(wood,0,.68,0,.079,1.28,.08,broom)
     box(rose,0,.21,0,.51,.12,.21,broom)
     for(let i=0;i<7;i++)box(gold,(i-3)*.075,.095,0,.066,.19,.19,broom)
+    const vacuum=group()
+    vacuum.visible=paired
+    box(mint,0,.16,0,.7,.21,.53,vacuum)
+    box(navy,.14,.63,0,.095,1.06,.1,vacuum).rotation.z=-.29
+    ball(rose,.16,.51,.04,.21,.32,.19,vacuum)
+    for(const s of [-1,1])ball(navy,s*.23,.11,.21,.106,.106,.074,vacuum)
     const dust=Array.from({length:10},()=>ball(key==='yard'?gold:wood,0,0,0,.13,.055,.094))
     act=t=>{
       const u=ease(t,0,4.9),swipe=Math.sin(t*6)
-      px=-1.38+1.78*u;walk=1;wave=.84+swipe*.2;bend=.12
+      hx=1.65-.91*u
+      vacuum.position.set(hx-.39+.09*swipe,.13,.43)
+      assist.set(vacuum.position.x+.29,1.1,.37)
+      px=-1.38+(paired?.84:1.78)*u;walk=1;wave=.84+swipe*.2;bend=.12
       broom.rotation.z=.36+.42*swipe
       broom.position.set(px+.7+.31*swipe,.17,.48)
       grip.set(-.76*Math.sin(broom.rotation.z),.76*Math.cos(broom.rotation.z),0).add(broom.position)
       dust.forEach((v,i)=>{
-        const k=ease(u,i*.079,i*.079+.25)
+        const start=(paired?Math.min(i,9-i)*.163:i*.079)
+        const k=ease(u,start,start+.25)
         v.position.set(-.44+.18*i+k*.41,.18+.18*Math.sin(k*Math.PI),.38+.23*Math.cos(i))
         v.visible=k<1
       })
@@ -113,6 +141,8 @@ export function workScene(scene:T.Scene,key:Effect,index:number,count:number){
     ball(gold,0,1.09,.12,.177,.177,.1,flower)
     const drops=Array.from({length:10},()=>ball(blue,0,0,0,.046,.09,.046))
     act=t=>{
+      hx=1.52
+      assist.set(1.27,.63+.48*ease(t,1.35,4.9),.43)
       const tilt=ease(t,0,1)-ease(t,3.5,4.6)
       wave=.88+.35*tilt
       can.position.set(-.025,1+.34*tilt,.47);can.rotation.z=-tilt*.69
@@ -164,19 +194,33 @@ export function workScene(scene:T.Scene,key:Effect,index:number,count:number){
       px=-1.48+1.87*carry;walk=Math.sin(carry*Math.PI);wave=.32+.68*(lift-drop*.49)
       bend=.38*(1-lift)+.14*drop
       item.position.set(-.89+carry*1.52+drop*(key==='bed'?.17:.66),.41+.76*lift+(end-1.17)*drop+.14*Math.sin(drop*Math.PI),.54-.32*drop)
-      grip.copy(item.position);grip.x-=.19
+      if(paired){
+        const span=key==='bed'?.99:.79
+        item.position.x=-.89+1.62*carry+(key==='bed'?.07:.56)*drop
+        hx=Math.min(1.84,item.position.x+span+.89*(1-lift))
+        px=item.position.x-span
+        assist.copy(item.position);assist.x+=key==='bed'?.45:.2
+      }
+      grip.copy(item.position);grip.x-=key==='bed'?.45:.19
       item.rotation.z=.18*Math.sin(lift*Math.PI)
       if(key==='bed')item.scale.x=.35+.65*drop
     }
   }
-  function animate(t:number,pet:ReturnType<typeof createPet>){
+  function animate(t:number,pet:ReturnType<typeof createPet>,friend?:ReturnType<typeof createPet>){
     act(Math.min(t,5))
     const cheer=ease(t,5,5.55)
     const jump=cheer*Math.abs(Math.sin((t-5)*5))
     pet.root.position.set(x+px,y+.13+.29*jump,z)
     shadow.position.x=px
     pet.pose(t,.68*(1-cheer),.5*(1-cheer),bend*4,cheer*.82,false,1,t*10,walk*(1-cheer),wave+cheer*.34)
-    if(t<4.85)pet.reach(grip.add(root.position))
+    if(t<4.85&&(!friend||t<3.51||(key!=='dishes'&&key!=='laundry')))pet.reach(grip.add(root.position))
+    if(friend){
+      friend.root.position.set(x+hx,y+.13+.24*jump,z+hz)
+      sideShadow.position.set(hx,.127,hz)
+      friend.pose(t,-.85*(1-cheer),-.58,.52,.86*cheer,false,1,t*10,walk*(1-cheer),.9)
+      if(t<4.85&&(t>2.23||(key!=='dishes'&&key!=='laundry')))friend.reach(assist.add(root.position))
+      if(cheer)friend.clap(t+.22)
+    }
     if(cheer)pet.clap(t)
     thanks.position.set(px,2.33+.34*jump,0);thanks.scale.setScalar(cheer)
     sparks.forEach((m,i)=>{
@@ -186,7 +230,7 @@ export function workScene(scene:T.Scene,key:Effect,index:number,count:number){
     })
     return cheer>0?'Спасибо за помощь!':undefined
   }
-  return {key,index,count,zone,view:[x,y+1.26,z,4.9,3.55],animate,dispose(){
+  return {key,index,count,helper,zone,view:[x,y+1.26,z,paired?5.64:4.9,3.55],animate,dispose(){
     scene.remove(root);cube.dispose();sphere.dispose();tube.dispose();paints.forEach(m=>m.dispose())
   }}
 }

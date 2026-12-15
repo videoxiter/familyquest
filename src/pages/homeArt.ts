@@ -1,3 +1,5 @@
+import {wings,grounds} from './homeWings'
+import {outdoors} from '../lib/homeWorld'
 import {chores} from './homeChores'
 import * as T from 'three'
 import {upgrades,level,stair,spot,type Bedding,type Home} from '../lib/homeWorld'
@@ -55,7 +57,7 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
   }
   // Timber frame and cutaway floors
   box(0x714441,0,-.58,3,22.94,1.02,16)
-  box(ground,0,-.105,3,22.8,.18,15.92)
+  box(ground,4,-.105,3,47,.18,15.92)
   box(wood,0,4.92,-3.12,22,10.22,.44)
   for(const [x,y,c] of [[-6.5,0,0x267d80],[6.5,0,0xf3b465],[-6.5,level,0x7267a6],[6.5,level,0x438bbc],[0,0,0x585175],[0,level,0x524569]]){
     const width=x?8.6:4.45
@@ -213,13 +215,14 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     for(const s of [-1,1])oval(dark,.082*s,9.2,-1.41,.039)
   }
   chores({box,oval,cyl},h.effects??{})
+  wings({box,oval,cyl,tip})
   bake(group)
   // Snow or grass, garden and play yard
   for(let i=0;i<30;i++){
     const x=-10.89+i*.75
     if(Math.abs(x-1)>1.65)box(cream,x,.36,10.64,.42,.83,.14)
   }
-  for(const x of [-10.93,10.93])for(let i=0;i<10;i++)box(cream,x,.47,3.54+i*.73,.14,1,.43)
+  for(const x of [-19,19])for(let i=0;i<10;i++)box(cream,x,.47,3.54+i*.73,.14,1,.43)
   for(const x of [-7.3,6.96])box(wood,x,.37,10.62,8.52,.12,.19)
   for(let i=0;i<9;i++)oval(0xd3aaa1,1+Math.sin(i)*.27,.018,3+i*.86,.64,.04,.35)
   for(const x of [-9.97,-8.22]){
@@ -261,6 +264,7 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     }
   }
   chores({box,oval,cyl},h.effects??{},true)
+  grounds({box,oval,cyl,tip},h.done,winter)
   bake(outside)
   for(const x of [3.39,5.44]){
     cyl(wood,x,1.23,4.11,.23,2.46)
@@ -330,8 +334,14 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
   const snowball=moving(sphere,snow,.24,.24,.24)
   const flakes=Array.from({length:68},()=>moving(winter?sphere:cube,winter?snow:season===3?0xff9635:0x83dcff,.062,winter?.062:season===3?.16:.36,.056))
   outside.add(sled,...runners,swing,...ropes,snowball,...flakes)
-  function animate(t:number,weather:boolean,activity:string,zone:number){
-    outside.visible=zone===0||zone>=5
+  const textiles=Array.from({length:10},(_,i)=>moving(sphere,colors[i%6],.19,.137,.09))
+  function animate(t:number,weather:boolean,activity:string,zone:number,washing=false){
+    textiles.forEach((v,i)=>{
+      const a=i*1.257+(washing?t*5:0)
+      v.position.set((i<5?13:15.28)+.48*Math.sin(a),1.11+.48*Math.cos(a),-.46)
+      v.rotation.z=-a
+    })
+    outside.visible=zone===0||outdoors(zone)
     orchard.scale.y=zone===0?.52:1
     orchard.position.z=zone===0?1.64:0
     sled.visible=winter
@@ -367,7 +377,7 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     })
     flakes.forEach((p,i)=>{
       p.visible=weather
-      p.position.set(Math.sin(i*31)*11.8+.41*Math.sin(t+i),13-((i*.795+t*(winter?1.42:season===3?2:8))%13),3+i%8)
+      p.position.set(Math.sin(i*31)*19+.41*Math.sin(t+i),13-((i*.795+t*(winter?1.42:season===3?2:8))%13),3+i%8)
       p.rotation.z=season===3?Math.sin(t*3+i):-.12
     })
     dream.forEach((p,i)=>{

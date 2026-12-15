@@ -209,7 +209,7 @@ export function LivingRoom({big,expand,selected,move,me,house,pal,stroke,reactio
       {!selected&&<Button variant="soft" onClick={()=>expand(!big)}>{big?'Гостиная в 3D':'Большой семейный дом'}</Button>}
       <Button variant="soft" onClick={close}>В обычный домик</Button>
     </div>
-    {room.isLoading?<Spinner/>:big?<Suspense fallback={<Spinner/>}><BigHome snapshot={snapshot} id={me.id} enter={()=>expand(false)}/></Suspense>:<View id={me.id} circle={{win:data?.win??null,bonds:data?.bonds??empty}} selected={selected} move={move} key={snapshot} snapshot={snapshot} stroke={stroke} reaction={reaction}/>}
+    {room.isLoading?<Spinner/>:big?<Suspense fallback={<Spinner/>}><BigHome bonds={data?.bonds??empty} snapshot={snapshot} id={me.id} enter={()=>expand(false)}/></Suspense>:<View id={me.id} circle={{win:data?.win??null,bonds:data?.bonds??empty}} selected={selected} move={move} key={snapshot} snapshot={snapshot} stroke={stroke} reaction={reaction}/>}
     {room.isError && <Button onClick={()=>void room.refetch()}>Обновить гостей</Button>}
     {guests.length>size && <Button variant="soft" onClick={()=>show((current+1)%Math.ceil(guests.length/size))}>Другие гости · {current+1} / {Math.ceil(guests.length/size)}</Button>}
     <div className="space-y-2 text-sm">
