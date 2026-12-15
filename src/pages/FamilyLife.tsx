@@ -7,6 +7,7 @@ import type { Task, Profile } from '../lib/types'
 import { rooms } from '../lib/homeWorld'
 import { Inbox } from '../components/LifeBell'
 import { DayGuide } from './DayGuide'
+import { jobs, Village, VillageSummary } from './Village'
 import { dayLabel, timeOf } from '../lib/format'
 import './hub.css'
 import './life.css'
@@ -111,16 +112,6 @@ const modes = [
   'Экзамены',
   'День рождения',
   'Гости',
-]
-const jobs = [
-  'Повар',
-  'Садовник',
-  'Хранитель порядка',
-  'Учёный',
-  'Художник',
-  'Мастер',
-  'Музыкант',
-  'Путешественник',
 ]
 const stages = ['Знакомство', 'Вместе со взрослым', 'С подсказками', 'Самостоятельно', 'Могу научить']
 const shift = (day: string, n: number) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
@@ -1222,6 +1213,7 @@ function Workspace({ me, tab, params }: { me: Profile; tab: string; params: URLS
           )}
           {tab === 'story' && (
             <>
+              <Village id={me.id} zone={me.family.timezone} {...{place,visit,places,unlocked}}/>
               <div className="lifeMap">
                 {places.map((x, i) => (
                   <button
@@ -1364,6 +1356,7 @@ function Workspace({ me, tab, params }: { me: Profile; tab: string; params: URLS
           {tab === 'council' && (
             <p>Что получилось на этой неделе? Кому нужна помощь? Предложи идею и собери голоса семьи.</p>
           )}
+          {multi&&<VillageSummary id={me.id}/>}
           {editor()}
           <div className="hrow">
             <input

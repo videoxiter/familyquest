@@ -102,6 +102,7 @@ async function applyAll() {
     await apply('0055_task_hub.sql')
     await apply('0056_family_life.sql')
     await apply('0057_family_days.sql')
+    await apply('0058_village.sql')
     return
   }
 
@@ -1970,6 +1971,9 @@ try {
   const lifeRead=async()=> (await one('select life_state() d')).d
   const inbox=async()=> (await one('select life_notifications() d')).d.events
   const missionId=crypto.randomUUID(), offerId=crypto.randomUUID()
+  const village=async(job=null,version=null)=>(await one('select my_village($1,$2) v',[job,version])).v
+  const villageBefore=await village(2,0)
+  check('профессия защищена ревизией',villageBefore.job===2 && await denied('select my_village(3,0)',[],'изменилась'))
   await lifeAction(missionId,'create',0,{kind:'mission',title:'Тест уборки',note:'Стол\nСтулья',minutes:15})
   await lifeAction(missionId,'start',0)
   await lifeAction(offerId,'create',0,{kind:'offer',task:sceneTask.id,title:'Тест',target:ALYOSHA})
@@ -1982,12 +1986,21 @@ try {
   await lifeAction(offerId,'accept',0)
   check('передача после согласия',(await hubData()).tasks.some(x=>x.mine&&x.id===sceneTask.id))
   await lifeAction(missionId,'join',1)
+  check('личная профессия не раскрыта',(await village()).job===null &&
+    await denied('select * from village_jobs',[],'permission'))
+  await village(1,0)
   await lifeAction(missionId,'step',2,{index:0})
   check('устаревший шаг запрещён',await denied(lifeSql,[missionId,'step',2,JSON.stringify({index:1})],'изменилась'))
   await asUser(PAPA_USER)
   await lifeAction(missionId,'step',3,{index:1})
   check('общий прогресс',(await lifeRead()).items.find(x=>x.id===missionId).state==='done')
+  const star=await village()
+  check('звезда за общую миссию и опыт исполнителя',star.stars===villageBefore.stars+1 && star.points[2]===1 && star.recent[0].helpers===2)
+  await lifeAction(missionId,'close',4)
+  check('архив не дублирует награду',(await village()).stars===star.stars)
   await asUser(ALYOSHA_USER)
+  check('опыт второй профессии остаётся при переключении',(await village(0,1)).points[1]===1 && (await village()).points[0]===0)
+  check('пуш о звезде ровно один',(await inbox()).filter(x=>x.body.includes('получила звезду')).length===1)
   await one(noteSql,[sceneTask.id,'Комментарий','Закрытый текст'])
   await asUser(PAPA_USER)
   check('комментарий без текста в ленте',(await inbox()).some(x=>x.body==='Новый комментарий к делу'))
@@ -2034,6 +2047,12 @@ try {
   const lastEntry=(await inbox())[0]
   const marked=(await one('select life_notifications($1) d',[lastEntry.id])).d
   check('отметка прочтения без нового пуша',marked.seen===lastEntry.id && await eventCount(PAPA)===9*subCount)
+  const practiceBefore=(await village()).points[2]
+  const practiceTask=await one("insert into public.assignments(family_id,title,assignee_id) values($1,'Опыт профессии',$2) returning id",[FAMILY,PAPA])
+  await one("select complete_assignment($1)",[practiceTask.id])
+  check('подтверждённое дело даёт очко выбранной профессии',(await village()).points[2]===practiceBefore+1)
+  await one("select public.return_assignment($1,'work','approved')",[practiceTask.id])
+  check('возврат снимает очко профессии',(await village()).points[2]===practiceBefore)
   await db.query('reset role')
   // ── итог ────────────────────────────────────────────────────────────────
   console.log('')
