@@ -1,3 +1,5 @@
+import {seconds,type Broadcast} from '../lib/homeClock'
+import {sharedScene} from './sharedScene'
 import {approach,excursion,reachable,type Trip} from './homeExplore'
 import {centers,columns} from '../lib/homeLayout'
 import {activities,outdoors,wingCenters} from '../lib/homeWorld'
@@ -235,7 +237,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     }
   }
   function pulse(){
-    if(t-lastInfo<.8)return
+    if(t>=lastInfo&&t-lastInfo<.8)return
     lastInfo=t
     const friends=actors.map((a,i)=>{
       const partner=buddy(i)
@@ -316,9 +318,29 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     const action=dest===5?available[(i+n)%available.length]??labels[5]:labels[dest]
     go(i,{zone:dest,activity:action})
   }
+  let broadcast:Broadcast|undefined
+  let timeline:ReturnType<typeof sharedScene>|undefined
+  let sharedFrame:ReturnType<ReturnType<typeof sharedScene>>|undefined
+  function align(){
+    if(!broadcast||info.editing)return
+    if(sharedFrame&&(stop||quiet()&&timeline))return
+    timeline??=sharedScene(broadcast.events,actors.length,info.layouts,owned)
+    const age=seconds(broadcast,performance.now())
+    const stamp=broadcast.events[0].at+age*1000
+    hour=clock(stamp)
+    t=(stamp%86400000)/1000
+    sharedFrame=timeline(age)
+    trip=sharedFrame.trip;gathering=sharedFrame.meeting
+    speech=sharedFrame.title
+    sharedFrame.frames.forEach((f,i)=>{
+      const a=actors[i]
+      a.zone=f.zone;a.p.set(...f.point);a.action=f.action;a.stride=f.stride*6.5
+      a.yaw=f.yaw;a.steps=[];a.planned=null;a.returning=false
+    })
+  }
   function draw(dt=0){
     if(quiet()){
-      if(trip)endTrip(true)
+      if(trip&&!broadcast)endTrip(true)
       cancel()
       if(gathering&&!gathering.started&&gathering.members.every(i=>!actors[i].steps.length)){
         gathering.started=true
@@ -328,7 +350,8 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     if(film&&(elapsed+=dt)>=7){diary.record(workNames[film.key]+(film.helper===undefined?'':' · Вдвоём'));finish()}
     if(!film&&queue.length&&!stop)play(queue.shift()!,0)
     social.clear()
-    life(dt)
+    if(broadcast)align()
+    else life(dt)
     pulse()
     const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
     const speed=quiet()?1:1-Math.exp(-dt*6.4)
@@ -394,12 +417,16 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
         }else notes.push(a.action)
         return
       }
-      if(!steps.length&&dt>0&&(a.planned||(a.wait-=dt)<=0))next(i)
-      const moving=steps.length>0
+      const sync=sharedFrame?.frames[i]
+      if(!sync&&!steps.length&&dt>0&&(a.planned||(a.wait-=dt)<=0))next(i)
+      const moving=sync?.moving??(steps.length>0)
       const visit=visitor(i)
-      advance(a.needs,a.zone,moving,!!visit&&trip?.stage==='play'&&trip.members.length===2||!!gathering?.started&&gathering.members.includes(i),dt)
+      if(!sync)advance(a.needs,a.zone,moving,!!visit&&trip?.stage==='play'&&trip.members.length===2||!!gathering?.started&&gathering.members.includes(i),dt)
       let yaw=0,jump=0,paw=0,joy=0
-      if(moving){
+      if(moving&&sync){
+        yaw=sync.yaw
+        jump=Math.abs(Math.sin(a.stride))*(kind==='rabbit'?.24:.08)+(kind==='owl'?.43:0)
+      }else if(moving){
         const [tx,ty,tz]=steps[0]
         const d=Math.hypot(tx-p.x,ty-p.y,tz-p.z)
         const onStairs=ty>0&&ty<5
@@ -423,7 +450,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       const exploring=visit&&trip?.stage!=='approach'||a.returning
       pet.root.visible=a.shadow.visible=exploring?cameraZone===0||cameraZone===a.zone:cameraZone===0||outdoors(cameraZone)||p.z<3
       pet.root.position.copy(p)
-      const asleep=!moving&&a.zone===3&&!visit
+      const asleep=!moving&&a.zone===3&&!visit&&(!sync||a.action==='Сон'||a.action==='Сказка')
       pet.pajamas.visible=asleep
       const action=a.action
       if(!moving){
@@ -460,7 +487,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
         const dz=offset*THREEClamp((p.z-2.8)/.55,0,1)
         pet.root.position.z+=dz;a.shadow.position.z+=dz
       }
-      a.yaw+=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))*(quiet()?1:Math.min(1,dt*11))
+      a.yaw+=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))*(sync||quiet()?1:Math.min(1,dt*11))
       pet.pose(t+i,a.yaw,.28*Math.cos(t+i),action==='Наклон'?2.35:0,joy,asleep&&action!=='Сказка',1,a.stride,moving?1:0,paw)
       if(!moving&&pet.root.visible&&action===labels[a.zone]&&!gathering?.members.includes(i))social.solo(pet,a.zone,t+i,i)
       if(visit&&trip?.stage==='play'&&pet.root.visible&&trip.members.length===1){
@@ -509,6 +536,22 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   })
   resize.observe(canvas)
   return {
+    broadcast(data:Broadcast){
+      if(broadcast?.events[0].at!==data.events[0].at){
+        timeline=undefined;lastInfo=-1
+        actors.forEach((a,i)=>{
+          a.needs=initialNeeds(i)
+          a.visits=rooms.map(()=>0)
+          for(const e of [...data.events].reverse()){
+            const place=e.kind==='call'&&e.actor%actors.length!==i?e.origin:e.place
+            a.visits[place]++
+            advance(a.needs,place,false,e.kind==='meet'||e.kind==='pair',4)
+          }
+        })
+      }
+      broadcast=data
+      draw()
+    },
     friendship(next:Record<string,number>){bonds=addHearts(bonds,next,tokens)},
     observe(n:number){
       viewMode=n;angle=0;zoom=1
@@ -541,7 +584,10 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       if(next.season!==0&&info.season===0)actors.forEach((a,i)=>{
         if(['Санки','Коньки','Снежки'].includes(a.action))go(i,{zone:5,activity:'На прогулке'})
       })
-      if(trip&&(next.editing||next.home.day!==info.home.day||JSON.stringify(info.layouts[trip.zone])!==JSON.stringify(next.layouts[trip.zone])))endTrip(true)
+      if(broadcast){
+        timeline=undefined
+        if(next.editing||info.editing){trip=undefined;gathering=undefined;sharedFrame=undefined;speech=''}
+      }else if(trip&&(next.editing||next.home.day!==info.home.day||JSON.stringify(info.layouts[trip.zone])!==JSON.stringify(next.layouts[trip.zone])))endTrip(true)
       const before=info.home
       if(before.day!==next.home.day){cancel();resetGroup()}
       if(film&&completed(next.home,film.key)<film.count)finish()

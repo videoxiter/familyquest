@@ -1,3 +1,5 @@
+import type {Shared} from './HouseClock'
+import {commands} from '../lib/homeClock'
 import {reachable} from './homeExplore'
 import {useLayoutEditor} from './LayoutEditor'
 import type {Layouts} from '../lib/homeLayout'
@@ -33,7 +35,7 @@ function getBed(key:string):Bedding{
   }catch{ /* Используем исходный комплект. */ }
   return result
 }
-function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:RoomState;id:string;home:Home;enter:()=>void}){
+function House({state,id,home,enter,bonds,shared}:{shared?:Shared;bonds:Record<string,number>;state:RoomState;id:string;home:Home;enter:()=>void}){
   const location=useLocation()
   const [life,updateLife]=useState<LifeInfo>()
   const [watch,watchMode]=useState(-1)
@@ -107,6 +109,7 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
       canvas.removeEventListener('webglcontextlost',lost)
     }
   },[])
+  useEffect(()=>{if(ready&&shared)scene.current?.broadcast(shared.sync)},[shared?.sync,ready])
   useEffect(()=>{scene.current?.friendship(bonds)},[bonds,ready])
   useEffect(()=>{if(ready)scene.current?.update(decor)},[fingerprint,ready])
   useEffect(()=>{
@@ -123,7 +126,8 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
   useEffect(()=>{scene.current?.pause(paused||!!editing)},[paused,ready,editing])
   function call(activity:string,one=false,target=zone){
     const command:Call={zone:target,activity,pet:one?pet:undefined}
-    scene.current?.call(command)
+    if(shared)shared.send(one?'call':'all',target,pet,Math.max(0,commands.indexOf(activity)))
+    else scene.current?.call(command)
     if(el.current&&el.current.getBoundingClientRect().top<40)el.current.scrollIntoView({block:'center',behavior:'instant'})
   }
   function change(part:keyof Bedding,value:number){
@@ -137,6 +141,7 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
   useEffect(()=>explain(''),[zone,editing,life?.speech])
   function explore(pair:boolean){
     follow(-1)
+    if(shared){shared.send(pair?'pair':'walk',zone,pet);show();return}
     if(scene.current?.explore(zone,pet,pair)){explain('');show()}
     else explain('Дождись конца прогулки. Для новой прогулки включи движение и сними паузу.')
   }
@@ -198,7 +203,7 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
       <Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Позвать · {selected.name}</Button>
       <Button variant="soft" onClick={()=>call(activities[zone])}>Собрать всех</Button>
     </div>}
-    <HomeLifePanel actors={actors} pet={pet} life={life} scene={scene.current} done={home.done} zone={state.zone} focus={focus} show={show} follow={follow}/>
+    <HomeLifePanel shared={shared} actors={actors} pet={pet} life={life} scene={scene.current} done={home.done} zone={state.zone} focus={focus} show={show} follow={follow}/>
     {visible.length>0&&<section className="space-y-2 rounded-2xl border border-teal-200/20 bg-slate-950/30 p-3 text-sm">
       <h3 className="font-bold text-amber-100">Как дела меняют дом</h3>
       <div className="grid gap-1 sm:grid-cols-2">{visible.map(k=>{
@@ -284,10 +289,10 @@ function House({state,id,home,enter,bonds}:{bonds:Record<string,number>;state:Ro
   </section>
 }
 
-export function BigHome({snapshot,id,enter,bonds}:{bonds:Record<string,number>;snapshot:string;id:string;enter:()=>void}){
+export function BigHome({snapshot,id,enter,bonds,shared}:{shared?:Shared;bonds:Record<string,number>;snapshot:string;id:string;enter:()=>void}){
   const query=useQuery({queryKey:['big-house',id],queryFn:()=>rpc<Home>('family_home'),refetchInterval:5000,staleTime:0,gcTime:0})
   if(query.isLoading)return <Spinner/>
   if(!query.data)return <Button onClick={()=>void query.refetch()}>Загрузить дом ещё раз</Button>
-  return <><House bonds={bonds} key={id+snapshot} id={id} state={JSON.parse(snapshot)} home={query.data} enter={enter}/>
+  return <><House shared={shared} bonds={bonds} key={id+snapshot} id={id} state={JSON.parse(snapshot)} home={query.data} enter={enter}/>
     {query.isError&&<p role="alert">Проверь соединение. Дом мог измениться.</p>}</>
 }

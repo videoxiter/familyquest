@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#213967"/><stop offset="1" stop-color="#328f91"/></linearGradient>
+ <g id="tree"><path stroke="#794341" stroke-width="14" d="M0 0v-70"/><path fill="#148266" d="M-37-23 0-125 37-23Z"/><path fill="#56c884" d="M-30-55 0-134 30-55Z"/></g>
+ <g id="friend">
+ <ellipse cy="82" rx="70" ry="15" fill="#204555" opacity=".3"/>
+ <ellipse cy="35" rx="48" ry="51" fill="currentColor"/>
+ <ellipse cy="42" rx="30" ry="35" fill="#ffefdc"/>
+ <path d="M-55-41 -60-98 -9-68H12L59-98 57-39" fill="currentColor"/>
+ <ellipse cy="-23" rx="69" ry="56" fill="currentColor"/>
+ <path d="M-65-29 Q-20-26 0 3 Q23-31 65-29 Q61 29 0 32 Q-58 27-65-29" fill="#ffefdc"/>
+ <g fill="#38203d"><circle cx="-24" cy="-29" r="7"/><circle cx="24" cy="-29" r="7"/><ellipse cy="-6" rx="9" ry="6"/><path d="M-11 5 Q0 32 11 5Z"/></g>
+ <path d="M34 37 77 5M-34 38 -53 22" fill="none" stroke="currentColor" stroke-width="25" stroke-linecap="round"/>
+ </g>
+</defs>
+<rect width="640" height="320" rx="24" fill="url(#sky)"/>
+<path fill="#86c98a" d="M0 213Q310 128 640 206V320H0Z"/>
+<use href="#tree" x="63" y="215"/><use href="#tree" x="565" y="200"/>
+<path d="M180 144L320 24L460 144V258H180Z" fill="#ffb365" stroke="#d76140" stroke-width="14"/>
+<path d="M148 153L320 17L492 153" stroke="#ff6868" stroke-linejoin="round" stroke-width="26" fill="none"/>
+<circle cx="320" cy="151" r="73" fill="#fff1cd" stroke="#674153" stroke-width="10"/>
+<path d="M320 99V151L356 169" stroke="#166968" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="320" cy="151" r="10" fill="#ff6868"/>
+<use href="#friend" color="#f68638" transform="translate(165 207) rotate(7)"/>
+<use href="#friend" color="#bf92e4" transform="translate(476 207) scale(-1 1) rotate(7)"/>
+<path fill="#fff2b0" d="M512 29a35 35 0 1 0 46 46a40 40 0 0 1-46-46"/>
+<circle cx="113" cy="61" r="29" fill="#ffcf54"/>
+</svg>

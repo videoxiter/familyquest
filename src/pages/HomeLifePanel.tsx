@@ -1,3 +1,4 @@
+import type {Shared} from './HouseClock'
 import {useState} from 'react'
 import {Button} from '../components/ui'
 import {nature,rank} from '../lib/petFeelings'
@@ -7,11 +8,12 @@ import type {LifeInfo,mountHome} from './homeScene'
 import type {Species} from '../components/petModel'
 
 type Props={
+  shared?:Shared
   actors:{kind:Species;name:string}[];pet:number;life?:LifeInfo;done:number
   scene:ReturnType<typeof mountHome>|null;zone:string;focus:(n:number)=>void
   show:()=>void;follow:(n:number)=>void
 }
-export function HomeLifePanel({actors,pet,life,done,scene,zone,focus,show,follow}:Props){
+export function HomeLifePanel({shared,actors,pet,life,done,scene,zone,focus,show,follow}:Props){
   const [sound,setSound]=useState(false),[error,warn]=useState('')
   const [time,change]=useState(-1)
   const friend=life?.friends[pet],actor=actors[pet]
@@ -34,17 +36,20 @@ export function HomeLifePanel({actors,pet,life,done,scene,zone,focus,show,follow
     </>}
     <div className="flex flex-wrap gap-1">{gatherings.map(([place,label],i)=>
       <Button key={i} variant="soft" disabled={!scene||(i!==5&&actors.length<2)} onClick={()=>{
-        follow(-1);focus(place);scene?.gather(i,pet);show()
+        follow(-1);focus(place)
+        if(shared)shared.send('meet',place,pet,i)
+        else scene?.gather(i,pet)
+        show()
       }}>{label}</Button>)}</div>
     {life?.bondNotice&&<p role="status" className="text-amber-100">{life.bondNotice}</p>}
-    <p className="text-xs text-mist-300">Запусти парную встречу и дождись конца, чтобы укрепить дружбу. Прогулки без команды и повторы дел не добавляют сердечек.</p>
+    <p className="text-xs text-mist-300">{shared?'Общие встречи не добавляют сердечек. Чтобы укрепить дружбу, выбери «Личная игра».':'Запусти парную встречу и дождись конца, чтобы укрепить дружбу. Прогулки без команды и повторы дел не добавляют сердечек.'}</p>
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label="Распорядок дня" className="min-h-11 max-w-full rounded-xl bg-slate-900 px-2" value={time} onChange={e=>{
+      {!shared&&<select aria-label="Распорядок дня" className="min-h-11 max-w-full rounded-xl bg-slate-900 px-2" value={time} onChange={e=>{
         const n=Number(e.target.value);change(n);scene?.speed(n)
       }}>
         <option value={-1}>Время семьи</option><option value={-2}>День за 30 минут</option>
         <option value={7}>Утро</option><option value={12}>День</option><option value={19}>Вечер</option><option value={23}>Ночь</option>
-      </select>
+      </select>}
       <Button variant="soft" aria-pressed={sound} disabled={!scene} onClick={async()=>{
         try{await scene?.sound(!sound);setSound(!sound);warn('')}catch{warn('Браузер заблокировал звук.')}
       }}>{sound?'Выключить звуки':'Включить звуки'}</Button>
@@ -63,7 +68,7 @@ export function HomeLifePanel({actors,pet,life,done,scene,zone,focus,show,follow
         </button>
       })}</div>
     </details>
-    <details>
+    {!shared&&<details>
       <summary className="cursor-pointer py-2 font-semibold text-amber-100">Летопись дома · {life?.entries.length??0}</summary>
       {!!life?.away.length&&<div className="my-2 rounded-xl bg-white/10 p-3">
         <strong>Пока тебя не было</strong><p>Так мог пройти день по распорядку дома.</p>
@@ -72,7 +77,7 @@ export function HomeLifePanel({actors,pet,life,done,scene,zone,focus,show,follow
       {life?.entries.map((e,i)=><p key={i} className="border-b border-white/10 py-2">{timeText(e.at)} · {e.title}</p>)}
       {!life?.entries.length&&<p>После первого занятия здесь появится воспоминание.</p>}
       <p className="mt-2 text-xs text-mist-300">{life?.saved?'Последние 20 событий сохраняются в этом браузере для твоего профиля.':'Браузер не разрешил сохранять летопись.'} Снимки скачиваются на устройство.</p>
-    </details>
+    </details>}
     <p className="text-xs text-mist-300">Питомцы сами отдыхают и едят. Их игры, встречи и ускорение времени не закрывают задания и не меняют награды. На паузе и при отключённом движении виден неподвижный кадр.</p>
     <p className="sr-only">Доступно комнат и зон · {rooms.length-1}</p>
   </section>

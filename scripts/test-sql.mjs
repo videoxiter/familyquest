@@ -106,6 +106,7 @@ async function applyAll() {
     await apply('0059_family_media.sql')
     await apply('0060_offline.sql')
     await apply('0061_home_layout.sql')
+    await apply('0062_shared_home.sql')
     return
   }
 
@@ -1839,6 +1840,33 @@ try {
   check('у второго профиля отдельный гардероб',(await dress()).revision===0)
   const visitsSQL='select public.living_room($1,$2) r'
   const homeSql='select public.family_home($1,$2,$3,$4) r'
+  const sharedSql='select public.shared_home($1,$2,$3,$4,$5) r'
+  const readClock=async()=> (await one('select public.shared_home() r')).r
+  await db.query('reset role')
+  await db.query('select public.home_heartbeat()')
+  await db.query('select public.home_heartbeat()')
+  await db.query('set role authenticated')
+  const firstScene=await readClock()
+  await db.query('reset role')
+  await db.query("insert into public.home_events values('ffffffff-1111-4111-8111-111111111111',$1,1,1,'walk',0,0)",[firstScene.now+12000])
+  await db.query('set role authenticated')
+  check('часы дома: летопись и сводка не включают чужую семью',
+    (await readClock()).events.length===1 &&
+    (await one('select public.home_recap() r')).r.reduce((n,h)=>n+h.total,0)===1)
+  const stamp=firstScene.events[0].at
+  check('часы дома: фоновая жизнь без зрителя и без дублей',firstScene.events.length===1 &&
+    firstScene.now>=stamp && !JSON.stringify(firstScene).includes(FAMILY) &&
+    await denied('select public.home_heartbeat()',[],'permission') &&
+    await denied('select * from public.home_events',[],'permission'))
+  check('часы дома: запрет произвольного текста и неверных мест',
+    await denied(sharedSql,[stamp,'bad',1,0,0],'Неверная') &&
+    await denied(sharedSql,[stamp,'call',99,0,0],'Неверная'))
+  const sentScene=(await one(sharedSql,[stamp,'all',4,0,0])).r.events[0]
+  await asUser(ALYOSHA_USER)
+  check('часы дома: одно событие на два профиля, конфликт старой версии',
+    (await readClock()).events[0].at===sentScene.at && sentScene.place===4 &&
+    await denied(sharedSql,[stamp,'all',2,0,0],'изменилась'))
+  await asUser(PAPA_USER)
   const layoutSql='select public.home_layout($1,$2,$3) r'
   const layout=async (z,r,c)=>(await one(layoutSql,[z,r,JSON.stringify(c)])).r
   check('планировка: закрытая таблица, границы участка и предметы',

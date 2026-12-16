@@ -1,3 +1,5 @@
+import {commonGuests} from '../lib/homeClock'
+import {useHouseClock} from './HouseClock'
 import { usePetCircle,type Circle } from './usePetCircle'
 import { bond,nature,feelings,rank,type Game } from '../lib/petFeelings'
 import { lazy,Suspense,useEffect, useRef, useState } from 'react'
@@ -198,10 +200,12 @@ export function LivingRoom({big,expand,selected,move,me,house,pal,stroke,reactio
   })
   const mine:Guest[]=pal&&pal.species!=='none'?[{kind:pal.species,name:pal.names?.[pal.species]||pals[pal.species][1],token:data?.mine?.endsWith(':'+pal.species)?data.mine:'',look:outfit(pal.done,worn(closet.data,pal.species))}]:[]
   const guests=room.isError?[]:data?.guests??[]
+  const {shared,panel,waiting}=useHouseClock(me.id,big,me.family.timezone||'Europe/Moscow')
+  const company=commonGuests(guests,mine,!!data?.visible&&!room.isError)
   const size=3-mine.length
   const current=page*size<guests.length?page:0
   const snapshot=JSON.stringify({house:{date:house.date,phase:house.phase,items:house.items,fed:house.fed},
-    zone:me.family.timezone||'Europe/Moscow',guests:[...mine,...guests.slice(current*size,(current+1)*size).map((g,i)=>({...g,name:pals[g.kind][1]+' · '+(current*size+i+1)}))],
+    zone:me.family.timezone||'Europe/Moscow',guests:shared?company.map((g,i)=>({...g,name:pals[g.kind][1]+' · '+(i+1)})):[...mine,...guests.slice(current*size,(current+1)*size).map((g,i)=>({...g,name:pals[g.kind][1]+' · '+(current*size+i+1)}))],
     cards:data?.cards??[],toys:data?.toys??null,birthday:data?.birthday??false})
   return <div className="living-room space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -209,14 +213,15 @@ export function LivingRoom({big,expand,selected,move,me,house,pal,stroke,reactio
       {!selected&&<Button variant="soft" onClick={()=>expand(!big)}>{big?'Гостиная в 3D':'Большой семейный дом'}</Button>}
       <Button variant="soft" onClick={close}>В обычный домик</Button>
     </div>
-    {room.isLoading?<Spinner/>:big?<Suspense fallback={<Spinner/>}><BigHome bonds={data?.bonds??empty} snapshot={snapshot} id={me.id} enter={()=>expand(false)}/></Suspense>:<View id={me.id} circle={{win:data?.win??null,bonds:data?.bonds??empty}} selected={selected} move={move} key={snapshot} snapshot={snapshot} stroke={stroke} reaction={reaction}/>}
+    {big&&panel}
+    {room.isLoading||waiting?<Spinner/>:big?<Suspense fallback={<Spinner/>}><BigHome key={shared?'shared':'local'} shared={shared} bonds={data?.bonds??empty} snapshot={snapshot} id={me.id} enter={()=>expand(false)}/></Suspense>:<View id={me.id} circle={{win:data?.win??null,bonds:data?.bonds??empty}} selected={selected} move={move} key={snapshot} snapshot={snapshot} stroke={stroke} reaction={reaction}/>}
     {room.isError && <Button onClick={()=>void room.refetch()}>Обновить гостей</Button>}
-    {guests.length>size && <Button variant="soft" onClick={()=>show((current+1)%Math.ceil(guests.length/size))}>Другие гости · {current+1} / {Math.ceil(guests.length/size)}</Button>}
+    {!shared&&guests.length>size && <Button variant="soft" onClick={()=>show((current+1)%Math.ceil(guests.length/size))}>Другие гости · {current+1} / {Math.ceil(guests.length/size)}</Button>}
     <div className="space-y-2 text-sm">
       {data?.toys && <Link className="inline-flex min-h-11 items-center text-accent" to="/winter">На ёлке украшений · {data.toys.length} →</Link>}
       {!!data?.cards?.length && <Link className="ml-2 inline-flex min-h-11 items-center text-accent" to="/album">Открытки на камине · {data.cards.slice(0,3).join(', ')} →</Link>}
       {data?.birthday && <p>Сегодня в семье день рождения! В гостиной праздничный торт.</p>}
-      <p>Свой спутник виден тебе всегда, если выбран. Семья увидит вид, наряд и дружбу с другими видимыми питомцами. Личное имя видно только тебе. Разрешение действует и после смены спутника. Изменения появятся при обновлении комнаты.</p>
+      <p>{shared?'В общем доме рядом с Искрой до трёх питомцев с разрешённым показом. Для скрытого спутника выбери «Личная игра».':'Свой спутник виден тебе всегда, если выбран.'} Семья увидит вид, наряд и дружбу с другими видимыми питомцами. Личное имя видно только тебе. Разрешение действует и после смены спутника. Изменения появятся при обновлении комнаты.</p>
       {data && <Button variant="soft" disabled={toggle.isPending||room.isError} onClick={()=>toggle.mutate()}>
         {data.visible?'Скрыть спутника от семьи':'Показывать моего спутника семье'}</Button>}
       {toggle.isError && <p role="alert">Не удалось изменить видимость. Проверь текущее состояние и повтори.</p>}
