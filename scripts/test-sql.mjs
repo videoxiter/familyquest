@@ -107,6 +107,7 @@ async function applyAll() {
     await apply('0060_offline.sql')
     await apply('0061_home_layout.sql')
     await apply('0062_shared_home.sql')
+    await apply('0063_pet_lives.sql')
     return
   }
 
@@ -1847,6 +1848,10 @@ try {
   await db.query('select public.home_heartbeat()')
   await db.query('set role authenticated')
   const firstScene=await readClock()
+  check('память Искры доступна через дом, прямое чтение и список токенов закрыты',
+    firstScene.minds[0].needs.length===9 &&
+    await denied('select * from public.pet_lives',[],'permission') &&
+    await denied('select public.pet_roster($1)',[FAMILY],'permission'))
   await db.query('reset role')
   await db.query("insert into public.home_events values('ffffffff-1111-4111-8111-111111111111',$1,1,1,'walk',0,0)",[firstScene.now+12000])
   await db.query('set role authenticated')
@@ -1943,6 +1948,42 @@ try {
   check('виден только активный зверёк и его наряд',visitors.length===1 && visitors[0].kind==='owl' &&
     visitors[0].look.hat==='winter' && Object.keys(visitors[0]).length===3 && !visitors[0].token.includes(ALYOSHA_USER))
   const bondSQL='select public.room_bonds($1,$2) r', token=visitors[0].token
+  await db.query('begin')
+  await db.query('reset role')
+  await db.query('delete from public.home_events where family_id=$1',[FAMILY])
+  await db.query('delete from public.pet_lives where family_id=$1',[FAMILY])
+  const sampleTime=Date.UTC(2030,0,1,10,0)
+  const addEvent=(at,place,kind,job)=>db.query(
+    'insert into public.home_events(family_id,started,place,origin,kind,lead_slot,action) values($1,$2,$3,1,$4,0,$5)',
+    [FAMILY,at,place,kind,job])
+  await addEvent(sampleTime+1,2,'meet',9)
+  await addEvent(sampleTime+60000,1,'routine',0)
+  await db.query('set role authenticated')
+  const minds=(await readClock()).minds
+  check('питомцы запоминают совместный обед без начисления дружбы',minds.length===2 &&
+    minds[0].memories[0].scene===9 && minds[1].memories[0].company &&
+    minds[1].needs[1]===98 && minds[1].together[0]===1 && minds[0].together[1]===1 &&
+    !JSON.stringify(minds).includes(token) && Object.keys((await visit()).bonds).length===0)
+  await db.query('reset role')
+  await db.query("update public.pet_lives set needs[2]=21 where family_id=$1 and pet='fox'",[FAMILY])
+  await addEvent(sampleTime+120000,1,'routine',0)
+  await db.query('set role authenticated')
+  const careScene=await readClock()
+  check('при низкой сытости готовят суп вдвоём',careScene.events[0].plan.job===9 &&
+    careScene.minds[0].reason==='care' && careScene.minds[1].zone===2)
+  await db.query('reset role')
+  await db.query(`insert into public.home_events(family_id,started,place,origin,kind,lead_slot,action)
+    select $1,$2::bigint+i*60000,1,1,'routine',0,0 from generate_series(3,2882) i order by i`,[FAMILY,sampleTime])
+  const petStats=await one(`select count(*) filter(where plan->'zones'->0<>plan->'zones'->1) apart,
+    count(distinct place) rooms,count(*) filter(where kind='meet') meetings
+    from public.home_events where family_id=$1`,[FAMILY])
+  await db.query('set role authenticated')
+  const days=(await readClock()).minds
+  check('двое суток: свои маршруты, встречи, ограниченная память и безопасные показатели',
+    petStats.apart>100 && petStats.rooms>=6 && petStats.meetings>2 &&
+    days.every(p=>p.memories.length===6 && p.needs.every(x=>x>=20&&x<=100) &&
+      p.visits.reduce((a,b)=>a+b,0)===2882) && days[0].together[1]===days[1].together[0])
+  await db.query('rollback')
   check('пара получает одно сердце, повтор и подмена закрыты',
     Object.values((await one(bondSQL,[token,'fox'])).r)[0]===1 &&
     Object.values((await one(bondSQL,['fox',token])).r)[0]===1 &&
@@ -1952,6 +1993,9 @@ try {
   await asUser(ALYOSHA_USER)
   await visit(false,1)
   await asUser(PAPA_USER)
+  check('отзыв видимости убирает память гостя и запрещает парную команду',
+    (await readClock()).minds.length===1 &&
+    await denied(sharedSql,[(await readClock()).events[0].at,'meet',2,0,9],'Неверная'))
   check('после отзыва спутник скрыт',!(await visit()).guests.length &&
     !Object.keys((await visit()).bonds).length && await denied(bondSQL,[token,'fox'],'недоступна'))
   check('у второго профиля свой выбор',(await pick()).species==='none')

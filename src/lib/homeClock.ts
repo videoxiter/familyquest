@@ -1,6 +1,11 @@
+export type PetMind={
+  needs:number[];visits:number[];reason:string;zone:number;together:number[]
+  memories:{at:number;zone:number;scene:number|null;company:boolean}[]
+}
+export type PetPlan={zones:number[];origins:number[];other:number;job:number}
 export type EventKind='routine'|'call'|'all'|'walk'|'pair'|'meet'
-export type HouseEvent={at:number;place:number;origin:number;actor:number;action:number;kind:EventKind}
-export type Broadcast={now:number;events:HouseEvent[];base:number;layouts?:Record<number,number>}
+export type HouseEvent={plan?:PetPlan;at:number;place:number;origin:number;actor:number;action:number;kind:EventKind}
+export type Broadcast={minds?:(PetMind|null)[];now:number;events:HouseEvent[];base:number;layouts?:Record<number,number>}
 export const commands=['','У плиты','Ужин','Садовник','Сказка','Сон','Победа','Танцы','Наклон','Полоса','Музыка','Качели','Горка','Песочница','Батут','Снежки','Санки','Коньки']
 export type Point=[number,number,number]
 export function seconds(sync:Broadcast,local:number){

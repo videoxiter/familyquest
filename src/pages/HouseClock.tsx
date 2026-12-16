@@ -11,6 +11,8 @@ async function request(args?:Record<string,unknown>){
   const before=performance.now()
   const res=await rpc<Broadcast>('shared_home',args)
   if(!res?.events?.length)throw Error('Дом временно недоступен')
+  // Сервер оставляет старый номер парной сцены для уже открытых вкладок предыдущего выпуска.
+  for(const event of res.events)if(event.plan)event.action=event.plan.job
   return {...res,base:(before+performance.now())/2}
 }
 export function useHouseClock(id:string,big:boolean,timezone:string){

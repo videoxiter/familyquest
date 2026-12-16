@@ -1,3 +1,4 @@
+import {PetDiary} from './PetDiary'
 import type {Shared} from './HouseClock'
 import {useState} from 'react'
 import {Button} from '../components/ui'
@@ -19,6 +20,7 @@ export function HomeLifePanel({shared,actors,pet,life,done,scene,zone,focus,show
   const friend=life?.friends[pet],actor=actors[pet]
   const timeText=(at:number)=>new Date(at).toLocaleString('ru-RU',{timeZone:zone,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
   const hour=life?Math.floor(life.hour*60):0
+  const mind=shared?.sync.minds?.[pet]
   const meters=[['Энергия','energy'],['Сытость','food'],['Игры','play'],['Общение','company']] as const
   return <section className="space-y-3 rounded-2xl border border-amber-100/20 bg-gradient-to-br from-teal-950 to-slate-950 p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -27,10 +29,12 @@ export function HomeLifePanel({shared,actors,pet,life,done,scene,zone,focus,show
     </div>
     {friend&&<>
       <p><strong>{actor.name} · {nature[actor.kind][0]}</strong> · {traits[actor.kind][2]}</p>
+      {mind?.needs?<PetDiary mind={mind} actors={actors} pet={pet} zone={zone}/>:<>
       <div className="grid grid-cols-2 gap-x-4 gap-y-2">{meters.map(([title,key])=>
         <label key={key} className="text-xs">{title} · {Math.round(friend[key])}%
           <progress className="block h-2 w-full accent-teal-300" max={100} value={friend[key]}/></label>)}</div>
       {!!friend.habit&&<p>Любимое место · {friend.habit}</p>}
+      </>}
       {friend.partner!==undefined?<p>♥ {actors[friend.partner].name} · {rank(friend.hearts)} · {friend.hearts}/6</p>:
         <p>Пока Искра дома одна. Для парных игр выбери своего спутника или пригласи желающих показать питомцев в гостиной.</p>}
     </>}

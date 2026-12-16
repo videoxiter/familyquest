@@ -14,15 +14,16 @@ export function eventTitle(e:HouseEvent){
 // Абсолютное время задаёт и маршрут, и момент взаимодействия. Частота кадров на них не влияет.
 export function sharedScene(events:HouseEvent[],count:number,layouts:Layouts,owned:number[]){
   const [e,prev]=events
-  const lead=e.actor%count,other=(lead+1)%count
+  const plan=e.plan?.zones.length===count?e.plan:undefined
+  const lead=e.actor%count,other=plan?.other??(lead+1)%count
   const tour=e.kind==='walk'||e.kind==='pair'?
     excursion(e.place,reachable(layouts,e.place,owned),lead,count>1?other:undefined,Math.floor(e.at/60000),e.kind==='pair'):undefined
   const group=e.kind==='meet'&&(count>1||e.action===5)?
     (e.action===5?Array.from({length:count},(_,i)=>i):[lead,other]):[]
   const tracks=Array.from({length:count},(_,i)=>{
-    const zone=e.kind==='call'&&lead!==i?e.origin:e.place
+    const zone=plan?.zones[i]??(e.kind==='call'&&lead!==i?e.origin:e.place)
     const action=(e.kind==='call'&&i===lead||e.kind==='all')&&commands[e.action]||activities[zone]
-    const from=prev?.kind==='call'&&prev.actor%count!==i?prev.origin:e.origin
+    const from=plan?.origins[i]??(prev?.kind==='call'&&prev.actor%count!==i?prev.origin:e.origin)
     const steps=itinerary(from,zone,i,action)
     const seat=group.indexOf(i)
     const index=tour?.members.findIndex(m=>m.i===i)??-1
@@ -32,7 +33,7 @@ export function sharedScene(events:HouseEvent[],count:number,layouts:Layouts,own
     let at:Point=end
     if(member){
       at=zone===5?[1,0,9.86-index*1.78]:[end[0],end[1],1.98]
-    }else if(group.length===2){
+    }else if(group.length===2&&zone===e.place){
       at=pairedSpot(zone,Math.max(0,seat))
       if(seat<0){
         const side=Array.from({length:count},(_,n)=>n).filter(n=>!group.includes(n)).indexOf(i)

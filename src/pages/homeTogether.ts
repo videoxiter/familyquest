@@ -85,7 +85,63 @@ export function togetherArt(scene:T.Scene){
     const cx=(x+b.x)*.5
     const face=(pet:Pet,side:number)=>pet.pose(t,side*1.18,.12*side,.35,.21,false,1,t*8,kind===1?.79:0,.75)
     face(first,1);face(second,-1)
-    if(kind===6){
+    if(kind===9){
+      const h=y+.78
+      shape(navy,cx,h-.43,z+.29,.16,.75,.19)
+      shape(0xc78244,cx,h-.08,z+.29,1.19,.13,.83)
+      shape(red,cx,h+.07,z+.29,.51,.28,.39,true)
+      shape(gold,cx,h+.23,z+.29,.45,.05,.33,true)
+      for(let j=0;j<4;j++){
+        const f=(t*.65+j*.25)%1
+        shape(cream,cx+.18*Math.sin(t*4+j),h+.28+f*.82,z+.29,.035,.075,.035,true)
+      }
+      const u=T.MathUtils.smoothstep(t,1.6,4.7)-T.MathUtils.smoothstep(t,5.8,7.5)
+      const sx=cx-.16+.72*u+.13*Math.cos(t*6)*(1-u),sy=h+.32+Math.sin(Math.PI*u)*.41+.04*u
+      const spoon=shape(cream,sx,sy,z+.48,.147,.05,.114,true)
+      shape(gold,sx,sy+.048,z+.48,.1,.036,.088,true)
+      shape(0x935039,sx-.17,sy+.09,z+.48,.44,.066,.06,false,-.44)
+      first.reach(spoon);second.reach(new T.Vector3(cx+.48,h+.13,z+.33))
+      if(t>5.2)second.clap(t)
+    }else if(kind===10){
+      const f=(t%3.75)/3.75,u=T.MathUtils.smoothstep(f,.29,.7)
+      const sx=cx-.44+.88*u,h=y+.85+.07*Math.sin(t*7)
+      const plate=shape(blue,sx,h,z+.39,.36,.36,.071,true)
+      shape(cream,sx,h,z+.45,.29,.29,.055,true)
+      if(f<.6)first.reach(plate)
+      if(f>.4)second.reach(plate)
+      const cloth=shape(f<.5?gold:green,sx+.15*Math.sin(t*8),h+.13*Math.cos(t*8),z+.53,.26,.18,.11,false,t*3)
+      if(f<.5){
+        first.reach(cloth)
+        for(let j=0;j<6;j++){
+          const r=(t+j*.2)%1
+          shape(blue,sx+.3*Math.sin(j*3),h+.56*r,z+.49,.055,.055,.055,true)
+        }
+      }else second.reach(cloth)
+    }else if(kind===11){
+      const h=y+1.01
+      shape(0x93492b,cx,h,z+.26,1.22,1.01,.11)
+      shape(cream,cx,h,z+.33,1.11,.9,.05)
+      for(let j=0;j<Math.min(16,Math.floor(t*4));j++){
+        const a=j*Math.PI/8
+        shape(gold,cx+.29*Math.sin(a),h+.29*Math.cos(a),z+.38,.038,.12,.028,false,-a)
+      }
+      shape(gold,cx,h,z+.39,.17,.17,.04,true)
+      for(const side of [-1,1]){
+        const a=t*3+side
+        const pen=shape(side<0?red:blue,cx+side*.24+.17*Math.sin(a),h+.24*Math.cos(a),z+.49,.07,.45,.07,false,side*.5)
+        ;(side<0?first:second).reach(pen)
+      }
+    }else if(kind===12){
+      const u=T.MathUtils.smoothstep(t,.3,2)-T.MathUtils.smoothstep(t,6,7.5)
+      first.root.position.x+=u*.28;second.root.position.x-=u*.28
+      if(t<2)second.pose(t,-1,0,1.1,0,false,1)
+      const paw=new T.Vector3(cx,y+.87+offset,z+.21)
+      first.reach(paw);second.reach(paw)
+      if(u>.6)for(let j=0;j<3;j++){
+        const f=(t*.53+j/3)%1
+        for(const side of [-1,1])shape(red,cx+side*.085+.17*Math.sin(f*5),y+1.53+f,z+.22,.106,.181,.07,true,-side*.65)
+      }
+    }else if(kind===6){
       const h=y+.78+offset
       const bowl=shape(red,cx,h,z+.19,.59,.32,.5,true)
       shape(cream,cx,h+.15,z+.21,.52,.161,.46,true)
