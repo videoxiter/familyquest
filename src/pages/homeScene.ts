@@ -1,5 +1,6 @@
 import {seconds,type Broadcast} from '../lib/homeClock'
 import {sharedScene} from './sharedScene'
+import {workshopArt} from './workshopArt'
 import {approach,excursion,reachable,type Trip} from './homeExplore'
 import {centers,columns} from '../lib/homeLayout'
 import {activities,outdoors,wingCenters} from '../lib/homeWorld'
@@ -29,6 +30,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})
   renderer.setPixelRatio(Math.min(1.7,devicePixelRatio))
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-12,12,9,-9,.1,110)
+  const workshop=workshopArt(scene)
   const night=state.house.phase==='night',evening=state.house.phase==='evening'
   const sun=new T.DirectionalLight(evening?0xffbe83:0xfff0d7,night?1:1.75)
   sun.position.set(-5,12,8)
@@ -454,6 +456,11 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       pet.pajamas.visible=asleep
       const action=a.action
       if(!moving){
+        if(sync?.task){
+          yaw=Math.atan2(sync.task.x-p.x,9.03-p.z)
+          paw=.55+.45*Math.sin(t*5+i*2)
+          jump=.12*paw;joy=.65
+        }
         if(action==='Наклон')paw=.32
         if(asleep)jump=.84
         if(action==='Танцы'||action==='Победа'||action==='Праздничный ужин'&&gathering?.started){
@@ -507,6 +514,8 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     }
     if(dt)sound.frame(t,film?.zone??subject?.zone??zone,!film&&actors.some(a=>a.steps.length),film?.key==='dishes'||film?.key==='garden'||info.weather&&outdoors(cameraZone))
     art.animate(t,info.weather,effect,film?.zone??cameraZone,film?.key==='laundry'||actors.some(a=>a.zone===9&&!a.steps.length),offset,cinematic&&!following)
+    workshop.draw(info.editing?undefined:broadcast?.events[0].plan?.workshop,t,offset,cameraZone,
+      !film&&!!sharedFrame?.frames[0]?.task)
     renderer.render(scene,camera)
   }
   function tick(now:number){
@@ -634,7 +643,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       cancelAnimationFrame(frame);watch.disconnect();resize.disconnect();motion.disconnect()
       document.removeEventListener('visibilitychange',resume);media.removeEventListener('change',resume)
       actors.forEach(a=>a.pet.dispose());floor.dispose();shade.dispose();film?.dispose();art.dispose()
-      social.dispose();sound.dispose();diary.save();renderer.dispose()
+      workshop.dispose();social.dispose();sound.dispose();diary.save();renderer.dispose()
     }
   }
 }

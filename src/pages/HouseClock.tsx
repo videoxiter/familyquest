@@ -4,7 +4,7 @@ import {Button} from '../components/ui'
 import {rpc} from '../lib/api'
 import {rooms,activities} from '../lib/homeWorld'
 import {gatherings} from '../lib/homeLife'
-import {type Broadcast,type EventKind,type HouseEvent,commands} from '../lib/homeClock'
+import {builds,type Broadcast,type EventKind,type HouseEvent,commands} from '../lib/homeClock'
 
 export type Shared={sync:Broadcast;send:(kind:EventKind,place:number,actor:number,action?:number)=>void}
 async function request(args?:Record<string,unknown>){
@@ -48,7 +48,7 @@ export function useHouseClock(id:string,big:boolean,timezone:string){
     command.mutate({p_since:event.at,p_kind:kind,p_place:place,p_actor:actor,p_action:action})
   }}:undefined
   const time=new Intl.DateTimeFormat('ru-RU',{timeZone:timezone,hour:'2-digit',minute:'2-digit',second:'2-digit'})
-  const describe=(e:HouseEvent)=>rooms[e.place]+' · '+(e.kind==='meet'?gatherings[e.action][1]:e.kind==='walk'?'Исследование':e.kind==='pair'?'Прогулка друзей':commands[e.action]||activities[e.place])
+  const describe=(e:HouseEvent)=>rooms[e.place]+' · '+(e.plan?.workshop?.working!=null?builds[e.plan.workshop.working].name:e.kind==='meet'?gatherings[e.action][1]:e.kind==='walk'?'Исследование':e.kind==='pair'?'Прогулка друзей':commands[e.action]||activities[e.place])
   const panel=<section className="space-y-2 rounded-2xl border border-teal-300/30 bg-teal-950/60 p-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong className="text-teal-100">{privateView?'Личная игра':clock.isError?'Нет связи с домом':sync?'● Общий дом':'Связываемся с домом…'}</strong>

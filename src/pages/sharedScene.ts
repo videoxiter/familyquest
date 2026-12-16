@@ -1,4 +1,4 @@
-import {commands,line,type HouseEvent,type Point} from '../lib/homeClock'
+import {builds,commands,line,type HouseEvent,type Point} from '../lib/homeClock'
 import {activities,itinerary,rooms,spot} from '../lib/homeWorld'
 import {gatherings} from '../lib/homeLife'
 import {pairedSpot} from './homeTogether'
@@ -6,6 +6,8 @@ import {excursion,reachable} from './homeExplore'
 import type {Layouts} from '../lib/homeLayout'
 
 export function eventTitle(e:HouseEvent){
+  const project=e.plan?.workshop?.working
+  if(project!=null)return rooms[e.place]+' · '+builds[project].name
   const title=e.kind==='meet'?gatherings[e.action][1]:e.kind==='walk'?'Исследование':e.kind==='pair'?'Прогулка друзей':
     commands[e.action]||activities[e.place]
   return rooms[e.place]+' · '+title
@@ -14,6 +16,8 @@ export function eventTitle(e:HouseEvent){
 // Абсолютное время задаёт и маршрут, и момент взаимодействия. Частота кадров на них не влияет.
 export function sharedScene(events:HouseEvent[],count:number,layouts:Layouts,owned:number[]){
   const [e,prev]=events
+  const project=e.plan?.workshop?.working
+  const build=project==null?undefined:builds[project]
   const plan=e.plan?.zones.length===count?e.plan:undefined
   const lead=e.actor%count,other=plan?.other??(lead+1)%count
   const tour=e.kind==='walk'||e.kind==='pair'?
@@ -40,6 +44,11 @@ export function sharedScene(events:HouseEvent[],count:number,layouts:Layouts,own
         at=pairedSpot(zone,side);at[0]+=side?1.86:-1.86
       }
     }else at=spot(zone,i,action)
+    if(build){
+      // Башня закрывает центр кадра. У неё работаем с боков, начиная с внутренней стороны сада.
+      const dx=project===3?[-1.27,1.27,-2.62,-3.96][i]:(i-(count-1)/2)*1.31
+      at=[build.x+dx,0,7.99-Math.abs(dx)*.11]
+    }
     steps[steps.length-1]=at
     const ingress=line([start,...steps],14)
     const inward=member&&line([at,...member.points],index===0&&tour?.members.length===1?11:6)
@@ -55,7 +64,8 @@ export function sharedScene(events:HouseEvent[],count:number,layouts:Layouts,own
       if(age>=46)motion=restore(age-46)
       const label=age>=46?activities[zone]:seat>=0&&age>=15?gatherings[e.action][1]:
         member&&age>=27&&age<33?tour!.title:member?'Исследует':action
-      return {...motion,zone,action:label,visiting}
+      const task=age>=15&&age<46?build:undefined
+      return {...motion,zone,action:task?.job??label,visiting,task}
     }
   })
   return (age:number)=>{

@@ -1,4 +1,5 @@
 import type {Shared} from './HouseClock'
+import {WorkshopPanel} from './WorkshopPanel'
 import {commands} from '../lib/homeClock'
 import {reachable} from './homeExplore'
 import {useLayoutEditor} from './LayoutEditor'
@@ -203,6 +204,10 @@ function House({state,id,home,enter,bonds,shared}:{shared?:Shared;bonds:Record<s
       <Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Позвать · {selected.name}</Button>
       <Button variant="soft" onClick={()=>call(activities[zone])}>Собрать всех</Button>
     </div>}
+    {!editing&&shared?.sync.events[0].plan?.workshop&&<WorkshopPanel work={shared.sync.events[0].plan.workshop} visit={(n,invite)=>{
+      follow(-1);scene.current?.focus(n);focus(n);show()
+      if(invite)shared.send('all',n,pet)
+    }}/>}
     <HomeLifePanel shared={shared} actors={actors} pet={pet} life={life} scene={scene.current} done={home.done} zone={state.zone} focus={focus} show={show} follow={follow}/>
     {visible.length>0&&<section className="space-y-2 rounded-2xl border border-teal-200/20 bg-slate-950/30 p-3 text-sm">
       <h3 className="font-bold text-amber-100">Как дела меняют дом</h3>
