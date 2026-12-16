@@ -270,6 +270,9 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     oval(0xff7926,-3.73,2.24,4.75,.081,.087,.2);cyl(red,-3.73,1.89,4.26,.5,.16)
 
   }
+  bake(outside)
+  const gate=new T.Group()
+  outside.add(gate)
   for(const s of [-1,1]){
     if(h.done>=upgrades[1][0])for(const z of [4,6.6,9.2]){
       const x=1+s*1.04
@@ -286,6 +289,7 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
       }
     }
   }
+  bake(gate)
   chores({box,oval,cyl},h.effects??{},true)
   grounds({box,oval,cyl,tip},h.done,winter)
   bake(outside)
@@ -418,7 +422,7 @@ export function buildHouse(scene:T.Scene,h:Home,season:number,beds:Bedding[],nig
     const k=(Math.sin(t*4)+1)/2
     snowball.position.set(-2.16+3*k,1.02+6*k*(1-k),5.37)
   }
-  return {animate,swing,extra,dispose(){
+  return {animate,swing,extra,gate,dispose(){
     group.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose();else if(o instanceof T.Mesh)o.material.dispose()})
     for(const geo of [cube,sphere,drum,cone])geo.dispose()
     matte.dispose();scene.remove(group)

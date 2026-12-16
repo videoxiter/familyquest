@@ -1,5 +1,7 @@
 import type {Shared} from './HouseClock'
 import {WorkshopPanel} from './WorkshopPanel'
+import {LandPanel} from './LandPanel'
+import type {Land} from '../lib/land'
 import {commands} from '../lib/homeClock'
 import {reachable} from './homeExplore'
 import {useLayoutEditor} from './LayoutEditor'
@@ -54,7 +56,9 @@ function House({state,id,home,enter,bonds,shared}:{shared?:Shared;bonds:Record<s
   }),[pet,choose]=useState(0)
   const [tasks,tell]=useState<string[]>([])
   const [preview,setSeason]=useState(-1),[weather,rain]=useState(true)
-  const current=season(home.day),time=preview===-1?current:preview
+  const landQuery=useQuery({queryKey:['land',id],enabled:!!shared,queryFn:()=>rpc<Land>('living_land'),refetchInterval:10000,retry:false,gcTime:0})
+  const land=shared?landQuery.data:undefined
+  const current=land?.sky.season??season(home.day),time=preview===-1?current:preview
   const effects=home.effects??{}
   const visible=(Object.keys(effects) as Effect[]).filter(k=>changes[k]&&(!zone||changes[k][0]===zone))
   const actors=[{name:'Искра',kind:'fox' as const,token:'fox'},...state.guests]
@@ -111,6 +115,7 @@ function House({state,id,home,enter,bonds,shared}:{shared?:Shared;bonds:Record<s
     }
   },[])
   useEffect(()=>{if(ready&&shared)scene.current?.broadcast(shared.sync)},[shared?.sync,ready])
+  useEffect(()=>{if(ready)scene.current?.land(land,preview===-1)},[land,preview,ready])
   useEffect(()=>{scene.current?.friendship(bonds)},[bonds,ready])
   useEffect(()=>{if(ready)scene.current?.update(decor)},[fingerprint,ready])
   useEffect(()=>{
@@ -171,14 +176,14 @@ function House({state,id,home,enter,bonds,shared}:{shared?:Shared;bonds:Record<s
       onClick={e=>{const b=e.currentTarget.getBoundingClientRect();const x=(e.clientX-b.left)*2/b.width-1,y=1-(e.clientY-b.top)*2/b.height
         if(editing)tap(scene.current?.cell(x,y)??-1)
         else scene.current?.tap(x,y)}}/>
-    {!editing&&life?.speech&&!caption&&<div className="pointer-events-none absolute inset-x-2 top-2 rounded-xl bg-slate-950/85 px-3 py-2 text-center text-sm text-amber-100">💬 {life.speech}</div>}
+    {!editing&&watch!==-4&&life?.speech&&!caption&&<div className={shared?.sync.events[0].plan?.nature?'mt-1 text-center text-sm text-amber-100':'pointer-events-none absolute inset-x-2 top-2 rounded-xl bg-slate-950/85 px-3 py-2 text-center text-sm text-amber-100'}>💬 {life.speech}</div>}
     {caption&&<button className="mt-1 w-full min-h-11 rounded-xl bg-slate-950/90 px-2 text-sm text-amber-100" onClick={()=>scene.current?.skip()}>
       {caption} · Пропустить ×</button>}
     </div>
     {ready&&controls}
     {!editing&&<>
     <div className="flex flex-wrap items-center justify-between gap-1">
-      <strong className="text-amber-100">{status}</strong>
+      <strong className="text-amber-100">{watch===-4?'Участок за беседкой':status}</strong>
       <div className="flex flex-wrap gap-1">
         <Button variant="ghost" aria-label="Дом влево" onClick={()=>scene.current?.move(-.12,0)}>↶</Button>
         <Button variant="ghost" aria-label="Уменьшить дом" onClick={()=>scene.current?.move(0,-.15)}>−</Button>
@@ -204,6 +209,12 @@ function House({state,id,home,enter,bonds,shared}:{shared?:Shared;bonds:Record<s
       <Button disabled={!ready} onClick={()=>call(activities[zone],true)}>Позвать · {selected.name}</Button>
       <Button variant="soft" onClick={()=>call(activities[zone])}>Собрать всех</Button>
     </div>}
+    {!editing&&land&&<LandPanel land={land} id={id} timezone={state.zone} stock={home.harvest} photo={()=>scene.current?.photo()} visit={n=>{
+      if(n===15)follow(-4)
+      else {follow(-1);scene.current?.focus(n);focus(n)}
+      show()
+    }}/>}
+    {shared&&landQuery.isError&&<p role="alert">Участок временно недоступен. <Button onClick={()=>void landQuery.refetch()}>Повторить</Button></p>}
     {!editing&&shared?.sync.events[0].plan?.workshop&&<WorkshopPanel work={shared.sync.events[0].plan.workshop} visit={(n,invite)=>{
       follow(-1);scene.current?.focus(n);focus(n);show()
       if(invite)shared.send('all',n,pet)
@@ -286,7 +297,7 @@ function House({state,id,home,enter,bonds,shared}:{shared?:Shared;bonds:Record<s
     <div className="flex flex-wrap gap-2">
       <select aria-label="Время года" className={field} value={preview} onChange={e=>setSeason(Number(e.target.value))}>
         <option value={-1}>По календарю · {seasons[current]}</option>{seasons.map((s,i)=><option key={s} value={i}>{s}</option>)}</select>
-      <Button variant={weather?'primary':'soft'} aria-pressed={weather} onClick={()=>rain(!weather)}>{['Снег','Дождь','Ливень','Листопад'][time]}</Button>
+      <Button variant={weather?'primary':'soft'} aria-pressed={weather} onClick={()=>rain(!weather)}>{land&&preview===-1?'Погода семьи':['Снег','Дождь','Ливень','Листопад'][time]}</Button>
       <Button variant={!weather?'primary':'soft'} onClick={()=>rain(false)}>Ясно</Button>
     </div>
     <p className="text-xs text-mist-300">Погода игровая. Просмотр сезона меняет пейзаж и игры, даты сбора определяет календарь семьи.</p>

@@ -1,6 +1,8 @@
 import {seconds,type Broadcast} from '../lib/homeClock'
 import {sharedScene} from './sharedScene'
 import {workshopArt} from './workshopArt'
+import {landArt} from './landArt'
+import type {Land} from '../lib/land'
 import {approach,excursion,reachable,type Trip} from './homeExplore'
 import {centers,columns} from '../lib/homeLayout'
 import {activities,outdoors,wingCenters} from '../lib/homeWorld'
@@ -31,6 +33,9 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   renderer.setPixelRatio(Math.min(1.7,devicePixelRatio))
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-12,12,9,-9,.1,110)
   const workshop=workshopArt(scene)
+  const estate=landArt(scene)
+  const parkView=[-27.1,1.3,6.6,17.1,11.3]
+  let landData:Land|undefined,calendar=true
   const night=state.house.phase==='night',evening=state.house.phase==='evening'
   const sun=new T.DirectionalLight(evening?0xffbe83:0xfff0d7,night?1:1.75)
   sun.position.set(-5,12,8)
@@ -362,10 +367,10 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     const subject=actors[tracked]
     const meetZone=gathering?gatherings[gathering.kind][0]:0
     const close=!info.editing&&gathering?.started&&gathering.kind!==5&&(director||(viewMode===-1&&zone===meetZone))
-    const target=close?[views[meetZone][0],(meetZone===4||meetZone===11?5:0)+1.4,meetZone===14?7.4:1.55,5.86,4.12]:viewMode===-3?[4,4.36,2,48.6,20]:subject&&!quiet()?(director&&gathering?.started?views[gatherings[gathering.kind][0]]:
+    const target=viewMode===-4?parkView:close?[views[meetZone][0],(meetZone===4||meetZone===11?5:0)+1.4,meetZone===14?7.4:1.55,5.86,4.12]:viewMode===-3?[4,4.36,2,48.6,20]:subject&&!quiet()?(director&&gathering?.started?views[gatherings[gathering.kind][0]]:
       [subject.p.x,subject.p.y+1.29,subject.p.z,7.48,5.25]):views[zone]
     const following=subject&&visitor(tracked)&&trip?.stage!=='approach'
-    const cameraZone=viewMode===-3?0:following?subject.zone:subject&&!quiet()?(subject.p.z>3?5:1):zone
+    const cameraZone=viewMode===-4?13:viewMode===-3?0:following?subject.zone:subject&&!quiet()?(subject.p.z>3?5:1):zone
     cameraView=film?.view??cameraView.map((v,i)=>v+(target[i]-v)*(subject?1-Math.exp(-dt*3.1):speed))
     const cinematic=!!film||!!subject||!!close
     const depth=art.extra
@@ -373,7 +378,16 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     const yard=(info.layouts[5]?.cells.length??0)/3
     let frameView=cameraView
     let pitchOverride=0
-    if(!cinematic&&cameraZone===0&&(depth||yard)){
+    const outsideCue=!film&&!info.editing&&viewMode===-1&&zone===5&&broadcast?.events[0].place===5&&broadcast.events[0].plan?.nature
+    art.gate.visible=!outsideCue
+    if(outsideCue){
+      frameView=outsideCue==='salute'?[-2.8,3.54,5.1,12.4,8.6]:
+        outsideCue==='facade'?[0,5.2,3.2,22,12.4]:
+        ['garland','tree','gifts','toast'].includes(outsideCue)?[-2.92,2.38,6.1,9.3,6.4]:
+        [outsideCue==='snowman'?-1.7:-1,1.58,6.2,7.44,4.78]
+      pitchOverride=outsideCue==='salute'?6:12
+    }else if(viewMode===-4)pitchOverride=33
+    else if(!cinematic&&cameraZone===0&&(depth||yard)){
       frameView=[cameraView[0],4.6,3+(depth+yard)/2,cameraView[3],21+.61*(depth+yard)]
     }else if(!cinematic&&zone===5&&yard){
       frameView=info.editing?[0,.6,11+yard/2,13.4,yard+2]:[-2,1.1,7+yard/2,20,9+yard]
@@ -403,11 +417,14 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     camera.position.set(x+38*Math.sin(film?0:angle),y+tilt,z+38*Math.cos(film?0:angle))
     camera.lookAt(x,y,z);camera.updateProjectionMatrix()
     sun.intensity=nightHour(hour)?1:hour>=18?1.5:1.75
+    const weather=calendar&&landData&&info.weather?landData.sky.weather:0
+    if(weather===5||weather===6)sun.intensity*=.66
     hearth.intensity=11+Math.sin(t*5)
     const notes:string[]=[]
     let effect=''
     actors.forEach((a,i)=>{
       const {pet,p,kind,steps}=a
+      pet.root.rotation.z=0
       if(film){
         pet.root.visible=film.index===i||film.helper===i;a.shadow.visible=false
         if(pet.root.visible){
@@ -456,6 +473,17 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       pet.pajamas.visible=asleep
       const action=a.action
       if(!moving){
+        if(sync?.nature){
+          const cue=sync.nature
+          paw=.56+.44*Math.sin(t*4+i);joy=.61
+          yaw=.38*Math.sin(t*2+i)
+          if(cue==='splash'||cue==='toast'||cue==='butterfly')jump=.64*Math.abs(Math.sin(t*4+i))
+          if(cue==='snowman'||cue==='shovel'||cue==='tend')yaw=.6+.25*Math.cos(t*4+i)
+          if(cue==='sunbathe'||cue==='shade'||cue==='fire'||cue==='shelter'){
+            paw=.08;pet.root.rotation.z=.13*Math.sin(t+i)
+          }
+          if(cue==='bird'||cue==='squirrel'||cue==='hedgehog')yaw=-1.42+.32*Math.sin(t*3)
+        }
         if(sync?.task){
           yaw=Math.atan2(sync.task.x-p.x,9.03-p.z)
           paw=.55+.45*Math.sin(t*5+i*2)
@@ -513,7 +541,9 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       for(const i of gathering.members)actors[i].shadow.position.x=actors[i].pet.root.position.x
     }
     if(dt)sound.frame(t,film?.zone??subject?.zone??zone,!film&&actors.some(a=>a.steps.length),film?.key==='dishes'||film?.key==='garden'||info.weather&&outdoors(cameraZone))
-    art.animate(t,info.weather,effect,film?.zone??cameraZone,film?.key==='laundry'||actors.some(a=>a.zone===9&&!a.steps.length),offset,cinematic&&!following)
+    art.animate(t,landData&&calendar?weather===2:info.weather,effect,film?.zone??cameraZone,film?.key==='laundry'||actors.some(a=>a.zone===9&&!a.steps.length),offset,cinematic&&!following)
+    estate.draw(info.editing?undefined:landData,t,offset,cameraZone,sharedFrame?.frames[0]?.nature,
+      actors,sharedFrame?.frames.map(f=>f.moving)??[],info.weather,calendar,viewMode===-4,!!film)
     workshop.draw(info.editing?undefined:broadcast?.events[0].plan?.workshop,t,offset,cameraZone,
       !film&&!!sharedFrame?.frames[0]?.task)
     renderer.render(scene,camera)
@@ -545,6 +575,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
   })
   resize.observe(canvas)
   return {
+    land(data:Land|undefined,byDate:boolean){landData=data;calendar=byDate;draw()},
     broadcast(data:Broadcast){
       if(broadcast?.events[0].at!==data.events[0].at){
         timeline=undefined;lastInfo=-1
@@ -564,7 +595,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
     friendship(next:Record<string,number>){bonds=addHearts(bonds,next,tokens)},
     observe(n:number){
       viewMode=n;angle=0;zoom=1
-      if(stop||quiet())cameraView=n===-3?[4,4.36,2,48.6,20]:views[zone].slice()
+      if(stop||quiet())cameraView=n===-4?parkView:n===-3?[4,4.36,2,48.6,20]:views[zone].slice()
       draw()
     },
     speed(n:number){clockMode=n;fastStart=t;updateTime();lastInfo=-1;meetAt=t+4;draw()},
@@ -643,7 +674,7 @@ export function mountHome(canvas:HTMLCanvasElement,state:RoomState,initial:Decor
       cancelAnimationFrame(frame);watch.disconnect();resize.disconnect();motion.disconnect()
       document.removeEventListener('visibilitychange',resume);media.removeEventListener('change',resume)
       actors.forEach(a=>a.pet.dispose());floor.dispose();shade.dispose();film?.dispose();art.dispose()
-      workshop.dispose();social.dispose();sound.dispose();diary.save();renderer.dispose()
+      estate.dispose();workshop.dispose();social.dispose();sound.dispose();diary.save();renderer.dispose()
     }
   }
 }

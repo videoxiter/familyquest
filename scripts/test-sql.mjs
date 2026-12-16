@@ -109,6 +109,7 @@ async function applyAll() {
     await apply('0062_shared_home.sql')
     await apply('0063_pet_lives.sql')
     await apply('0064_pet_workshop.sql')
+    await apply('0065_living_land.sql')
     return
   }
 
@@ -1849,6 +1850,33 @@ try {
   await db.query('select public.home_heartbeat()')
   await db.query('set role authenticated')
   const firstScene=await readClock()
+  const landSql='select public.living_land($1,$2,$3,$4) r'
+  const landRead=async()=> (await one('select public.living_land() r')).r
+  const initialLand=await landRead()
+  check('участок закрыт от подмены, обхода этапов и устаревших команд',
+    initialLand.plots.length===3 && await denied('select * from public.family_land',[],'permission') &&
+    await denied('select * from public.land_votes',[],'permission') &&
+    await denied(landSql,['party',6,0,initialLand.revision],'Недоступное') &&
+    await denied(landSql,['plant',0,1,-1],'изменился') &&
+    await denied(landSql,['collect',0,0,initialLand.revision],'грядку'))
+  await db.query('begin')
+  let gardenState=initialLand
+  const changeLand=async(a,i,v=0)=>gardenState=(await one(landSql,[a,i,v,gardenState.revision])).r
+  for(let i=0;i<3;i++)await changeLand('plant',i,i)
+  for(let i=0;i<3;i++)await changeLand('care',0,i)
+  check('три грядки растут отдельно, уход ускоряет созревание',gardenState.plots[0].done===7 &&
+    gardenState.plots[0].seconds<=1800 && gardenState.plots[1].seconds>3500)
+  await db.query('reset role')
+  await db.query("update public.family_land set plots=(select jsonb_agg(jsonb_set(v,'{at}','0')) from jsonb_array_elements(plots) v) where family_id=$1",[FAMILY])
+  await db.query('set role authenticated')
+  const pantry=async()=> (await one('select public.family_home() r')).r.harvest
+  const stock=await pantry()
+  await changeLand('collect',1)
+  check('автоуход завершён, урожай поступил на кухню',gardenState.plots[1]===null &&
+    gardenState.plots[2].done===7 && gardenState.plots[2].stage===4 && await pantry()===stock+1)
+  await changeLand('party',0)
+  check('праздничное событие общее',gardenState.festive===1 && (await readClock()).events[0].plan.nature==='facade')
+  await db.query('rollback')
   check('мастерская закрыта от прямого доступа',!!firstScene.events[0].plan.workshop &&
     await denied('select * from public.pet_workshops',[],'permission') &&
     await denied('select * from public.pet_materials',[],'permission'))
@@ -1957,9 +1985,14 @@ try {
   await db.query('delete from public.home_events where family_id=$1',[FAMILY])
   await db.query('delete from public.pet_lives where family_id=$1',[FAMILY])
   await db.query('delete from public.pet_workshops where family_id=$1',[FAMILY])
+  await db.query('delete from public.family_land where family_id=$1',[FAMILY])
   const creditId=(await one("insert into public.assignments(family_id,title,source,status) values($1,'Приватное дело','manual','approved') returning id",[FAMILY])).id
   for(const status of ['pending','approved'])await db.query('update public.assignments set status=$1 where id=$2',[status,creditId])
   const sampleTime=Date.UTC(2030,0,1,10,0)
+  const climate=(await one(`select public.land_sky($1,'Europe/Moscow') ny,
+    count(distinct public.land_sky($1::bigint+i*1800000,'UTC')->>'weather') climates
+    from generate_series(0,12) i`,[Date.UTC(2029,11,31,21,0)]) )
+  check('местная полночь, Новый год и шесть зимних состояний погоды',climate.ny.newyear && climate.ny.year===2030 && Number(climate.climates)===6)
   const addEvent=(at,place,kind,job)=>db.query(
     'insert into public.home_events(family_id,started,place,origin,kind,lead_slot,action) values($1,$2,$3,1,$4,0,$5)',
     [FAMILY,at,place,kind,job])
@@ -2004,6 +2037,23 @@ try {
   await addEvent(shiftStart+1860000,1,'routine',0)
   await addEvent(shiftStart+3600000,1,'routine',0)
   const finishedWork=await logWork()
+  await db.query('set role authenticated')
+  gardenState=await landRead()
+  await changeLand('vote',1)
+  await changeLand('vote',4)
+  check('замена голоса без дублей',gardenState.mine===4 && gardenState.votes[1]===0 && gardenState.votes[4]===1)
+  await db.query('reset role')
+  const parkStart=shiftStart+86400000+4500000
+  await addEvent(parkStart,1,'routine',0)
+  check('победитель голосования и смена в парке',(await landRead()).project===4 &&
+    (await one('select plan from public.home_events where family_id=$1 and started=$2',[FAMILY,parkStart])).plan.nature==='park')
+  await addEvent(parkStart+15000,1,'call',0)
+  await addEvent(parkStart+60000,1,'routine',0)
+  check('прерванная смена в парке не засчитывается',(await landRead()).points===0)
+  await addEvent(parkStart+1800000,1,'routine',0)
+  await db.query('update public.family_land set points=15 where family_id=$1',[FAMILY])
+  await addEvent(parkStart+1860000,1,'routine',0)
+  check('парк сохраняет постройку и открывает новый выбор',(await landRead()).completed[0]===4 && (await landRead()).deadline>0)
   check('четыре проекта готовы, смены закончились',finishedWork.shifts===65 && finishedWork.working===null && !finishedWork.scheduled)
   await db.query('set role authenticated')
   check('двое суток: свои маршруты, встречи, ограниченная память и безопасные показатели',

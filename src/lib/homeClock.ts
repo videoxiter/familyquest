@@ -9,7 +9,7 @@ export const builds=[
   {name:'Праздничные фонарики',zone:13,x:-13.05,job:'Вешает фонарики'},
   {name:'Ветряная мельница',zone:14,x:16.95,job:'Собирает мельницу'}
 ]
-export type PetPlan={workshop?:Workshop;zones:number[];origins:number[];other:number;job:number}
+export type PetPlan={nature?:import('./land').Cue;site?:number;workshop?:Workshop;zones:number[];origins:number[];other:number;job:number}
 export type EventKind='routine'|'call'|'all'|'walk'|'pair'|'meet'
 export type HouseEvent={plan?:PetPlan;at:number;place:number;origin:number;actor:number;action:number;kind:EventKind}
 export type Broadcast={minds?:(PetMind|null)[];now:number;events:HouseEvent[];base:number;layouts?:Record<number,number>}
